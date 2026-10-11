@@ -212,7 +212,7 @@ export default function Interests() {
           <Reveal delay={0.2} y={24} blur={8} duration={0.85}>
             <p className="mx-auto mt-4 text-black/48"
               style={{ fontSize: 'clamp(14px, 1.8vw, 17px)', lineHeight: 1.65, maxWidth: '34ch' }}>
-              Lego, noodles, building PCs, video games, photography, music, and anime.
+              Lego, noodles, tech, video games, photography, music, and anime.
             </p>
           </Reveal>
         </div>
