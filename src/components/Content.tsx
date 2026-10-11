@@ -141,7 +141,7 @@ export default function Content() {
             </Reveal>
             <Reveal delay={0.44} y={22} blur={8} duration={0.85}>
               <p className="mt-5 text-black" style={bodyStyle}>
-                Currently a researcher at UC Merced and MIT Critical Data, and a research
+                Currently a researcher at UC Merced and a research
                 assistant at the USC Alfred E. Mann School of Pharmacy and Pharmaceutical
                 Sciences. Previously at the University of Nevada, Las Vegas. Based in
                 Henderson, Nevada.
