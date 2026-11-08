@@ -1,30 +1,10 @@
 import { useEffect, useState } from 'react';
-import { GithubIcon, LinkedinIcon } from './icons';
-import { GITHUB, LINKEDIN } from '../links';
+import { GithubIcon, LinkedinIcon, InstagramIcon, MailIcon } from './icons';
+import { GITHUB, LINKEDIN, INSTAGRAM, EMAIL } from '../links';
 
 const NAME = 'Anish';
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$&';
-const TYPEWRITER_TEXT =
-  'Glad you stopped in. Good taste tends to find us. Now, what are we building?';
 
-function useTypewriter(text: string, speed = 38, startDelay = 800) {
-  const [displayed, setDisplayed] = useState('');
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    setDisplayed(''); setDone(false);
-    let i = 0; let iv: ReturnType<typeof setInterval>;
-    const t = setTimeout(() => {
-      iv = setInterval(() => {
-        i++; setDisplayed(text.slice(0, i));
-        if (i >= text.length) { clearInterval(iv); setDone(true); }
-      }, speed);
-    }, startDelay);
-    return () => { clearTimeout(t); clearInterval(iv); };
-  }, [text, speed, startDelay]);
-  return { displayed, done };
-}
-
-// Each letter spins through random chars then snaps to final
 function SlotLetter({ final, delay }: { final: string; delay: number }) {
   const [display, setDisplay] = useState(CHARS[Math.floor(Math.random() * CHARS.length)]);
   const [landed, setLanded] = useState(false);
@@ -73,113 +53,93 @@ function SlotLetter({ final, delay }: { final: string; delay: number }) {
   );
 }
 
-const pill =
-  'inline-flex items-center gap-2 rounded-full border border-black/20 bg-white/70 px-4 py-2 text-[13px] text-black backdrop-blur-sm transition-colors hover:bg-black hover:text-white active:bg-black active:text-white';
+const LINKS = [
+  { label: 'GitHub', href: GITHUB, Icon: GithubIcon, external: true },
+  { label: 'LinkedIn', href: LINKEDIN, Icon: LinkedinIcon, external: true },
+  { label: 'Instagram', href: INSTAGRAM, Icon: InstagramIcon, external: true },
+  { label: 'Email', href: `mailto:${EMAIL}`, Icon: MailIcon, external: false },
+];
 
 export default function Hero() {
-  const { displayed, done } = useTypewriter(TYPEWRITER_TEXT);
   const [showSub, setShowSub] = useState(false);
 
   useEffect(() => {
-    // last letter lands at ~180ms×4 stagger + ~1.4s spin = ~2.1s
-    const t = setTimeout(() => setShowSub(true), 2200);
+    const t = setTimeout(() => setShowSub(true), 1500);
     return () => clearTimeout(t);
   }, []);
 
   return (
     <section
-      className="relative flex h-[100svh] flex-col justify-end overflow-hidden px-5 pb-10 sm:px-8 md:justify-center md:pb-0 md:px-10"
+      className="relative flex h-[100svh] flex-col items-center justify-center overflow-hidden px-5 text-center sm:px-8"
       style={{ zIndex: 1 }}
     >
-      {/* falling petals — scoped strictly to Hero, never bleeds past this section */}
-      <video
-        src="/petals.mp4"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="auto"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-        style={{ zIndex: 0, opacity: 0.75 }}
-      />
+      <p
+        className="mb-4 text-black/50"
+        style={{
+          fontSize: 'clamp(11px, 1.3vw, 13px)',
+          letterSpacing: '0.22em',
+          textTransform: 'uppercase',
+          animation: 'fadeUp 0.6s ease both',
+          animationDelay: '0.1s',
+        }}
+      >
+        Researcher / Dev
+      </p>
 
-      <div className="relative z-10 max-w-[60%] sm:max-w-xl">
+      <h1
+        className="leading-none"
+        style={{
+          fontFamily: 'var(--font-heading)',
+          fontSize: 'clamp(84px, 15vw, 190px)',
+          fontWeight: 500,
+          letterSpacing: '-0.03em',
+          lineHeight: 0.9,
+        }}
+      >
+        {NAME.split('').map((char, i) => (
+          <SlotLetter key={i} final={char} delay={80 + i * 150} />
+        ))}
+      </h1>
 
-        {/* eyebrow */}
+      <div
+        style={{
+          opacity: showSub ? 1 : 0,
+          transform: showSub ? 'translateY(0)' : 'translateY(12px)',
+          transition: 'opacity 0.65s ease, transform 0.65s cubic-bezier(0.22,1,0.36,1)',
+        }}
+      >
         <p
-          className="mb-3 text-black/50"
-          style={{
-            fontSize: 'clamp(11px, 1.3vw, 13px)',
-            letterSpacing: '0.18em',
-            textTransform: 'uppercase',
-            animation: 'fadeUp 0.6s ease both',
-            animationDelay: '0.1s',
-          }}
+          className="mx-auto mt-6 text-black/75"
+          style={{ fontSize: 'clamp(16px, 2.1vw, 21px)', lineHeight: 1.45, maxWidth: '30ch' }}
         >
-          Researcher / Dev
+          I work where microbiology meets code.
         </p>
 
-        {/* slot machine name — left aligned, naturally sized */}
-        <h1
-          className="mb-5 leading-none"
-          style={{
-            fontFamily: 'var(--font-heading)',
-            fontSize: 'clamp(80px, 13vw, 160px)',
-            fontWeight: 500,
-            letterSpacing: '-0.02em',
-            lineHeight: 0.95,
-          }}
-        >
-          {NAME.split('').map((char, i) => (
-            <SlotLetter key={i} final={char} delay={80 + i * 150} />
+        <div className="mt-7 flex items-center justify-center gap-2">
+          {LINKS.map(({ label, href, Icon, external }) => (
+            <a
+              key={label}
+              href={href}
+              aria-label={label}
+              title={label}
+              {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-black/15 bg-white/60 text-black backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-black hover:text-white"
+            >
+              <Icon size={17} />
+            </a>
           ))}
-        </h1>
-
-        {/* sub content */}
-        <div
-          style={{
-            opacity: showSub ? 1 : 0,
-            transform: showSub ? 'translateY(0)' : 'translateY(12px)',
-            transition: 'opacity 0.65s ease, transform 0.65s cubic-bezier(0.22,1,0.36,1)',
-          }}
-        >
-          <p
-            className="mb-6 text-black"
-            style={{ fontSize: 'clamp(15px, 2vw, 20px)', lineHeight: 1.45, maxWidth: '34ch' }}
-          >
-            {displayed}
-            {!done && (
-              <span
-                className="ml-[2px] inline-block h-[1.1em] w-[2px] bg-black align-middle"
-                style={{ animation: 'blink 1s step-end infinite' }}
-              />
-            )}
-          </p>
-
-          <div className="flex flex-wrap gap-2">
-            <a href={GITHUB} target="_blank" rel="noopener noreferrer" className={pill}>
-              <GithubIcon size={14} />GitHub
-            </a>
-            <a href={LINKEDIN} target="_blank" rel="noopener noreferrer" className={pill}>
-              <LinkedinIcon size={14} />LinkedIn
-            </a>
-          </div>
         </div>
       </div>
 
-      {/* scroll indicator */}
       <div
-        className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 md:flex"
-        style={{ zIndex: 10, opacity: showSub ? 1 : 0, transition: 'opacity 0.6s ease 0.4s' }}
+        className="absolute bottom-0 left-1/2 flex -translate-x-1/2 flex-col items-center"
+        style={{ opacity: showSub ? 1 : 0, transition: 'opacity 0.8s ease 0.5s' }}
       >
-        <span className="text-[10px] uppercase tracking-[0.25em] text-black/40">Scroll</span>
-        <div className="relative h-10 w-px overflow-hidden bg-black/15">
-          <span
-            className="absolute left-0 top-0 block h-1/2 w-px bg-black/55"
-            style={{ animation: 'scrollDown 1.6s ease-in-out infinite' }}
-          />
-        </div>
+        <span className="mb-3 text-[10px] uppercase tracking-[0.3em] text-black/40">Scroll</span>
+        <span className="block h-[3px] w-[3px] rounded-full bg-black" />
+        <span className="relative block h-16 w-[1.5px] overflow-hidden bg-black/25">
+          <span className="absolute left-0 top-0 block h-1/2 w-full bg-black" style={{ animation: 'scrollDown 1.8s ease-in-out infinite' }} />
+        </span>
       </div>
     </section>
   );

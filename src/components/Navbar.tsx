@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 const TABS = [
-  { label: 'About Me',    href: '#about'     },
+  { label: 'About',      href: '#about'     },
   { label: 'Projects',   href: '#projects'  },
   { label: 'Interests',  href: '#interests' },
 ];

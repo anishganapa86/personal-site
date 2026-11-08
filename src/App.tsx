@@ -1,8 +1,10 @@
 import BackgroundVideo from './components/BackgroundVideo';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
-import Content from './components/Content';
+import Walkthrough from './components/Walkthrough';
+import ProjectTiles from './components/ProjectTiles';
 import Interests from './components/Interests';
+import Footer from './components/Footer';
 
 export default function App() {
   return (
@@ -10,8 +12,10 @@ export default function App() {
       <BackgroundVideo />
       <Navbar />
       <Hero />
-      <Content />
+      <Walkthrough />
+      <ProjectTiles />
       <Interests />
+      <Footer />
     </>
   );
 }

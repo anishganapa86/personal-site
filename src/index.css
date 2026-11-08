@@ -19,6 +19,30 @@ body {
   font-family: var(--font-body);
 }
 
+.wt-card {
+  opacity: 0;
+  transform: translateY(28px);
+  filter: blur(10px);
+  transition: opacity 0.8s ease, transform 0.9s cubic-bezier(0.16, 1, 0.3, 1), filter 0.7s ease;
+}
+
+.wt-card.wt-on {
+  opacity: 1;
+  transform: none;
+  filter: blur(0);
+}
+
+.wt-node-inner {
+  transform: scale(0);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.wt-node.wt-on .wt-node-inner {
+  transform: scale(1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -94,3 +118,4 @@ body {
     transform: translateY(200%);
   }
 }
+
