@@ -1,237 +1,330 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
-import Reveal from './Reveal';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
 
-type Card = {
+type Item = {
   id: string;
   num: string;
   img: string;
   alt: string;
   label: string;
   sublabel: string;
-  aspect: string;
+  ratio: number;
 };
 
-const COL_LEFT: Card[] = [
-  { id:'c1', num:'01', img:'/interest-lego.png',   alt:'Lego collection',       label:'Lego',        sublabel:'Building & collecting',      aspect:'4/5' },
-  { id:'c3', num:'03', img:'/interest-pc.png',      alt:'PC setup',              label:'Tech / PC',   sublabel:'Where everything gets built', aspect:'1/1' },
-  { id:'c5', num:'05', img:'/interest-unlv.png',    alt:'UNLV campus',           label:'Photography', sublabel:'Documenting places',         aspect:'3/4' },
-];
-const COL_RIGHT: Card[] = [
-  { id:'c2', num:'02', img:'/interest-noodles.png', alt:'Hotpot noodle dish',    label:'Noodles',     sublabel:'Trying every dish',          aspect:'1/1' },
-  { id:'c4', num:'04', img:'/interest-gaming.png',  alt:'Elden Ring screenshot', label:'Video games', sublabel:'Elden Ring & more',          aspect:'4/5' },
-  { id:'c6', num:'06', img:'/interest-viola.png',   alt:'Playing viola',         label:'Music',       sublabel:'Music',   aspect:'3/2' },
+const ITEMS: Item[] = [
+  { id: 'lego', num: '01', img: '/interest-lego.png', alt: 'Lego collection', label: 'Lego', sublabel: 'Building & collecting', ratio: 4 / 5 },
+  { id: 'noodles', num: '02', img: '/interest-noodles.png', alt: 'Hotpot noodle dish', label: 'Noodles', sublabel: 'Trying every dish', ratio: 1 },
+  { id: 'pc', num: '03', img: '/interest-pc.png', alt: 'PC setup', label: 'Tech / PC', sublabel: 'Where everything gets built', ratio: 1 },
+  { id: 'games', num: '04', img: '/interest-gaming.png', alt: 'Elden Ring screenshot', label: 'Video games', sublabel: 'Elden Ring & more', ratio: 4 / 5 },
+  { id: 'photo', num: '05', img: '/interest-unlv.png', alt: 'UNLV campus', label: 'Photography', sublabel: 'Documenting places', ratio: 3 / 4 },
+  { id: 'music', num: '06', img: '/interest-viola.png', alt: 'Playing viola', label: 'Music', sublabel: 'Viola', ratio: 3 / 2 },
 ];
 
-type LBState = { src: string; alt: string; label: string; sublabel: string } | null;
+const SKY = '#f4f2ec';
+const pixelFont = { fontFamily: 'var(--font-pixel)' };
 
-function Lightbox({ data, onClose }: { data: LBState; onClose: () => void }) {
+const smooth = (t: number) => {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+};
+
+const CLOUD = [
+  '....XXXX......',
+  '..XXXXXXXX.XX.',
+  '.XXXXXXXXXXXXX',
+  'XXXXXXXXXXXXXX',
+  '.XXXXXXXXXXXX.',
+];
+
+function drawCloud(ctx: CanvasRenderingContext2D, x: number, y: number, px: number) {
+  ctx.fillStyle = '#e4e0d7';
+  CLOUD.forEach((row, r) => {
+    for (let c = 0; c < row.length; c++) if (row[c] === 'X') ctx.fillRect(Math.round(x + c * px), Math.round(y + r * px), px, px);
+  });
+}
+
+function Lightbox({ item, onClose }: { item: Item | null; onClose: () => void }) {
   useEffect(() => {
-    if (!data) return;
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', handler);
+    if (!item) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', handler); document.body.style.overflow = ''; };
-  }, [data, onClose]);
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [item, onClose]);
 
-  if (!data) return null;
+  if (!item) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[9000] flex items-center justify-center p-8"
-      style={{ background: 'rgba(0,0,0,0.82)', backdropFilter: 'blur(10px)' }}
+      className="fixed inset-0 z-[9000] flex items-center justify-center p-5 sm:p-8"
+      style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)', animation: 'fadeUp 0.25s ease both' }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.label}
     >
       <div className="relative w-full max-w-3xl">
-        {data.src ? (
-          <img src={data.src} alt={data.alt} className="block w-full rounded-2xl object-cover" style={{ maxHeight: '80vh' }} />
-        ) : (
-          <div className="flex h-64 w-full items-center justify-center rounded-2xl bg-white/5 border border-white/10">
-            <p className="text-white/40 text-sm">Image coming soon</p>
-          </div>
-        )}
+        <img src={item.img} alt={item.alt} className="block w-full border-4 border-white object-contain" style={{ maxHeight: '78vh', background: '#111', imageRendering: 'auto' }} />
         <button
+          type="button"
           onClick={onClose}
-          className="absolute -right-3 -top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white text-black/60 shadow-lg transition-colors hover:text-black"
+          aria-label="Close"
+          className="absolute -right-3 -top-3 flex h-9 w-9 items-center justify-center border-[3px] border-black bg-white text-black shadow-[3px_3px_0_#000] transition-transform hover:-translate-y-0.5"
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="square"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-[14px] text-white/90 font-medium">{data.label}</span>
-          <span className="text-[11px] uppercase tracking-[0.14em] text-white/45">{data.sublabel}</span>
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <span className="text-[11px] text-white sm:text-[13px]" style={pixelFont}>{item.num} {item.label.toUpperCase()}</span>
+          <span className="text-[11px] uppercase tracking-[0.14em] text-white/50">{item.sublabel}</span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
-
-function PCard({ card, onOpen }: { card: Card; onOpen: (c: Card) => void }) {
-  const [hovered, setHovered] = useState(false);
-
-  return (
-    <div
-      className="group relative w-full max-w-[320px] cursor-pointer overflow-hidden rounded-2xl border border-black/10"
-      style={{
-        aspectRatio: card.aspect,
-        background: card.img ? '#f0efec' : '#f5f3ee',
-        borderColor: hovered ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.10)',
-        transform: hovered ? 'scale(1.015)' : 'scale(1)',
-        boxShadow: hovered ? '0 20px 60px rgba(0,0,0,0.13)' : '0 2px 12px rgba(0,0,0,0.05)',
-        transition: 'transform 0.4s cubic-bezier(0.22,1,0.36,1), box-shadow 0.4s ease, border-color 0.3s ease',
-      }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onClick={() => onOpen(card)}
-    >
-      {card.img ? (
-        <img
-          src={card.img} alt={card.alt} loading="lazy"
-          className="h-full w-full object-cover"
-          style={{ transform: hovered ? 'scale(1.06)' : 'scale(1)', transition: 'transform 0.7s cubic-bezier(0.22,1,0.36,1)' }}
-        />
-      ) : (
-        /* Anime placeholder — geometric pattern */
-        <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6">
-          <div className="relative flex items-center justify-center">
-            {[0,60,120,180,240,300].map(deg => (
-              <div key={deg} className="absolute h-[2px] w-10 rounded-full bg-black/12"
-                style={{ transform: `rotate(${deg}deg)` }} />
-            ))}
-            <div className="h-8 w-8 rounded-full border-2 border-black/15 bg-white/60" />
-          </div>
-          <span className="text-[11px] uppercase tracking-[0.2em] text-black/28">Anime</span>
-          <span className="text-center text-[12px] leading-relaxed text-black/38">
-            Mob Psycho 100, Ping Pong the Animation, and more
-          </span>
-        </div>
-      )}
-
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.12] mix-blend-multiply"
-        style={{ backgroundImage: 'radial-gradient(circle,rgba(0,0,0,0.9) 1px,transparent 1px)', backgroundSize: '4px 4px' }}
-      />
-      <span className="absolute right-3 top-3 text-[10px] tabular-nums text-black/20">{card.num}</span>
-
-      <div
-        className="absolute inset-0 flex items-center justify-center"
-        style={{
-          background: 'rgba(250,249,247,0.70)',
-          backdropFilter: 'blur(12px)',
-          opacity: hovered ? 1 : 0,
-          transition: 'opacity 0.3s ease',
-        }}
-      >
-        <div
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-black/15 bg-white/80 text-black/60 shadow-sm"
-          style={{ transform: hovered ? 'scale(1)' : 'scale(0.8)', transition: 'transform 0.3s cubic-bezier(0.22,1,0.36,1)' }}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
-            <path d="M2 8h12M8 2v12"/>
-          </svg>
-        </div>
-      </div>
-
-      <div
-        className="absolute bottom-0 left-0 right-0 p-3"
-        style={{ opacity: hovered ? 1 : 0, transition: 'opacity 0.3s ease' }}
-      >
-        <span className="rounded-full border border-black/12 bg-white/80 px-3 py-1.5 text-[11px] uppercase tracking-[0.15em] text-black/65 backdrop-blur-sm">
-          {card.label}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function ParallaxCol({ cards, yOffset }: { cards: Card[]; yOffset: number }) {
-  const [lb, setLb] = useState<LBState>(null);
-  const close = useCallback(() => setLb(null), []);
-
-  return (
-    <>
-      <div className="flex flex-col gap-5"
-        style={{ transform: `translateY(${yOffset}px)`, willChange: 'transform' }}>
-        {cards.map(card => (
-          <PCard key={card.id} card={card}
-            onOpen={c => setLb({ src: c.img, alt: c.alt, label: c.label, sublabel: c.sublabel })} />
-        ))}
-      </div>
-      <Lightbox data={lb} onClose={close} />
-    </>
-  );
-}
-
-function lerp(a: number, b: number, t: number) { return a + (b - a) * t; }
 
 export default function Interests() {
-  const sectionRef = useRef<HTMLDivElement>(null);
-  const [yLeft, setYLeft]   = useState(0);
-  const [yRight, setYRight] = useState(0);
+  const sectionRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const countRef = useRef<HTMLSpanElement>(null);
+  const hintRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState<Item | null>(null);
+  const close = useCallback(() => setOpen(null), []);
 
   useEffect(() => {
-    const onScroll = () => {
-      const el = sectionRef.current;
-      if (!el) return;
-      const rect   = el.getBoundingClientRect();
-      const sectionH = el.offsetHeight;
-      const viewH  = window.innerHeight;
-      const scrolled = -rect.top;
-      const total  = sectionH - viewH;
-      const p      = Math.max(0, Math.min(1, scrolled / total));
-      const travel = viewH * 0.5;
-      setYLeft(  lerp( travel * 0.35, -travel * 0.65, p));
-      setYRight( lerp(-travel * 0.25,  travel * 0.55, p));
+    const section = sectionRef.current;
+    const stage = stageRef.current;
+    const canvas = canvasRef.current;
+    if (!section || !stage || !canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let W = 0;
+    let H = 0;
+    let lastW = -1;
+    let mobile = false;
+    let scale = 4;
+    let groundY = 0;
+    let charX = 0;
+    let spacing = 0;
+    let blockSize = 48;
+    let jumpH = 84;
+    let reach = 95;
+    let camEnd = 1;
+    let blocks: number[] = [];
+    let lastScroll = 0;
+    let raf = 0;
+    let idleTimer = 0;
+
+    const layout = () => {
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      const widthChanged = w !== lastW;
+      lastW = w;
+      W = w;
+      H = h;
+      mobile = W < 768;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      canvas.style.width = `${W}px`;
+      canvas.style.height = `${H}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      scale = mobile ? 3 : 5;
+      groundY = H - (mobile ? 64 : 84);
+      charX = W * (mobile ? 0.18 : 0.26);
+      spacing = mobile ? Math.max(W * 0.86, 300) : Math.max(W * 0.42, 480);
+      blockSize = mobile ? 36 : 56;
+      jumpH = mobile ? 62 : 92;
+      reach = mobile ? 72 : 100;
+      const x0 = charX + W * (mobile ? 0.62 : 0.48);
+      blocks = ITEMS.map((_, i) => x0 + i * spacing);
+      camEnd = blocks[blocks.length - 1] - charX + spacing * 0.5;
+      if (widthChanged || !section.style.height) section.style.height = `${Math.round(window.innerHeight + camEnd * 1.15)}px`;
     };
+
+    const blockBottom = () => groundY - jumpH - (SPRITE_H - HEAD_TOP_ROW) * scale;
+
+    const drawBlock = (cx: number, top: number, used: boolean) => {
+      const s = blockSize;
+      const x = Math.round(cx - s / 2);
+      const y = Math.round(top);
+      const b = mobile ? 3 : 4;
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(x - 2, y - 2, s + 4, s + 4);
+      ctx.fillStyle = used ? '#8d887f' : '#2b2b2b';
+      ctx.fillRect(x, y, s, s);
+      ctx.fillStyle = used ? '#a8a399' : '#5a5a5a';
+      ctx.fillRect(x, y, s, b);
+      ctx.fillRect(x, y, b, s);
+      ctx.fillStyle = used ? '#6f6a62' : '#0e0e0e';
+      ctx.fillRect(x, y + s - b, s, b);
+      ctx.fillRect(x + s - b, y, b, s);
+      if (!used) drawDiamond(ctx, x + s / 2, y + s / 2, mobile ? 5 : 6, '#fbfaf7');
+    };
+
+    const draw = () => {
+      raf = 0;
+      const rect = section.getBoundingClientRect();
+      const total = Math.max(1, section.offsetHeight - window.innerHeight);
+      const p = Math.max(0, Math.min(1, -rect.top / total));
+      const cam = p * camEnd;
+      const charWX = cam + charX;
+
+      ctx.fillStyle = SKY;
+      ctx.fillRect(0, 0, W, H);
+
+      const cloudPx = mobile ? 4 : 6;
+      const span = W + 500;
+      for (let k = 0; k < 7; k++) {
+        const wx = k * 330 + ((k * 137) % 120);
+        const sx = ((((wx - cam * 0.3) % span) + span) % span) - 250;
+        const sy = H * (0.14 + ((k * 53) % 30) / 100);
+        drawCloud(ctx, sx, sy, cloudPx);
+      }
+
+      ctx.fillStyle = '#1c1c1c';
+      ctx.fillRect(0, groundY, W, H - groundY);
+      ctx.fillStyle = '#4a4a4a';
+      ctx.fillRect(0, groundY, W, 4);
+      ctx.fillStyle = '#2d2d2d';
+      const brickW = mobile ? 28 : 36;
+      const brickH = mobile ? 14 : 18;
+      for (let r = 0; groundY + 6 + r * brickH < H; r++) {
+        const y = groundY + 6 + r * brickH;
+        ctx.fillRect(0, y + brickH - 2, W, 2);
+        const off = r % 2 ? brickW / 2 : 0;
+        const start = -((cam + off) % brickW);
+        for (let x = start; x < W; x += brickW) ctx.fillRect(Math.round(x), y, 2, brickH - 2);
+      }
+
+      let jumpY = 0;
+      let hits = 0;
+      let active = -1;
+      const bTop = blockBottom() - blockSize;
+      blocks.forEach((bx, i) => {
+        const d = charWX - bx;
+        if (Math.abs(d) < reach) jumpY = Math.max(jumpY, jumpH * (1 - (d / reach) ** 2));
+        const hit = d >= 0;
+        if (hit) { hits++; active = i; }
+        const sx = bx - cam;
+        if (sx < -blockSize * 2 || sx > W + blockSize * 2) return;
+        const bump = hit && d < 40 ? -10 * Math.sin((d / 40) * Math.PI) : 0;
+        drawBlock(sx, bTop + bump, hit);
+        if (hit && d < 140) {
+          const t = d / 140;
+          ctx.globalAlpha = 1 - t;
+          drawDiamond(ctx, sx, bTop - 16 - t * 70, mobile ? 3 : 5, '#141414');
+          ctx.globalAlpha = 1;
+        }
+      });
+
+      const shadowW = (SPRITE_W - 4) * scale * (1 - (jumpY / jumpH) * 0.5);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(Math.round(charX - shadowW / 2), groundY - 2, Math.round(shadowW), 4);
+
+      const moving = performance.now() - lastScroll < 150;
+      let frame: FrameName = 'idle';
+      if (jumpY > 1) frame = 'jump';
+      else if (moving) frame = Math.floor(charWX / 22) % 2 === 0 ? 'run1' : 'run2';
+      drawSprite(ctx, frame, charX - (SPRITE_W * scale) / 2, groundY - SPRITE_H * scale - jumpY, scale);
+
+      if (countRef.current) countRef.current.textContent = `${hits}/${ITEMS.length}`;
+      if (hintRef.current) hintRef.current.style.opacity = hits === 0 ? String(1 - smooth((charWX - (blocks[0] - reach * 2.2)) / 60)) : '0';
+
+      const topLimit = mobile ? 96 : 116;
+      cardRefs.current.forEach((el, i) => {
+        if (!el) return;
+        if (i !== active) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          el.style.visibility = 'hidden';
+          return;
+        }
+        const item = ITEMS[i];
+        const d = charWX - blocks[i];
+        const k = smooth(d / 55);
+        const availH = bTop - 26 - topLimit;
+        const baseW = mobile ? Math.min(W - 48, 250) : 320;
+        const imgW = Math.max(120, Math.min(baseW, (availH - (mobile ? 46 : 54)) * item.ratio));
+        const half = imgW / 2 + 6;
+        const cx = Math.max(half + 12, Math.min(W - half - 12, blocks[i] - cam));
+        el.style.visibility = 'visible';
+        el.style.width = `${imgW}px`;
+        el.style.left = `${cx}px`;
+        el.style.top = `${bTop - 26}px`;
+        el.style.opacity = String(k);
+        el.style.transform = `translate(-50%, -100%) translateY(${((1 - k) * 24).toFixed(1)}px) scale(${(0.7 + 0.3 * k).toFixed(3)})`;
+        el.style.pointerEvents = k > 0.6 ? 'auto' : 'none';
+      });
+    };
+
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
+    const onScroll = () => {
+      lastScroll = performance.now();
+      schedule();
+      clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(schedule, 170);
+    };
+    const onResize = () => { layout(); schedule(); };
+
+    layout();
+    draw();
     window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', onResize);
+    document.fonts?.ready.then(schedule);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      cancelAnimationFrame(raf);
+      clearTimeout(idleTimer);
+    };
   }, []);
 
   return (
-    <section
-      id="interests"
-      ref={sectionRef}
-      className="relative border-t border-black/10 bg-white"
-      style={{ minHeight: '280vh' }}
-    >
-      {/* Pinned center — no "scroll to explore" */}
-      <div className="pointer-events-none sticky top-0 z-10 flex h-screen items-center justify-center">
-        <div className="pointer-events-auto text-center px-6">
-          <Reveal y={12} blur={6} scale={1} duration={0.7}>
-            <div className="mb-5 flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/38">
-              <div className="h-px w-7 bg-black/15" />
-              <span>Interests</span>
-              <div className="h-px w-7 bg-black/15" />
-            </div>
-          </Reveal>
-          <Reveal delay={0.1} y={50} blur={18} scale={0.95} duration={1.1}>
-            <h2 className="text-black"
-              style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(38px, 8vw, 72px)', lineHeight: 1.0, letterSpacing: '-0.03em' }}>
-              Outside the lab
-            </h2>
-          </Reveal>
-          <Reveal delay={0.2} y={24} blur={8} duration={0.85}>
-            <p className="mx-auto mt-4 text-black/48"
-              style={{ fontSize: 'clamp(14px, 1.8vw, 17px)', lineHeight: 1.65, maxWidth: '34ch' }}>
-              Lego, noodles, tech, video games, photography, music, and anime.
-            </p>
-          </Reveal>
+    <section id="interests" ref={sectionRef} className="relative" style={{ zIndex: 2, background: SKY }}>
+      <div ref={stageRef} className="sticky top-0 h-[100svh] overflow-hidden">
+        <canvas ref={canvasRef} className="absolute inset-0 block" style={{ imageRendering: 'pixelated' }} aria-hidden="true" />
+
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between px-5 pt-20 sm:px-8 sm:pt-24">
+          <div>
+            <p className="text-[13px] text-black sm:text-[16px]" style={pixelFont}>INTERESTS</p>
+            <p className="mt-2 text-[12px] text-black/50 sm:text-[13px]">Things outside the lab</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[9px] text-black/50 sm:text-[10px]" style={pixelFont}>FOUND</p>
+            <p className="mt-2 text-[13px] text-black sm:text-[16px]" style={pixelFont}><span ref={countRef}>0/6</span></p>
+          </div>
         </div>
+
+        <div ref={hintRef} className="pointer-events-none absolute inset-x-0 top-[44%] text-center">
+          <p className="animate-pulse text-[10px] text-black/70 sm:text-[12px]" style={pixelFont}>SCROLL TO RUN &gt;&gt;</p>
+        </div>
+
+        {ITEMS.map((item, i) => (
+          <button
+            key={item.id}
+            type="button"
+            ref={el => { cardRefs.current[i] = el; }}
+            onClick={() => setOpen(item)}
+            aria-label={`Open ${item.label}`}
+            className="absolute left-0 top-0 block border-[3px] border-[#141414] bg-white text-left shadow-[6px_6px_0_#141414] transition-[box-shadow] hover:shadow-[8px_8px_0_#141414]"
+            style={{ opacity: 0, visibility: 'hidden', transformOrigin: '50% 100%' }}
+          >
+            <img src={item.img} alt={item.alt} loading="lazy" className="block w-full object-cover" style={{ aspectRatio: String(item.ratio) }} />
+            <div className="flex items-center justify-between gap-2 border-t-[3px] border-[#141414] px-2.5 py-2 sm:px-3 sm:py-2.5">
+              <span className="truncate text-[9px] text-black sm:text-[10px]" style={pixelFont}>{item.num} {item.label.toUpperCase()}</span>
+              <span className="shrink-0 text-[10px] text-black/45 sm:text-[11px]">{item.sublabel}</span>
+            </div>
+          </button>
+        ))}
       </div>
 
-      {/* Parallax columns — pushed down so they start well below the hero fold */}
-      <div
-        className="pointer-events-none absolute inset-x-0 z-20 flex justify-center"
-        style={{ top: '50vh' }}
-      >
-        <div className="pointer-events-auto grid w-full max-w-5xl grid-cols-2 gap-6 px-5 sm:px-8 md:gap-12 md:px-10">
-          <div className="flex justify-end">
-            <ParallaxCol cards={COL_LEFT}  yOffset={yLeft}  />
-          </div>
-          <div className="flex justify-start">
-            <ParallaxCol cards={COL_RIGHT} yOffset={yRight} />
-          </div>
-        </div>
-      </div>
+      <Lightbox item={open} onClose={close} />
     </section>
   );
 }

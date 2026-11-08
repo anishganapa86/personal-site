@@ -3,6 +3,7 @@
 :root {
   --font-heading: 'HelveticaNowDisplay-Medium', 'Helvetica Neue', Arial, sans-serif;
   --font-body: 'HelveticaNowDisplayW01-Rg', 'Helvetica Neue', Arial, sans-serif;
+  --font-pixel: 'Press Start 2P', ui-monospace, monospace;
 }
 
 html,
