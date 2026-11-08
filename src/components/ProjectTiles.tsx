@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Reveal from './Reveal';
+import { FibroidNetwork, PeakTracks } from './projectVisuals';
 import { ArrowUpRightIcon } from './icons';
 
 type Project = {
@@ -16,48 +17,10 @@ type Project = {
   img?: string;
   imgAlt?: string;
   fit?: 'cover' | 'contain';
+  bg?: string;
   visual?: () => ReactNode;
   link?: string;
 };
-
-function ReadPileup() {
-  const rows = 14;
-  const bars: { x: number; y: number; w: number; multi: boolean }[] = [];
-  for (let r = 0; r < rows; r++) {
-    let x = (r * 37) % 23;
-    while (x < 300) {
-      const w = 34 + ((r * 13 + x * 7) % 46);
-      const multi = x > 110 && x < 210 && (r + Math.floor(x / 20)) % 3 !== 0;
-      bars.push({ x, y: 18 + r * 19, w, multi });
-      x += w + 6 + ((r * 5 + x) % 14);
-    }
-  }
-  return (
-    <svg viewBox="0 0 300 300" className="h-full w-full" aria-hidden="true">
-      <rect x={110} y={8} width={100} height={284} fill="black" fillOpacity={0.05} />
-      {bars.map((b, i) => (
-        <rect key={i} x={b.x} y={b.y} width={Math.min(b.w, 300 - b.x)} height={8} rx={4} fill="black" fillOpacity={b.multi ? 0.85 : 0.2} />
-      ))}
-      <text x={160} y={296} textAnchor="middle" fontSize={9} letterSpacing={2} fill="black" fillOpacity={0.45}>REPEAT REGION</text>
-    </svg>
-  );
-}
-
-function Colony() {
-  const cells: { x: number; y: number; r: number; o: number }[] = [];
-  for (let i = 0; i < 46; i++) {
-    const a = i * 2.39996;
-    const d = 9 * Math.sqrt(i) * 3.1;
-    cells.push({ x: 150 + Math.cos(a) * d, y: 150 + Math.sin(a) * d, r: 11 + ((i * 7) % 6), o: 0.2 + ((i * 13) % 10) / 14 });
-  }
-  return (
-    <svg viewBox="0 0 300 300" className="h-full w-full" aria-hidden="true">
-      {cells.map((c, i) => (
-        <ellipse key={i} cx={c.x} cy={c.y} rx={c.r} ry={c.r * 0.78} transform={`rotate(${(i * 37) % 180} ${c.x} ${c.y})`} fill="black" fillOpacity={c.o * 0.5} stroke="black" strokeOpacity={0.55} strokeWidth={1} />
-      ))}
-    </svg>
-  );
-}
 
 const PROJECTS: Project[] = [
   {
@@ -70,9 +33,7 @@ const PROJECTS: Project[] = [
     meta: 'USC · Ongoing',
     tags: ['Knowledge graphs', 'PubMed', 'LLM extraction'],
     aspect: '4/5',
-    img: '/fibroid-graph.png',
-    imgAlt: 'Signaling network graph of macrophages, fibroblasts, and smooth muscle cells',
-    fit: 'contain',
+    visual: FibroidNetwork,
   },
   {
     id: 'peakspectra',
@@ -84,9 +45,7 @@ const PROJECTS: Project[] = [
     meta: 'UC Merced · BIBM 2026',
     tags: ['CUT&RUN', 'Python', 'Benchmarking'],
     aspect: '1/1',
-    img: '/fragment-size.png',
-    imgAlt: 'Fragment size distributions: GFP vs IGG',
-    fit: 'contain',
+    visual: PeakTracks,
   },
   {
     id: 'cocci',
@@ -97,8 +56,11 @@ const PROJECTS: Project[] = [
     desc: 'Diagnosing multi-mapped reads in Coccidioides posadasii RNA-seq across arthroconidia, mycelia, and spherules, to improve differential expression for repeat-rich genes. Read-length profiling, STAR mapping, and per-sample multi-mapping rates.',
     meta: 'UC Merced · Ongoing',
     tags: ['RNA-seq', 'STAR', 'Fungal genomics'],
-    aspect: '1/1',
-    visual: ReadPileup,
+    aspect: '3/2',
+    img: '/cocci-read-lengths.webp',
+    imgAlt: 'Read length distribution for an arthroconidia RNA-seq replicate',
+    fit: 'contain',
+    bg: '#ffffff',
   },
   {
     id: 'microresist',
@@ -136,8 +98,11 @@ const PROJECTS: Project[] = [
     desc: 'An independent research project on drug-resistant bacterial biofilms. More details once the work is further along.',
     meta: 'Independent · In progress',
     tags: ['Microbiology', 'Drug design'],
-    aspect: '1/1',
-    visual: Colony,
+    aspect: '4/3',
+    img: '/autolyse-pocket.webp',
+    imgAlt: 'Protein structure with a highlighted binding pocket and labeled active-site residues',
+    fit: 'contain',
+    bg: '#ffffff',
   },
 ];
 
@@ -147,7 +112,7 @@ const COL_RIGHT = [PROJECTS[1], PROJECTS[3], PROJECTS[5]];
 function Media({ p, large = false }: { p: Project; large?: boolean }) {
   const contain = p.fit === 'contain' || !!p.visual;
   return (
-    <div className={`relative h-full w-full overflow-hidden ${contain ? 'bg-[#f0efec]' : 'bg-[#e8e6e1]'}`}>
+    <div className={`relative h-full w-full overflow-hidden ${contain ? 'bg-[#f0efec]' : 'bg-[#e8e6e1]'}`} style={p.bg ? { background: p.bg } : undefined}>
       {p.visual ? (
         <div className={large ? 'h-full w-full p-6' : 'h-full w-full p-4 transition-transform duration-700 group-hover:scale-[1.04]'}>{p.visual()}</div>
       ) : (
