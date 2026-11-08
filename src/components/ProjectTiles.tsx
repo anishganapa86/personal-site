@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Reveal from './Reveal';
-import { FibroidNetwork, PeakTracks } from './projectVisuals';
+import { FibroidNetwork } from './projectVisuals';
 import { ArrowUpRightIcon } from './icons';
 
 type Project = {
@@ -41,11 +41,14 @@ const PROJECTS: Project[] = [
     tag: 'Genomics',
     title: 'PeakSPECTRA',
     subtitle: 'Benchmarking peak callers on chromatin data',
-    desc: 'A pipeline for benchmarking normalization methods and differential peak callers, including MACS3, SEACR, and WonderPeaks, on CUT&RUN data in Candida albicans. Accepted as a first-author paper at IEEE BIBM 2026.',
+    desc: 'A pipeline for benchmarking normalization and differential peak calling on CUT&RUN data in Candida albicans. Scaling factors come from an entropy-based greenlist built from IgG controls, then differential callers like PePr and diffReps are compared on counts, direction, overlap, and stability across thresholds. Accepted as a first-author paper at IEEE BIBM 2026.',
     meta: 'UC Merced · BIBM 2026',
     tags: ['CUT&RUN', 'Python', 'Benchmarking'],
-    aspect: '1/1',
-    visual: PeakTracks,
+    aspect: '4/3',
+    img: '/peakspectra-pipeline.png',
+    imgAlt: 'PeakSPECTRA pipeline: greenlist from IgG controls, Flo8 CUT&RUN processing, differential calling, and caller comparison',
+    fit: 'contain',
+    bg: '#ffffff',
   },
   {
     id: 'cocci',
