@@ -21,7 +21,7 @@ const ITEMS: Item[] = [
   { id: 'music', num: '06', img: '/interest-viola.png', alt: 'Playing viola', label: 'Music', sublabel: 'Viola', ratio: 3 / 2 },
 ];
 
-const SKY = '#f4f2ec';
+const SKY = '#7cb8ee';
 const pixelFont = { fontFamily: 'var(--font-pixel)' };
 
 const smooth = (t: number) => {
@@ -38,10 +38,107 @@ const CLOUD = [
 ];
 
 function drawCloud(ctx: CanvasRenderingContext2D, x: number, y: number, px: number) {
-  ctx.fillStyle = '#e4e0d7';
+  ctx.fillStyle = '#ffffff';
   CLOUD.forEach((row, r) => {
     for (let c = 0; c < row.length; c++) if (row[c] === 'X') ctx.fillRect(Math.round(x + c * px), Math.round(y + r * px), px, px);
   });
+}
+
+function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean) {
+  const wallH = Math.round(H * (mobile ? 0.24 : 0.28));
+  const wallTop = groundY - wallH;
+  const off = cam * 0.5;
+  const mod = (a: number, m: number) => ((a % m) + m) % m;
+
+  const farOff = cam * 0.15;
+  ctx.fillStyle = '#a8cff0';
+  for (let x = -8; x < W + 8; x += 8) {
+    const wx = x + farOff;
+    const h = 40 + 30 * Math.sin(wx * 0.006) + 18 * Math.sin(wx * 0.017 + 1.7);
+    const sx = x - mod(farOff, 8);
+    ctx.fillRect(Math.round(sx), Math.round(wallTop - (mobile ? h * 0.7 : h)), 8, Math.round((mobile ? h * 0.7 : h)) + 4);
+  }
+  ctx.fillStyle = '#93c2ec';
+  ctx.fillRect(0, wallTop - 6, W, 6);
+
+  const stone = '#9b978f';
+  const mortar = '#86827b';
+  const edge = '#6c6861';
+  const dark = '#3b3936';
+  const bw = mobile ? 24 : 32;
+  const bh = mobile ? 12 : 16;
+  const m = mobile ? 12 : 16;
+
+  const bricks = (x0: number, y0: number, w: number, h: number) => {
+    ctx.fillStyle = mortar;
+    for (let r = 0; r * bh < h; r++) {
+      const y = y0 + r * bh;
+      ctx.fillRect(x0, y, w, 2);
+      const shift = r % 2 ? bw / 2 : 0;
+      for (let x = x0 - mod(off + shift, bw); x < x0 + w; x += bw) {
+        if (x >= x0) ctx.fillRect(Math.round(x), y, 2, Math.min(bh, y0 + h - y));
+      }
+    }
+  };
+
+  for (let x = -mod(off, m * 2); x < W; x += m * 2) {
+    ctx.fillStyle = stone;
+    ctx.fillRect(Math.round(x), wallTop - m, m, m);
+    ctx.fillStyle = '#b4b0a8';
+    ctx.fillRect(Math.round(x), wallTop - m, m, 3);
+  }
+  ctx.fillStyle = stone;
+  ctx.fillRect(0, wallTop, W, wallH);
+  bricks(0, wallTop, W, wallH);
+  ctx.fillStyle = '#b4b0a8';
+  ctx.fillRect(0, wallTop, W, 3);
+
+  const slitGap = mobile ? 120 : 170;
+  ctx.fillStyle = dark;
+  for (let x = -mod(off, slitGap) + slitGap / 2; x < W; x += slitGap) {
+    ctx.fillRect(Math.round(x), Math.round(wallTop + wallH * 0.3), mobile ? 4 : 6, mobile ? 16 : 24);
+  }
+
+  const towerW = mobile ? 70 : 108;
+  const towerUp = mobile ? 56 : 92;
+  const towerGap = mobile ? 620 : 880;
+  for (let k = -1; k < Math.ceil((W + off) / towerGap) + 1; k++) {
+    const tx = Math.round(k * towerGap + towerGap * 0.6 - off);
+    if (tx > W + towerW || tx < -towerW * 2) continue;
+    const ty = wallTop - towerUp;
+    ctx.fillStyle = edge;
+    ctx.fillRect(tx - 2, ty, towerW + 4, groundY - ty);
+    ctx.fillStyle = stone;
+    ctx.fillRect(tx, ty, towerW, groundY - ty);
+    bricks(tx, ty, towerW, groundY - ty);
+    const tm = Math.round(towerW / 5);
+    for (let j = 0; j < 3; j++) {
+      const mx = tx + j * tm * 2;
+      ctx.fillStyle = edge;
+      ctx.fillRect(mx - 2, ty - tm - 2, tm + 4, tm + 2);
+      ctx.fillStyle = stone;
+      ctx.fillRect(mx, ty - tm, tm, tm);
+      ctx.fillStyle = '#b4b0a8';
+      ctx.fillRect(mx, ty - tm, tm, 3);
+    }
+    const ww = mobile ? 14 : 20;
+    const wh = mobile ? 22 : 32;
+    const wx = tx + towerW / 2 - ww / 2;
+    const wy = ty + (mobile ? 20 : 30);
+    ctx.fillStyle = dark;
+    ctx.fillRect(Math.round(wx), Math.round(wy + 4), ww, wh - 4);
+    ctx.fillRect(Math.round(wx + 3), Math.round(wy), ww - 6, 4);
+    const pole = tx + towerW / 2;
+    const poleTop = ty - tm - (mobile ? 40 : 58);
+    ctx.fillStyle = '#2b2a28';
+    ctx.fillRect(Math.round(pole - 1), Math.round(poleTop), 3, ty - tm - poleTop);
+    ctx.fillStyle = '#b23a3a';
+    const fp = mobile ? 3 : 4;
+    for (let r = 0; r < 6; r++) {
+      const len = (6 - Math.abs(r - 2.5) * 2) * fp * 1.6;
+      ctx.fillRect(Math.round(pole + 2), Math.round(poleTop + r * fp), Math.round(len), fp);
+    }
+  }
 }
 
 function Lightbox({ item, onClose }: { item: Item | null; onClose: () => void }) {
@@ -183,15 +280,17 @@ export default function Interests() {
       for (let k = 0; k < 7; k++) {
         const wx = k * 330 + ((k * 137) % 120);
         const sx = ((((wx - cam * 0.3) % span) + span) % span) - 250;
-        const sy = H * (0.14 + ((k * 53) % 30) / 100);
+        const sy = H * (0.12 + ((k * 53) % 26) / 100);
         drawCloud(ctx, sx, sy, cloudPx);
       }
 
-      ctx.fillStyle = '#1c1c1c';
+      drawCastle(ctx, W, groundY, H, cam, mobile);
+
+      ctx.fillStyle = '#5f5b55';
       ctx.fillRect(0, groundY, W, H - groundY);
-      ctx.fillStyle = '#4a4a4a';
+      ctx.fillStyle = '#827e77';
       ctx.fillRect(0, groundY, W, 4);
-      ctx.fillStyle = '#2d2d2d';
+      ctx.fillStyle = '#4b4843';
       const brickW = mobile ? 28 : 36;
       const brickH = mobile ? 14 : 18;
       for (let r = 0; groundY + 6 + r * brickH < H; r++) {
