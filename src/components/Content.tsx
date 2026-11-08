@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import Reveal from './Reveal';
 import FeaturedProjects from './FeaturedProjects';
-import { GithubIcon, LinkedinIcon } from './icons';
-import { GITHUB, LINKEDIN } from '../links';
 
 const bodyStyle = {
   fontSize: 'clamp(16px, 2.2vw, 20px)',
@@ -68,7 +66,7 @@ function TagPill({ Icon, label, delay }: { Icon: () => JSX.Element; label: strin
 
 function Section({ id, index, label, children }: { id: string; index: string; label: string; children: ReactNode }) {
   return (
-    <section id={id} className={`flex scroll-mt-24 items-center border-t border-black/10 bg-white px-5 sm:px-8 md:px-10 ${id === 'contact' ? 'min-h-[55vh]' : 'min-h-screen'}`}>
+    <section id={id} className={`flex scroll-mt-24 items-center border-t border-black/10 bg-white px-5 sm:px-8 md:px-10 min-h-screen`}>
       <div className="mx-auto w-full max-w-5xl py-24">
         <Reveal y={12} blur={6} scale={1} duration={0.7}>
           <div className="mb-8 flex items-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/38">
@@ -89,29 +87,6 @@ function Heading({ children, delay = 0.08 }: { children: ReactNode; delay?: numb
       <h2 className="text-black" style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(34px, 7vw, 60px)', lineHeight: 1.0, letterSpacing: '-0.025em' }}>
         {children}
       </h2>
-    </Reveal>
-  );
-}
-
-/* ── RAPID update card ── */
-function UpdateCard({ title, tag, body, status }: { title: string; tag: string; body: string; status: string }) {
-  return (
-    <Reveal delay={0.22} y={36} blur={12} duration={0.9}>
-      <div className="rounded-2xl border border-black/10 bg-white p-7 transition-all duration-300 hover:border-black/22 hover:shadow-[0_12px_40px_rgba(0,0,0,0.07)]">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="rounded-full border border-black/10 px-3 py-1 text-[10px] uppercase tracking-[0.18em] text-black/50">
-            {tag}
-          </span>
-          <span className="flex items-center gap-1.5 text-[11px] text-black/35">
-            <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-black/40" />
-            {status}
-          </span>
-        </div>
-        <h3 className="text-black" style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', letterSpacing: '-0.01em' }}>
-          {title}
-        </h3>
-        <p className="mt-4 text-[14px] leading-relaxed text-black/60">{body}</p>
-      </div>
     </Reveal>
   );
 }
@@ -172,68 +147,6 @@ export default function Content() {
           </p>
         </Reveal>
         <FeaturedProjects />
-      </Section>
-
-      {/* 03 - CURRENTLY / UPDATES */}
-      <Section id="experience" index="03" label="Currently">
-        <Heading>What I'm Working On</Heading>
-        <Reveal delay={0.18} y={24} blur={8} duration={0.8}>
-          <p className="mt-5 text-black/55" style={bodyStyle}>
-            Things I'm actively building, researching, or thinking about.
-          </p>
-        </Reveal>
-
-        <div className="mt-10">
-          <UpdateCard
-            tag="Independent Research"
-            title="AutoLyse"
-            status="In progress"
-            body="An independent research project. Details to follow once the work is further along."
-          />
-        </div>
-      </Section>
-
-      {/* 06 - CONTACT */}
-      <Section id="contact" index="06" label="Contact">
-        <Heading>Get in touch</Heading>
-        <Reveal delay={0.2} y={28} blur={10}>
-          <p className="mt-6 text-black/65" style={bodyStyle}>
-            Reach me directly — I'm always open to research conversations, collaborations, or just a good email.
-          </p>
-        </Reveal>
-        <Reveal delay={0.32} y={20} blur={8} duration={0.8}>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a href="mailto:anish.ganapa@gmail.com"
-              className="inline-flex items-center gap-2 rounded-full bg-black px-5 py-2.5 text-[15px] text-white transition-all duration-200 hover:-translate-y-0.5 hover:opacity-80 hover:shadow-lg">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="4" width="20" height="16" rx="2"/>
-                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
-              </svg>
-              anish.ganapa@gmail.com
-            </a>
-          </div>
-        </Reveal>
-        <Reveal delay={0.42} y={18} blur={7} duration={0.8}>
-          <div className="mt-3 flex flex-wrap gap-3">
-            <a href="https://instagram.com/anishganapa86" target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-black/20 px-5 py-2.5 text-[15px] text-black transition-all duration-200 hover:-translate-y-0.5 hover:bg-black hover:text-white hover:shadow-lg">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="2" width="20" height="20" rx="5"/>
-                <circle cx="12" cy="12" r="4"/>
-                <circle cx="17.5" cy="6.5" r="0.5" fill="currentColor"/>
-              </svg>
-              Instagram
-            </a>
-            <a href={GITHUB} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-black/20 px-5 py-2.5 text-[15px] text-black transition-all duration-200 hover:-translate-y-0.5 hover:bg-black hover:text-white hover:shadow-lg">
-              <GithubIcon size={16} />GitHub
-            </a>
-            <a href={LINKEDIN} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-black/20 px-5 py-2.5 text-[15px] text-black transition-all duration-200 hover:-translate-y-0.5 hover:bg-black hover:text-white hover:shadow-lg">
-              <LinkedinIcon size={16} />LinkedIn
-            </a>
-          </div>
-        </Reveal>
       </Section>
 
     </div>

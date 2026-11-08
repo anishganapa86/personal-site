@@ -3,10 +3,7 @@ import { useState } from 'react';
 const TABS = [
   { label: 'About Me',    href: '#about'     },
   { label: 'Projects',   href: '#projects'  },
-  { label: 'Currently',  href: '#experience'},
-  { label: 'Essays',     href: '#essays'    },
   { label: 'Interests',  href: '#interests' },
-  { label: 'Get in touch', href: '#contact' },
 ];
 
 export default function Navbar() {

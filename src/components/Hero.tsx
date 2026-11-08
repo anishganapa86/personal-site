@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GithubIcon, LinkedinIcon, ArrowUpRightIcon } from './icons';
+import { GithubIcon, LinkedinIcon } from './icons';
 import { GITHUB, LINKEDIN } from '../links';
 
 const NAME = 'Anish';
@@ -163,12 +163,6 @@ export default function Hero() {
             </a>
             <a href={LINKEDIN} target="_blank" rel="noopener noreferrer" className={pill}>
               <LinkedinIcon size={14} />LinkedIn
-            </a>
-            <a
-              href="#contact"
-              className="inline-flex items-center gap-1.5 rounded-full bg-black px-4 py-2 text-[13px] text-white hover:opacity-80 active:opacity-70"
-            >
-              Get in touch <ArrowUpRightIcon size={12} />
             </a>
           </div>
         </div>
