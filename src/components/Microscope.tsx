@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 const FIELDS = [
   'Genomics',
@@ -26,21 +26,12 @@ const TOOLS = [
   'LLM pipelines',
 ];
 
-const CELLS = [
-  { x: 14, y: 22, r: 46, d: 0.6 },
-  { x: 78, y: 18, r: 34, d: 0.9 },
-  { x: 86, y: 64, r: 52, d: 0.4 },
-  { x: 22, y: 76, r: 38, d: 0.8 },
-  { x: 52, y: 90, r: 28, d: 1.0 },
-  { x: 60, y: 8, r: 24, d: 0.5 },
-  { x: 6, y: 50, r: 30, d: 0.7 },
-  { x: 94, y: 40, r: 22, d: 0.3 },
-  { x: 38, y: 12, r: 18, d: 0.95 },
-  { x: 70, y: 84, r: 20, d: 0.65 },
+const OBJECTIVES = [
+  { mag: 4, na: '0.10', scale: '500 µm' },
+  { mag: 10, na: '0.25', scale: '200 µm' },
+  { mag: 40, na: '0.65', scale: '50 µm' },
+  { mag: 100, na: '1.25 oil', scale: '10 µm' },
 ];
-
-const MAGS = [4, 10, 40, 100];
-const SCALES = ['500 µm', '200 µm', '50 µm', '10 µm'];
 
 const smooth = (t: number) => {
   const c = Math.max(0, Math.min(1, t));
@@ -48,14 +39,137 @@ const smooth = (t: number) => {
 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+const rand = (() => {
+  let s = 7;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+})();
+
+type Yeast = { x: number; y: number; rx: number; ry: number; rot: number; bud?: { dx: number; dy: number; r: number } };
+type Rod = { x: number; y: number; rot: number; len: number };
+
+const YEAST: Yeast[] = [];
+const RODS: Rod[] = [];
+const SPECKS: { x: number; y: number; r: number }[] = [];
+
+for (let i = 0; i < 26; i++) {
+  const a = rand() * Math.PI * 2;
+  const d = 270 + rand() * 230;
+  const rx = 20 + rand() * 18;
+  const y: Yeast = { x: 500 + Math.cos(a) * d, y: 500 + Math.sin(a) * d, rx, ry: rx * (0.72 + rand() * 0.16), rot: rand() * 180 };
+  if (rand() > 0.55) {
+    const ba = rand() * Math.PI * 2;
+    y.bud = { dx: Math.cos(ba) * rx * 1.25, dy: Math.sin(ba) * rx * 1.05, r: rx * (0.38 + rand() * 0.2) };
+  }
+  YEAST.push(y);
+}
+for (let i = 0; i < 40; i++) {
+  const a = rand() * Math.PI * 2;
+  const d = 220 + rand() * 300;
+  RODS.push({ x: 500 + Math.cos(a) * d, y: 500 + Math.sin(a) * d, rot: rand() * 180, len: 10 + rand() * 9 });
+}
+for (let i = 0; i < 18; i++) SPECKS.push({ x: rand() * 1000, y: rand() * 1000, r: 1 + rand() * 2.5 });
+
+const HYPHA = [
+  { x: 118, y: 640, rot: 28 },
+  { x: 150, y: 662, rot: 36 },
+  { x: 178, y: 690, rot: 48 },
+  { x: 200, y: 724, rot: 60 },
+];
+
+function Specimen() {
+  return (
+    <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
+      {SPECKS.map((s, i) => (
+        <circle key={`s${i}`} cx={s.x} cy={s.y} r={s.r} fill="black" fillOpacity={0.18} />
+      ))}
+      {RODS.map((r, i) => (
+        <rect key={`r${i}`} x={r.x - r.len / 2} y={r.y - 3.5} width={r.len} height={7} rx={3.5} transform={`rotate(${r.rot} ${r.x} ${r.y})`} fill="black" fillOpacity={0.16} stroke="black" strokeOpacity={0.4} strokeWidth={1.2} />
+      ))}
+      {HYPHA.map((h, i) => (
+        <ellipse key={`h${i}`} cx={h.x} cy={h.y} rx={24} ry={10} transform={`rotate(${h.rot} ${h.x} ${h.y})`} fill="black" fillOpacity={0.07} stroke="black" strokeOpacity={0.5} strokeWidth={1.6} />
+      ))}
+      {YEAST.map((y, i) => (
+        <g key={`y${i}`} transform={`rotate(${y.rot} ${y.x} ${y.y})`}>
+          <ellipse cx={y.x} cy={y.y} rx={y.rx + 3} ry={y.ry + 3} fill="white" fillOpacity={0.45} />
+          <ellipse cx={y.x} cy={y.y} rx={y.rx} ry={y.ry} fill="black" fillOpacity={0.07} stroke="black" strokeOpacity={0.55} strokeWidth={1.8} />
+          <circle cx={y.x - y.rx * 0.2} cy={y.y + y.ry * 0.1} r={y.rx * 0.32} fill="black" fillOpacity={0.14} />
+          <circle cx={y.x + y.rx * 0.35} cy={y.y - y.ry * 0.25} r={y.rx * 0.14} fill="black" fillOpacity={0.22} />
+          {y.bud && (
+            <ellipse cx={y.x + y.bud.dx} cy={y.y + y.bud.dy} rx={y.bud.r} ry={y.bud.r * 0.85} fill="black" fillOpacity={0.06} stroke="black" strokeOpacity={0.5} strokeWidth={1.5} />
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function Reticle() {
+  const ticks = [];
+  for (let i = 0; i <= 100; i += 2) {
+    const x = -250 + i * 5;
+    const major = i % 10 === 0;
+    ticks.push(<line key={i} x1={x} x2={x} y1={330} y2={330 - (major ? 18 : i % 10 === 5 ? 12 : 7)} stroke="black" strokeOpacity={0.55} strokeWidth={major ? 1.4 : 1} />);
+    if (major) ticks.push(<text key={`t${i}`} x={x} y={352} textAnchor="middle" fontSize={13} fontFamily="ui-monospace, monospace" fill="black" fillOpacity={0.5}>{i / 10}</text>);
+  }
+  return (
+    <svg viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid meet" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+      <line x1={-500} x2={500} y1={0} y2={0} stroke="black" strokeOpacity={0.12} strokeWidth={1} />
+      <line x1={0} x2={0} y1={-500} y2={500} stroke="black" strokeOpacity={0.12} strokeWidth={1} />
+      <line x1={-250} x2={250} y1={330} y2={330} stroke="black" strokeOpacity={0.55} strokeWidth={1.4} />
+      {ticks}
+    </svg>
+  );
+}
+
+function LineMicroscope({ drawRef }: { drawRef: RefObject<SVGGElement> }) {
+  const common = { fill: 'none', stroke: 'black', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, pathLength: 1 };
+  const solid = { ...common, fill: '#c9c5bd' };
+  return (
+    <svg viewBox="0 0 400 560" className="h-full w-auto overflow-visible" aria-hidden="true">
+      <g ref={drawRef}>
+        <path {...solid} d="M268 498 C292 430 300 360 288 300 C280 262 262 238 238 226 L222 258 C240 268 254 286 258 312 C266 362 258 432 238 498 Z" />
+        <rect {...solid} x={78} y={498} width={262} height={34} rx={10} />
+        <path {...common} d="M96 532 L96 540 M322 532 L322 540" />
+        <circle {...solid} cx={196} cy={478} r={12} />
+        <path {...common} d="M196 466 L196 412" strokeOpacity={0.35} />
+        <rect {...solid} x={180} y={392} width={32} height={20} rx={3} />
+        <rect {...solid} x={100} y={378} width={200} height={14} rx={3} />
+        <rect {...solid} x={148} y={370} width={96} height={8} rx={1.5} />
+        <path {...common} d="M128 378 L128 366 L160 362 M268 378 L268 366 L236 362" />
+        <circle {...solid} cx={272} cy={336} r={26} />
+        <circle {...solid} cx={272} cy={336} r={14} />
+        <circle {...common} cx={272} cy={336} r={4} />
+        <path {...solid} d="M150 232 L248 232 L256 296 L142 296 Z" />
+        <path {...solid} d="M160 296 L232 296 L222 316 L170 316 Z" />
+        <path {...solid} d="M172 316 L184 316 L180 356 L168 354 Z" />
+        <path {...solid} d="M189 316 L203 316 L202 362 L190 362 Z" />
+        <path {...solid} d="M208 316 L220 316 L226 354 L214 356 Z" />
+        <rect {...solid} x={178} y={150} width={36} height={82} rx={3} />
+        <rect {...solid} x={184} y={92} width={24} height={58} rx={2} />
+        <rect {...solid} x={180} y={80} width={32} height={14} rx={3} />
+        <ellipse cx={196} cy={80} rx={16} ry={5} fill="#111" stroke="black" strokeWidth={2} pathLength={1} />
+        <ellipse cx={192} cy={79} rx={4} ry={1.4} fill="white" fillOpacity={0.6} />
+      </g>
+    </svg>
+  );
+}
+
 export default function Microscope() {
   const sectionRef = useRef<HTMLElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const scopeRef = useRef<HTMLDivElement>(null);
+  const drawRef = useRef<SVGGElement>(null);
+  const captionRef = useRef<HTMLDivElement>(null);
   const darkRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
   const fovRef = useRef<HTMLDivElement>(null);
+  const specimenRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const cellsRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
-  const magRef = useRef<HTMLSpanElement>(null);
+  const objRef = useRef<HTMLSpanElement>(null);
   const scaleRef = useRef<HTMLSpanElement>(null);
   const focusRef = useRef<HTMLSpanElement>(null);
   const chipRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -64,8 +178,10 @@ export default function Microscope() {
     const section = sectionRef.current;
     if (!section) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shapes = drawRef.current ? (Array.from(drawRef.current.children) as SVGElement[]) : [];
+    shapes.forEach(s => { s.style.strokeDasharray = '1'; });
     let raf = 0;
-    let lastMag = -1;
+    let lastObj = -1;
 
     const update = () => {
       raf = 0;
@@ -73,47 +189,80 @@ export default function Microscope() {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const total = section.offsetHeight - vh;
-      const p = reduce ? 0.7 : Math.max(0, Math.min(1, -rect.top / total));
+      const p = reduce ? 0.78 : Math.max(0, Math.min(1, -rect.top / total));
       const mobile = vw < 768;
-      const rMax = mobile ? Math.max(vw * 0.6, vh * 0.36) : Math.min(vw, vh) * 0.46;
-      const cover = Math.hypot(vw, vh) / 2 + 20;
 
-      const grow = smooth(p / 0.28);
-      const exit = smooth((p - 0.84) / 0.16);
-      const r = lerp(lerp(5, rMax, grow), cover, exit);
-      const focus = smooth((p - 0.16) / 0.34);
+      const draw = reduce ? 1 : smooth(p / 0.1);
+      shapes.forEach((s, i) => {
+        const t = smooth(draw * 1.6 - (i / shapes.length) * 0.6);
+        s.style.strokeDashoffset = String(1 - t);
+        s.style.fillOpacity = String(t);
+      });
 
-      if (darkRef.current) darkRef.current.style.opacity = String(smooth(p / 0.18) * (1 - exit));
+      const zoom = smooth((p - 0.12) / 0.15);
+      const scope = scopeRef.current;
+      const scene = sceneRef.current;
+      if (scope && scene) {
+        const sr = scene.getBoundingClientRect();
+        const k = sr.height / 560;
+        const w = 400 * k;
+        const ox = (sr.width - w) / 2 + 196 * k;
+        const oy = 80 * k;
+        const cx = sr.width / 2;
+        const cy = vh / 2 - sr.top;
+        const z = Math.exp(Math.log(70) * zoom * zoom);
+        scope.style.transformOrigin = `${ox}px ${oy}px`;
+        scope.style.transform = `translate(${((cx - ox) * zoom).toFixed(1)}px, ${((cy - oy) * zoom).toFixed(1)}px) scale(${z.toFixed(3)})`;
+        scope.style.opacity = String(1 - smooth((p - 0.24) / 0.04));
+      }
+      if (captionRef.current) {
+        captionRef.current.style.opacity = String(smooth((p - 0.02) / 0.06) * (1 - smooth((p - 0.11) / 0.04)));
+      }
+
+      const exit = smooth((p - 0.88) / 0.12);
+      if (darkRef.current) darkRef.current.style.opacity = String(smooth((p - 0.19) / 0.07) * (1 - exit));
+
+      const rMax = mobile ? Math.max(vw * 0.6, vh * 0.36) : Math.min(vw, vh) * 0.45;
+      const cover = Math.hypot(vw, vh) / 2 + 30;
+      const open = smooth((p - 0.27) / 0.12);
+      const r = Math.max(0, lerp(lerp(0, rMax, open), cover, exit));
+      const focus = smooth((p - 0.33) / 0.25);
+
       if (fovRef.current) {
         fovRef.current.style.width = `${r * 2}px`;
         fovRef.current.style.height = `${r * 2}px`;
-        fovRef.current.style.boxShadow = `inset 0 0 ${lerp(20, 90, grow) * (1 - exit)}px rgba(0,0,0,${(0.38 * (1 - exit)).toFixed(3)})`;
+        fovRef.current.style.opacity = r > 1 ? '1' : '0';
       }
-      if (cellsRef.current) {
-        const zoom = lerp(0.5, 1.6, smooth(p / 0.6));
-        cellsRef.current.style.transform = `scale(${zoom.toFixed(3)}) rotate(${(p * 14).toFixed(2)}deg)`;
-        cellsRef.current.style.filter = `blur(${lerp(9, 1.5, focus).toFixed(2)}px)`;
-        cellsRef.current.style.opacity = String(0.9 * (1 - exit));
+      if (ringRef.current) {
+        ringRef.current.style.width = `${r * 2 + 26}px`;
+        ringRef.current.style.height = `${r * 2 + 26}px`;
+        ringRef.current.style.opacity = String(open * (1 - exit));
+      }
+      if (specimenRef.current) {
+        specimenRef.current.style.filter = `blur(${lerp(12, 0.6, focus).toFixed(2)}px)`;
+        specimenRef.current.style.transform = `scale(${lerp(0.85, 1.12, smooth((p - 0.3) / 0.5)).toFixed(3)}) rotate(${((p - 0.3) * 10).toFixed(2)}deg)`;
       }
       if (contentRef.current) {
-        contentRef.current.style.opacity = String(lerp(0, 1, smooth((p - 0.12) / 0.2)) * (1 - smooth((p - 0.86) / 0.08)));
-        contentRef.current.style.filter = `blur(${lerp(16, 0, focus).toFixed(2)}px)`;
-        contentRef.current.style.transform = `scale(${lerp(1.3, 1, focus).toFixed(3)})`;
+        contentRef.current.style.opacity = String(smooth((p - 0.32) / 0.12) * (1 - smooth((p - 0.89) / 0.06)));
+        contentRef.current.style.filter = `blur(${lerp(14, 0, focus).toFixed(2)}px)`;
+        contentRef.current.style.transform = `scale(${lerp(1.25, 1, focus).toFixed(3)})`;
       }
       chipRefs.current.forEach((c, i) => {
         if (!c) return;
-        const t = smooth((p - 0.42 - i * 0.008) / 0.08);
+        const t = smooth((p - 0.55 - i * 0.007) / 0.07);
         c.style.opacity = String(t);
         c.style.transform = `translateY(${lerp(8, 0, t).toFixed(1)}px)`;
       });
-      const mi = Math.min(3, Math.floor(smooth(p / 0.5) * 3.999));
-      if (mi !== lastMag) {
-        lastMag = mi;
-        if (magRef.current) magRef.current.textContent = `${MAGS[mi]}×`;
-        if (scaleRef.current) scaleRef.current.textContent = SCALES[mi];
+
+      const oi = Math.min(3, Math.floor(smooth((p - 0.28) / 0.32) * 3.999));
+      if (oi !== lastObj) {
+        lastObj = oi;
+        const o = OBJECTIVES[oi];
+        if (objRef.current) objRef.current.textContent = `${o.mag}× · NA ${o.na}`;
+        if (scaleRef.current) scaleRef.current.textContent = o.scale;
       }
       if (focusRef.current) focusRef.current.style.width = `${(focus * 100).toFixed(1)}%`;
-      if (hudRef.current) hudRef.current.style.opacity = String(smooth((p - 0.1) / 0.12) * (1 - exit));
+      if (hudRef.current) hudRef.current.style.opacity = String(smooth((p - 0.28) / 0.08) * (1 - exit));
     };
 
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
@@ -131,50 +280,62 @@ export default function Microscope() {
   const chipCls = 'inline-block rounded-full border px-3 py-1';
 
   return (
-    <section id="what-i-do" ref={sectionRef} className="relative" style={{ height: '300vh', zIndex: 2 }}>
+    <section id="what-i-do" ref={sectionRef} className="relative" style={{ height: '400vh', zIndex: 2 }}>
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        <div ref={darkRef} className="absolute inset-0 bg-[#0b0b0b]" style={{ opacity: 0 }} />
+        <div ref={sceneRef} className="absolute inset-x-0 top-[14vh] h-[62vh] md:top-[12vh] md:h-[70vh]">
+          <div ref={scopeRef} className="flex h-full w-full justify-center" style={{ willChange: 'transform' }}>
+            <LineMicroscope drawRef={drawRef} />
+          </div>
+        </div>
+
+        <div ref={captionRef} className="pointer-events-none absolute inset-x-0 bottom-[9vh] text-center" style={{ opacity: 0 }}>
+          <div className="flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/45">
+            <span className="tabular-nums">04</span>
+            <span className="h-px w-8 bg-black/20" />
+            <span>Up close</span>
+          </div>
+        </div>
+
+        <div ref={darkRef} className="absolute inset-0 bg-[#0a0a0a]" style={{ opacity: 0 }} />
+
+        <div
+          ref={ringRef}
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+          style={{
+            width: 0,
+            height: 0,
+            opacity: 0,
+            background: 'repeating-conic-gradient(from 0deg, #1d1d1d 0deg 1.5deg, #2b2b2b 1.5deg 3deg)',
+            boxShadow: '0 0 0 1px rgba(255,255,255,0.06), 0 0 60px rgba(0,0,0,0.8)',
+          }}
+        />
 
         <div
           ref={fovRef}
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full bg-[#f4f2ec]"
-          style={{ width: 10, height: 10 }}
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full"
+          style={{
+            width: 0,
+            height: 0,
+            opacity: 0,
+            background: 'radial-gradient(circle at 50% 50%, #fcfbf7 0%, #f2efe7 52%, #dcd6c9 100%)',
+          }}
         >
-          <div className="absolute inset-0">
-            <div ref={cellsRef} className="absolute inset-0" style={{ willChange: 'transform, filter' }}>
-              {CELLS.map((c, i) => (
-                <div
-                  key={i}
-                  className="absolute rounded-full border border-black/35"
-                  style={{
-                    left: `${c.x}%`,
-                    top: `${c.y}%`,
-                    width: `${c.r * 0.34}%`,
-                    aspectRatio: '1 / 1',
-                    transform: 'translate(-50%, -50%)',
-                    background: `radial-gradient(circle at ${40 + c.d * 10}% ${35 + c.d * 10}%, rgba(0,0,0,0.12) 0 ${10 + c.d * 6}%, rgba(0,0,0,0.04) ${12 + c.d * 6}% 70%, rgba(0,0,0,0.1) 100%)`,
-                    opacity: 0.5 + c.d * 0.5,
-                    animation: `drift ${18 + i * 3}s ease-in-out ${-i * 2}s infinite alternate`,
-                  }}
-                />
-              ))}
-            </div>
-            <div className="pointer-events-none absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-black/10" />
-            <div className="pointer-events-none absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-black/10" />
+          <div ref={specimenRef} className="absolute inset-0" style={{ willChange: 'transform, filter' }}>
+            <Specimen />
           </div>
+          <Reticle />
+          <div
+            className="pointer-events-none absolute inset-0 rounded-full"
+            style={{ boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.55), inset 0 0 16px 5px rgba(60,90,160,0.16), inset 0 0 90px rgba(0,0,0,0.42)' }}
+          />
 
           <div className="absolute inset-0 flex items-center justify-center px-6">
-            <div ref={contentRef} className="w-full max-w-[min(560px,calc(100vw-40px))] text-center" style={{ opacity: 0, willChange: 'transform, filter, opacity' }}>
-              <div className="mb-3 flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/45">
-                <span className="tabular-nums">04</span>
-                <span className="h-px w-8 bg-black/20" />
-                <span>Up close</span>
-              </div>
+            <div ref={contentRef} className="w-full max-w-[min(560px,calc(100vw-64px))] -translate-y-[4%] text-center" style={{ opacity: 0, willChange: 'transform, filter, opacity' }}>
               <h2 className="text-black" style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(38px, 6vw, 64px)', lineHeight: 0.95, letterSpacing: '-0.03em' }}>
                 What I do
               </h2>
 
-              <p className="mt-7 text-[10px] uppercase tracking-[0.25em] text-black/40">Fields</p>
+              <p className="mt-6 text-[10px] uppercase tracking-[0.25em] text-black/45">Fields</p>
               <div className="mx-auto mt-3 flex max-w-[480px] flex-wrap justify-center gap-1.5 sm:gap-2">
                 {FIELDS.map(f => {
                   const idx = chip++;
@@ -186,12 +347,12 @@ export default function Microscope() {
                 })}
               </div>
 
-              <p className="mt-6 text-[10px] uppercase tracking-[0.25em] text-black/40">Tools</p>
+              <p className="mt-5 text-[10px] uppercase tracking-[0.25em] text-black/45">Tools</p>
               <div className="mx-auto mt-3 flex max-w-[500px] flex-wrap justify-center gap-1.5 sm:gap-2">
                 {TOOLS.map(t => {
                   const idx = chip++;
                   return (
-                    <span key={t} ref={el => { chipRefs.current[idx] = el; }} className={`${chipCls} border-black/20 bg-white/70 text-[11.5px] text-black/75 sm:text-[12.5px]`} style={{ opacity: 0 }}>
+                    <span key={t} ref={el => { chipRefs.current[idx] = el; }} className={`${chipCls} border-black/25 bg-white/80 text-[11.5px] text-black/75 sm:text-[12.5px]`} style={{ opacity: 0 }}>
                       {t}
                     </span>
                   );
@@ -201,16 +362,17 @@ export default function Microscope() {
           </div>
         </div>
 
-        <div ref={hudRef} className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between px-5 pb-6 font-mono text-[10px] uppercase tracking-[0.18em] text-white/70 sm:px-8 sm:pb-8" style={{ opacity: 0 }}>
+        <div ref={hudRef} className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between px-5 pb-6 font-mono text-[10px] uppercase tracking-[0.18em] text-white/65 sm:px-8 sm:pb-8" style={{ opacity: 0 }}>
           <div className="flex flex-col gap-2">
-            <span>Obj <span ref={magRef} className="text-white">4×</span></span>
+            <span>Obj <span ref={objRef} className="text-white">4× · NA 0.10</span></span>
             <span className="flex items-center gap-2">
-              Focus
+              Fine focus
               <span className="relative block h-[3px] w-16 overflow-hidden rounded-full bg-white/20">
                 <span ref={focusRef} className="absolute inset-y-0 left-0 block bg-white" style={{ width: 0 }} />
               </span>
             </span>
           </div>
+          <span className="hidden sm:block">Brightfield</span>
           <div className="flex flex-col items-end gap-2">
             <span className="block h-[2px] w-12 bg-white" />
             <span ref={scaleRef}>500 µm</span>
