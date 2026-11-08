@@ -41,7 +41,7 @@ const PROJECTS: Project[] = [
     tag: 'Genomics',
     title: 'PeakSPECTRA',
     subtitle: 'Benchmarking peak callers on chromatin data',
-    desc: 'A pipeline for benchmarking normalization and differential peak calling on CUT&RUN data in Candida albicans. Scaling factors come from an entropy-based greenlist built from IgG controls, then differential callers like PePr and diffReps are compared on counts, direction, overlap, and stability across thresholds. Accepted as a first-author paper at IEEE BIBM 2026.',
+    desc: 'A pipeline for benchmarking normalization methods and differential peak callers, including MACS3, SEACR, and WonderPeaks, on CUT&RUN data in Candida albicans. Accepted as a first-author paper at IEEE BIBM 2026.',
     meta: 'UC Merced · BIBM 2026',
     tags: ['CUT&RUN', 'Python', 'Benchmarking'],
     aspect: '4/3',
