@@ -124,11 +124,11 @@ function Reticle() {
   );
 }
 
-function LineMicroscope({ drawRef }: { drawRef: RefObject<SVGGElement> }) {
+function LineMicroscope({ drawRef, svgRef }: { drawRef: RefObject<SVGGElement>; svgRef: RefObject<SVGSVGElement> }) {
   const common = { fill: 'none', stroke: 'black', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, pathLength: 1 };
   const solid = { ...common, fill: '#c9c5bd' };
   return (
-    <svg viewBox="0 0 400 560" className="h-full w-auto overflow-visible" aria-hidden="true">
+    <svg ref={svgRef} viewBox="-200 -100 820 820" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full" aria-hidden="true">
       <g ref={drawRef}>
         <path {...solid} d="M268 498 C292 430 300 360 288 300 C280 262 262 238 238 226 L222 258 C240 268 254 286 258 312 C266 362 258 432 238 498 Z" />
         <rect {...solid} x={78} y={498} width={262} height={34} rx={10} />
@@ -159,8 +159,7 @@ function LineMicroscope({ drawRef }: { drawRef: RefObject<SVGGElement> }) {
 
 export default function Microscope() {
   const sectionRef = useRef<HTMLElement>(null);
-  const sceneRef = useRef<HTMLDivElement>(null);
-  const scopeRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const drawRef = useRef<SVGGElement>(null);
   const captionRef = useRef<HTMLDivElement>(null);
   const darkRef = useRef<HTMLDivElement>(null);
@@ -179,7 +178,6 @@ export default function Microscope() {
     if (!section) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const shapes = drawRef.current ? (Array.from(drawRef.current.children) as SVGElement[]) : [];
-    shapes.forEach(s => { s.style.strokeDasharray = '1'; });
     let raf = 0;
     let lastObj = -1;
 
@@ -195,25 +193,32 @@ export default function Microscope() {
       const draw = reduce ? 1 : smooth(p / 0.1);
       shapes.forEach((s, i) => {
         const t = smooth(draw * 1.6 - (i / shapes.length) * 0.6);
-        s.style.strokeDashoffset = String(1 - t);
+        if (t >= 0.999) {
+          s.style.strokeDasharray = 'none';
+          s.style.strokeDashoffset = '0';
+          s.style.vectorEffect = 'non-scaling-stroke';
+        } else {
+          s.style.vectorEffect = 'none';
+          s.style.strokeDasharray = '1';
+          s.style.strokeDashoffset = String(1 - t);
+        }
         s.style.fillOpacity = String(t);
       });
 
       const zoom = smooth((p - 0.12) / 0.15);
-      const scope = scopeRef.current;
-      const scene = sceneRef.current;
-      if (scope && scene) {
-        const sr = scene.getBoundingClientRect();
-        const k = sr.height / 560;
-        const w = 400 * k;
-        const ox = (sr.width - w) / 2 + 196 * k;
-        const oy = 80 * k;
-        const cx = sr.width / 2;
-        const cy = vh / 2 - sr.top;
-        const z = Math.exp(Math.log(70) * zoom * zoom);
-        scope.style.transformOrigin = `${ox}px ${oy}px`;
-        scope.style.transform = `translate(${((cx - ox) * zoom).toFixed(1)}px, ${((cy - oy) * zoom).toFixed(1)}px) scale(${z.toFixed(3)})`;
-        scope.style.opacity = String(1 - smooth((p - 0.24) / 0.04));
+      const svg = svgRef.current;
+      if (svg) {
+        const aspect = vw / vh;
+        let h0 = 560 / (mobile ? 0.62 : 0.7);
+        let w0 = h0 * aspect;
+        if (w0 < 400) { w0 = 400; h0 = w0 / aspect; }
+        const z = Math.exp(Math.log(80) * zoom * zoom);
+        const cx = lerp(209, 196, zoom);
+        const cy = lerp(mobile ? 330 : 320, 80, zoom);
+        const w = w0 / z;
+        const h = h0 / z;
+        svg.setAttribute('viewBox', `${(cx - w / 2).toFixed(3)} ${(cy - h / 2).toFixed(3)} ${w.toFixed(3)} ${h.toFixed(3)}`);
+        svg.style.opacity = String(1 - smooth((p - 0.24) / 0.04));
       }
       if (captionRef.current) {
         captionRef.current.style.opacity = String(smooth((p - 0.02) / 0.06) * (1 - smooth((p - 0.11) / 0.04)));
@@ -282,11 +287,7 @@ export default function Microscope() {
   return (
     <section id="what-i-do" ref={sectionRef} className="relative" style={{ height: '400vh', zIndex: 2 }}>
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        <div ref={sceneRef} className="absolute inset-x-0 top-[14vh] h-[62vh] md:top-[12vh] md:h-[70vh]">
-          <div ref={scopeRef} className="flex h-full w-full justify-center" style={{ willChange: 'transform' }}>
-            <LineMicroscope drawRef={drawRef} />
-          </div>
-        </div>
+        <LineMicroscope drawRef={drawRef} svgRef={svgRef} />
 
         <div ref={captionRef} className="pointer-events-none absolute inset-x-0 bottom-[9vh] text-center" style={{ opacity: 0 }}>
           <div className="flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/45">
