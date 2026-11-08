@@ -2,6 +2,7 @@ import BackgroundVideo from './components/BackgroundVideo';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import Walkthrough from './components/Walkthrough';
+import Microscope from './components/Microscope';
 import ProjectTiles from './components/ProjectTiles';
 import Interests from './components/Interests';
 import Footer from './components/Footer';
@@ -13,6 +14,7 @@ export default function App() {
       <Navbar />
       <Hero />
       <Walkthrough />
+      <Microscope />
       <ProjectTiles />
       <Interests />
       <Footer />

@@ -73,19 +73,6 @@ export default function Hero() {
       className="relative flex h-[100svh] flex-col items-center justify-center overflow-hidden px-5 text-center sm:px-8"
       style={{ zIndex: 1 }}
     >
-      <p
-        className="mb-4 text-black/50"
-        style={{
-          fontSize: 'clamp(11px, 1.3vw, 13px)',
-          letterSpacing: '0.22em',
-          textTransform: 'uppercase',
-          animation: 'fadeUp 0.6s ease both',
-          animationDelay: '0.1s',
-        }}
-      >
-        Researcher / Dev
-      </p>
-
       <h1
         className="leading-none"
         style={{
@@ -112,7 +99,7 @@ export default function Hero() {
           className="mx-auto mt-6 text-black/75"
           style={{ fontSize: 'clamp(16px, 2.1vw, 21px)', lineHeight: 1.45, maxWidth: '30ch' }}
         >
-          I work where microbiology meets code.
+          I write code to make sense of biology.
         </p>
 
         <div className="mt-7 flex items-center justify-center gap-2">

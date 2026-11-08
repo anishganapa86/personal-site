@@ -43,6 +43,22 @@ function ReadPileup() {
   );
 }
 
+function Colony() {
+  const cells: { x: number; y: number; r: number; o: number }[] = [];
+  for (let i = 0; i < 46; i++) {
+    const a = i * 2.39996;
+    const d = 9 * Math.sqrt(i) * 3.1;
+    cells.push({ x: 150 + Math.cos(a) * d, y: 150 + Math.sin(a) * d, r: 11 + ((i * 7) % 6), o: 0.2 + ((i * 13) % 10) / 14 });
+  }
+  return (
+    <svg viewBox="0 0 300 300" className="h-full w-full" aria-hidden="true">
+      {cells.map((c, i) => (
+        <ellipse key={i} cx={c.x} cy={c.y} rx={c.r} ry={c.r * 0.78} transform={`rotate(${(i * 37) % 180} ${c.x} ${c.y})`} fill="black" fillOpacity={c.o * 0.5} stroke="black" strokeOpacity={0.55} strokeWidth={1} />
+      ))}
+    </svg>
+  );
+}
+
 const PROJECTS: Project[] = [
   {
     id: 'fibroid',
@@ -111,10 +127,22 @@ const PROJECTS: Project[] = [
     imgAlt: 'HUG Foundation volunteers with donation bags',
     link: 'https://hug-foundation.com',
   },
+  {
+    id: 'autolyse',
+    num: '06',
+    tag: 'Independent Research',
+    title: 'AutoLyse',
+    subtitle: 'Independent research on drug-resistant biofilms',
+    desc: 'An independent research project on drug-resistant bacterial biofilms. More details once the work is further along.',
+    meta: 'Independent · In progress',
+    tags: ['Microbiology', 'Drug design'],
+    aspect: '1/1',
+    visual: Colony,
+  },
 ];
 
 const COL_LEFT = [PROJECTS[0], PROJECTS[2], PROJECTS[4]];
-const COL_RIGHT = [PROJECTS[1], PROJECTS[3]];
+const COL_RIGHT = [PROJECTS[1], PROJECTS[3], PROJECTS[5]];
 
 function Media({ p, large = false }: { p: Project; large?: boolean }) {
   const contain = p.fit === 'contain' || !!p.visual;

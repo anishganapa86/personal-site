@@ -13,13 +13,13 @@ export default function Navbar() {
     <>
       <nav
         className="fixed left-0 top-0 flex w-full items-center justify-between px-5 py-4 sm:px-8 sm:py-5"
-        style={{ zIndex: 10 }}
+        style={{ zIndex: 10, mixBlendMode: open ? 'normal' : 'difference' }}
       >
         {/* empty left slot */}
         <div aria-hidden="true" className="w-8" />
 
         {/* desktop links */}
-        <div className="hidden items-center gap-4 text-[13px] text-black md:flex lg:gap-6 lg:text-[15px]">
+        <div className="hidden items-center gap-4 text-[13px] text-white md:flex lg:gap-6 lg:text-[15px]">
           {TABS.map(tab => (
             <a key={tab.href} href={tab.href} className="transition-opacity hover:opacity-60">
               {tab.label}
@@ -35,11 +35,11 @@ export default function Navbar() {
           onClick={() => setOpen(v => !v)}
           className="flex flex-col gap-[5px] p-2 md:hidden"
         >
-          <span className="h-[2px] w-6 bg-black transition-all duration-300"
+          <span className={`h-[2px] w-6 transition-all duration-300 ${open ? 'bg-black' : 'bg-white'}`}
             style={{ transform: open ? 'translateY(7px) rotate(45deg)' : 'none' }} />
-          <span className="h-[2px] w-6 bg-black transition-all duration-300"
+          <span className={`h-[2px] w-6 transition-all duration-300 ${open ? 'bg-black' : 'bg-white'}`}
             style={{ opacity: open ? 0 : 1 }} />
-          <span className="h-[2px] w-6 bg-black transition-all duration-300"
+          <span className={`h-[2px] w-6 transition-all duration-300 ${open ? 'bg-black' : 'bg-white'}`}
             style={{ transform: open ? 'translateY(-7px) rotate(-45deg)' : 'none' }} />
         </button>
       </nav>
