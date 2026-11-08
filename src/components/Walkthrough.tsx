@@ -4,15 +4,9 @@ type Stop = { place: string; title: string; body: string; tags?: string[] };
 
 const STOPS: Stop[] = [
   {
-    place: 'Henderson, Nevada',
-    title: 'Where it started',
+    place: 'Why I started',
+    title: 'Henderson, Nevada',
     body: "I'm a high schooler who got into all of this because I thought Batman's tech was always super sick. That turned into building hardware and software around health and machine learning.",
-  },
-  {
-    place: 'UNLV',
-    title: 'First research',
-    body: 'Co-authored a poster on measuring body composition with wearable devices.',
-    tags: ['Wearables', 'Health data'],
   },
   {
     place: 'UC Merced',
@@ -27,7 +21,7 @@ const STOPS: Stop[] = [
     tags: ['Knowledge graphs', 'LLM extraction'],
   },
   {
-    place: 'Everywhere else',
+    place: 'What I do',
     title: 'Building things',
     body: 'Machine learning for antimicrobial resistance, and the website and operations behind HUG Foundation, a youth-led nonprofit I co-founded.',
     tags: ['ML', 'Web', 'Nonprofit'],
