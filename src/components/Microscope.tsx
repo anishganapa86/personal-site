@@ -158,6 +158,8 @@ function LineMicroscope({ drawRef, svgRef }: { drawRef: RefObject<SVGGElement>; 
   );
 }
 
+const touch = window.matchMedia('(pointer: coarse)').matches;
+
 export default function Microscope() {
   const sectionRef = useRef<HTMLElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -273,12 +275,13 @@ export default function Microscope() {
       css(ringRef.current, 'visibility', ringOpacity > 0 ? 'visible' : 'hidden');
       css(ringRef.current, 'transform', `scale(${((r + 13) / (rMax + 13)).toFixed(4)})`);
 
-      css(specimenRef.current, 'filter', `blur(${lerp(12, 0.6, focus).toFixed(2)}px)`);
+      if (touch) css(specimenRef.current, 'opacity', lerp(0.35, 1, focus).toFixed(3));
+      else css(specimenRef.current, 'filter', `blur(${lerp(12, 0.6, focus).toFixed(2)}px)`);
       css(specimenRef.current, 'transform', `scale(${lerp(0.85, 1.12, smooth((p - 0.3) / 0.5)).toFixed(3)}) rotate(${((p - 0.3) * 10).toFixed(2)}deg)`);
 
       const contentOpacity = smooth((p - 0.32) / 0.12) * (1 - smooth((p - 0.89) / 0.06));
       css(contentRef.current, 'opacity', String(contentOpacity));
-      css(contentRef.current, 'filter', `blur(${lerp(14, 0, focus).toFixed(2)}px)`);
+      if (!touch) css(contentRef.current, 'filter', `blur(${lerp(14, 0, focus).toFixed(2)}px)`);
       css(contentRef.current, 'transform', `scale(${lerp(1.25, 1, focus).toFixed(3)})`);
 
       chipRefs.current.forEach((c, i) => {
@@ -344,7 +347,7 @@ export default function Microscope() {
               background: 'radial-gradient(circle at 50% 50%, #fcfbf7 0%, #f2efe7 52%, #dcd6c9 100%)',
             }}
           >
-            <div ref={specimenRef} className="absolute inset-0" style={{ willChange: 'transform, filter' }}>
+            <div ref={specimenRef} className="absolute inset-0" style={{ willChange: touch ? 'transform, opacity' : 'transform, filter' }}>
               <Specimen />
             </div>
             <Reticle />
@@ -355,7 +358,7 @@ export default function Microscope() {
           </div>
 
           <div ref={clipRef} className="absolute inset-0 flex items-center justify-center px-6" style={{ clipPath: 'circle(0px at 50% 50%)' }}>
-            <div ref={contentRef} className="w-full max-w-[min(560px,calc(100vw-64px))] -translate-y-[4%] text-center" style={{ opacity: 0, willChange: 'transform, filter, opacity' }}>
+            <div ref={contentRef} className="w-full max-w-[min(560px,calc(100vw-64px))] -translate-y-[4%] text-center" style={{ opacity: 0, willChange: touch ? 'transform, opacity' : 'transform, filter, opacity' }}>
               <h2 className="text-black" style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(38px, 6vw, 64px)', lineHeight: 0.95, letterSpacing: '-0.03em' }}>
                 What I do
               </h2>

@@ -12,8 +12,8 @@ export default function Navbar() {
   return (
     <>
       <nav
-        className="fixed left-0 top-0 flex w-full items-center justify-between px-5 py-4 sm:px-8 sm:py-5"
-        style={{ zIndex: 10, mixBlendMode: open ? 'normal' : 'difference' }}
+        className={`fixed left-0 top-0 flex w-full items-center justify-between px-5 py-4 sm:px-8 sm:py-5 ${open ? 'mix-blend-normal' : 'mix-blend-difference pointer-coarse:mix-blend-normal'}`}
+        style={{ zIndex: 10 }}
       >
         {/* empty left slot */}
         <div aria-hidden="true" className="w-8" />
@@ -33,25 +33,26 @@ export default function Navbar() {
           aria-label="Toggle menu"
           aria-expanded={open}
           onClick={() => setOpen(v => !v)}
-          className="flex flex-col gap-[5px] p-2 md:hidden"
+          className={`flex flex-col gap-[5px] p-2 md:hidden pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:rounded-full pointer-coarse:p-0 ${open ? '' : 'pointer-coarse:bg-white/85 pointer-coarse:shadow-[0_1px_6px_rgba(0,0,0,0.12)]'}`}
         >
-          <span className={`h-[2px] w-6 transition-all duration-300 ${open ? 'bg-black' : 'bg-white'}`}
+          <span className={`h-[2px] w-6 transition-all duration-300 ${open ? 'bg-black' : 'bg-white pointer-coarse:bg-black'}`}
             style={{ transform: open ? 'translateY(7px) rotate(45deg)' : 'none' }} />
-          <span className={`h-[2px] w-6 transition-all duration-300 ${open ? 'bg-black' : 'bg-white'}`}
+          <span className={`h-[2px] w-6 transition-all duration-300 ${open ? 'bg-black' : 'bg-white pointer-coarse:bg-black'}`}
             style={{ opacity: open ? 0 : 1 }} />
-          <span className={`h-[2px] w-6 transition-all duration-300 ${open ? 'bg-black' : 'bg-white'}`}
+          <span className={`h-[2px] w-6 transition-all duration-300 ${open ? 'bg-black' : 'bg-white pointer-coarse:bg-black'}`}
             style={{ transform: open ? 'translateY(-7px) rotate(-45deg)' : 'none' }} />
         </button>
       </nav>
 
       {/* mobile overlay */}
       <div
-        className="fixed inset-0 flex flex-col items-start justify-center gap-5 bg-white/96 px-8 backdrop-blur-sm md:hidden"
+        className="fixed inset-0 flex flex-col items-start justify-center gap-5 bg-white/96 px-8 md:hidden"
         style={{
           zIndex: 9,
           opacity: open ? 1 : 0,
+          visibility: open ? 'visible' : 'hidden',
           pointerEvents: open ? 'auto' : 'none',
-          transition: 'opacity 0.25s ease',
+          transition: open ? 'opacity 0.25s ease' : 'opacity 0.25s ease, visibility 0s linear 0.25s',
         }}
       >
         {TABS.map(tab => (

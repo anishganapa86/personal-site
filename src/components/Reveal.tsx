@@ -10,6 +10,8 @@ type RevealProps = {
   className?: string;
 };
 
+const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
 export default function Reveal({
   children,
   delay = 0,
@@ -52,9 +54,9 @@ export default function Reveal({
       style={{
         opacity: shown ? 1 : 0,
         transform: shown ? 'translateY(0) scale(1)' : `translateY(${y}px) scale(${scale})`,
-        filter: shown ? 'blur(0px)' : `blur(${blur}px)`,
-        transition: `opacity ${duration}s ease ${delay}s, transform ${duration}s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s, filter ${duration * 0.85}s ease ${delay}s`,
-        willChange: settled ? 'auto' : 'opacity, transform, filter',
+        filter: touch ? undefined : shown ? 'blur(0px)' : `blur(${blur}px)`,
+        transition: `opacity ${duration}s ease ${delay}s, transform ${duration}s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s${touch ? '' : `, filter ${duration * 0.85}s ease ${delay}s`}`,
+        willChange: settled ? 'auto' : touch ? 'opacity, transform' : 'opacity, transform, filter',
       }}
     >
       {children}

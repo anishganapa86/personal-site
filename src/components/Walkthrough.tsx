@@ -325,7 +325,7 @@ export default function Walkthrough() {
                 {stop.tags && (
                   <div className={`mt-5 flex flex-wrap gap-2 ${left ? 'md:justify-end' : ''}`}>
                     {stop.tags.map(t => (
-                      <span key={t} className="rounded-full border border-black/15 bg-white/55 px-3 py-1 text-[12px] text-black/70 backdrop-blur-sm">
+                      <span key={t} className="rounded-full border border-black/15 bg-white/55 px-3 py-1 text-[12px] text-black/70 backdrop-blur-sm pointer-coarse:bg-white/80 pointer-coarse:backdrop-blur-none">
                         {t}
                       </span>
                     ))}

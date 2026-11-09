@@ -39,6 +39,14 @@ body {
   filter: blur(0);
 }
 
+@media (pointer: coarse) {
+  .wt-card,
+  .wt-card.wt-on {
+    filter: none;
+    transition: opacity 0.8s ease, transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
 .wt-node-inner {
   transform: scale(0);
   transform-box: fill-box;
