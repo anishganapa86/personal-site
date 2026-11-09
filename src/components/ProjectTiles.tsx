@@ -224,6 +224,8 @@ function Detail({ p, onClose }: { p: Project | null; onClose: () => void }) {
 
 function lerp(a: number, b: number, t: number) { return a + (b - a) * t; }
 
+const touch = window.matchMedia('(pointer: coarse)').matches;
+
 export default function ProjectTiles() {
   const sectionRef = useRef<HTMLElement>(null);
   const leftRef = useRef<HTMLDivElement>(null);
@@ -239,7 +241,7 @@ export default function ProjectTiles() {
     return subscribe({
       measure: () => { top = docTop(el); height = el.offsetHeight; },
       update: (y) => {
-        const p = sectionProgress(top, height, y);
+        const p = touch ? 0 : sectionProgress(top, height, y);
         const travel = viewport.h * 0.5;
         css(leftRef.current, 'transform', `translate3d(0, ${lerp(travel * 0.3, -travel * 0.7, p).toFixed(1)}px, 0)`);
         css(rightRef.current, 'transform', `translate3d(0, ${lerp(-travel * 0.1, travel * 0.45, p).toFixed(1)}px, 0)`);

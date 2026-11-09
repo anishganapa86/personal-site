@@ -45,6 +45,8 @@ const smooth = (t: number) => {
 };
 
 const CARD_RISE = 28;
+const touch = window.matchMedia('(pointer: coarse)').matches;
+const MAX_CANVAS_PX = 12e6;
 
 const offsetIn = (el: HTMLElement, root: HTMLElement) => {
   let x = 0;
@@ -79,6 +81,8 @@ export default function Walkthrough() {
     let sectionH = 0;
     let scrollY = 0;
     let cleared = true;
+    let bandTop = 0;
+    let bandBot = 0;
     const cardOn: boolean[] = [];
 
     const measure = () => {
@@ -88,8 +92,8 @@ export default function Walkthrough() {
       const w = sr.width;
       vh = viewport.h;
       const mobile = w < 768;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const h = viewport.lvh;
+      const h = touch ? Math.ceil(sr.height) : viewport.lvh;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_CANVAS_PX / Math.max(1, w * h)));
       if (!layout || layout.w !== w || canvasH !== h) {
         canvasH = h;
         canvas.width = Math.round(w * dpr);
@@ -139,9 +143,20 @@ export default function Walkthrough() {
       const visible = top < vh + 40 && top + sectionH > -40;
       if (!visible || tipY <= 0) {
         if (!cleared) { ctx.clearRect(0, 0, L.w, canvasH); cleared = true; }
+        bandTop = bandBot = 0;
         return;
       }
-      ctx.clearRect(0, 0, L.w, canvasH);
+      if (touch) {
+        const bt = Math.max(0, -top - vh);
+        const bb = Math.min(canvasH, -top + vh * 2);
+        const ct = cleared ? 0 : Math.min(bandTop, bt);
+        const cb = cleared ? canvasH : Math.max(bandBot, bb);
+        ctx.clearRect(0, ct, L.w, cb - ct);
+        bandTop = bt;
+        bandBot = bb;
+      } else {
+        ctx.clearRect(0, 0, L.w, canvasH);
+      }
       cleared = false;
 
       const baseX = (y: number) => {
@@ -166,8 +181,8 @@ export default function Walkthrough() {
         return { plus, minus, cos: Math.cos(phi), sep, env, x };
       };
 
-      const y0 = Math.max(0, -off - 30);
-      const y1 = Math.min(tipY, -off + canvasH + 30);
+      const y0 = touch ? Math.max(0, -top - vh * 0.6) : Math.max(0, -off - 30);
+      const y1 = touch ? Math.min(tipY, -top + vh * 1.6) : Math.min(tipY, -off + canvasH + 30);
       if (y1 <= y0) return;
 
       const LEVELS = 6;
