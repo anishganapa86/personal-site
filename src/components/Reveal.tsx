@@ -24,6 +24,13 @@ export default function Reveal({
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [shown, setShown] = useState(reduce);
+  const [settled, setSettled] = useState(reduce);
+
+  useEffect(() => {
+    if (!shown || settled) return;
+    const t = setTimeout(() => setSettled(true), (delay + duration) * 1000 + 100);
+    return () => clearTimeout(t);
+  }, [shown, settled, delay, duration]);
 
   useEffect(() => {
     if (reduce) return;
@@ -47,7 +54,7 @@ export default function Reveal({
         transform: shown ? 'translateY(0) scale(1)' : `translateY(${y}px) scale(${scale})`,
         filter: shown ? 'blur(0px)' : `blur(${blur}px)`,
         transition: `opacity ${duration}s ease ${delay}s, transform ${duration}s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s, filter ${duration * 0.85}s ease ${delay}s`,
-        willChange: 'opacity, transform, filter',
+        willChange: settled ? 'auto' : 'opacity, transform, filter',
       }}
     >
       {children}

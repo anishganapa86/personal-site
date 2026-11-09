@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { subscribe, viewport } from '../lib/scroll';
 
 type Stop = { place: string; title: string; body: string; tags?: string[] };
 
@@ -43,6 +44,20 @@ const smooth = (t: number) => {
   return c * c * (3 - 2 * c);
 };
 
+const CARD_RISE = 28;
+
+const offsetIn = (el: HTMLElement, root: HTMLElement) => {
+  let x = 0;
+  let y = 0;
+  let n: HTMLElement | null = el;
+  while (n && n !== root) {
+    x += n.offsetLeft;
+    y += n.offsetTop;
+    n = n.offsetParent as HTMLElement | null;
+  }
+  return { x, y };
+};
+
 export default function Walkthrough() {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -58,30 +73,40 @@ export default function Walkthrough() {
     if (!ctx) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let layout: Layout | null = null;
-    let raf = 0;
-    let vh = window.innerHeight;
+    let vh = viewport.h;
+    let canvasH = 0;
+    let sectionTop = 0;
+    let sectionH = 0;
+    let scrollY = 0;
+    let cleared = true;
+    const cardOn: boolean[] = [];
 
     const measure = () => {
       const sr = section.getBoundingClientRect();
+      sectionTop = sr.top + window.scrollY;
+      sectionH = sr.height;
       const w = sr.width;
-      vh = window.innerHeight;
+      vh = viewport.h;
       const mobile = w < 768;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(vh * dpr);
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${vh}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const h = viewport.lvh;
+      if (!layout || layout.w !== w || canvasH !== h) {
+        canvasH = h;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cleared = true;
+      }
       const center = w / 2;
       const stops = anchorRefs.current.map(a => {
-        const r = a!.getBoundingClientRect();
-        const x = r.left - sr.left;
-        return { y: r.top - sr.top, side: mobile || x > center ? 1 : -1, edge: x };
+        const o = offsetIn(a!, section);
+        return { y: o.y + CARD_RISE, side: mobile || o.x > center ? 1 : -1, edge: o.x };
       });
-      const end = endRef.current!.getBoundingClientRect();
       layout = {
         w,
-        endY: end.top - sr.top,
+        endY: offsetIn(endRef.current!, section).y,
         mobile,
         center,
         rail: mobile ? 30 : center,
@@ -96,21 +121,28 @@ export default function Walkthrough() {
     };
 
     const draw = () => {
-      raf = 0;
       if (!layout) return;
       const L = layout;
-      const top = section.getBoundingClientRect().top;
-      const off = top - canvas.getBoundingClientRect().top;
-      ctx.clearRect(0, 0, L.w, vh);
+      const top = sectionTop - scrollY;
+      const pinned = Math.min(Math.max(top, 0), top + sectionH - canvasH);
+      const off = top - pinned;
       const tipY = reduce ? L.endY : Math.min(L.endY, vh * 0.62 - top);
 
       const opens = L.stops.map(s => (reduce ? 1 : smooth((tipY - (s.y - 190)) / 230)));
       opens.forEach((o, i) => {
-        const card = cardRefs.current[i];
-        if (card) card.classList.toggle('wt-on', o > 0.82);
+        const on = o > 0.82;
+        if (cardOn[i] === on) return;
+        cardOn[i] = on;
+        cardRefs.current[i]?.classList.toggle('wt-on', on);
       });
 
-      if (tipY <= 0) return;
+      const visible = top < vh + 40 && top + sectionH > -40;
+      if (!visible || tipY <= 0) {
+        if (!cleared) { ctx.clearRect(0, 0, L.w, canvasH); cleared = true; }
+        return;
+      }
+      ctx.clearRect(0, 0, L.w, canvasH);
+      cleared = false;
 
       const baseX = (y: number) => {
         const t = Math.min(smooth(y / L.ramp), smooth((L.endY - y) / L.ramp));
@@ -135,7 +167,7 @@ export default function Walkthrough() {
       };
 
       const y0 = Math.max(0, -off - 30);
-      const y1 = Math.min(tipY, -off + vh + 30);
+      const y1 = Math.min(tipY, -off + canvasH + 30);
       if (y1 <= y0) return;
 
       const LEVELS = 6;
@@ -242,21 +274,18 @@ export default function Walkthrough() {
       }
     };
 
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
-    const remeasure = () => { measure(); schedule(); };
-
-    remeasure();
-    const ro = new ResizeObserver(remeasure);
-    ro.observe(section);
-    window.addEventListener('resize', remeasure);
-    window.addEventListener('scroll', schedule, { passive: true });
-    document.fonts?.ready.then(remeasure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', remeasure);
-      window.removeEventListener('scroll', schedule);
-      cancelAnimationFrame(raf);
-    };
+    let lastY = NaN;
+    let measured = 0;
+    return subscribe({
+      measure: () => { measure(); measured++; },
+      update: (y) => {
+        if (y === lastY && measured === 0) return;
+        measured = 0;
+        lastY = y;
+        scrollY = y;
+        draw();
+      },
+    });
   }, []);
 
   return (

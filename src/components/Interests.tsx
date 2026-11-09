@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
+import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, requestFrame } from '../lib/scroll';
 
 type Item = {
   id: string;
@@ -146,14 +147,15 @@ function Lightbox({ item, onClose }: { item: Item | null; onClose: () => void })
     if (!item) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+    lockScroll(true);
+    return () => { document.removeEventListener('keydown', onKey); lockScroll(false); };
   }, [item, onClose]);
 
   if (!item) return null;
 
   return createPortal(
     <div
+      data-lenis-prevent
       className="fixed inset-0 z-[9000] flex items-center justify-center p-5 sm:p-8"
       style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)', animation: 'fadeUp 0.25s ease both' }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
@@ -213,24 +215,32 @@ export default function Interests() {
     let camEnd = 1;
     let blocks: number[] = [];
     let lastScroll = 0;
-    let raf = 0;
     let idleTimer = 0;
+    let top = 0;
+    let lastH = -1;
+    let height = 0;
+    let lastKey = '';
 
     const layout = () => {
       const w = stage.clientWidth;
       const h = stage.clientHeight;
       const widthChanged = w !== lastW;
+      const sizeChanged = widthChanged || h !== lastH;
       lastW = w;
+      lastH = h;
       W = w;
       H = h;
       mobile = W < 768;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
-      canvas.style.width = `${W}px`;
-      canvas.style.height = `${H}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.imageSmoothingEnabled = false;
+      if (sizeChanged) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        canvas.style.width = `${W}px`;
+        canvas.style.height = `${H}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        lastKey = '';
+      }
       scale = mobile ? 3 : 5;
       groundY = H - (mobile ? 64 : 84);
       charX = W * (mobile ? 0.18 : 0.26);
@@ -241,8 +251,20 @@ export default function Interests() {
       const x0 = charX + W * (mobile ? 0.62 : 0.48);
       blocks = ITEMS.map((_, i) => x0 + i * spacing);
       camEnd = blocks[blocks.length - 1] - charX + spacing * 0.5;
-      if (widthChanged || !section.style.height) section.style.height = `${Math.round(window.innerHeight + camEnd * 1.15)}px`;
+      if (widthChanged || !section.style.height) section.style.height = `${Math.round(viewport.h + camEnd * 1.15)}px`;
+      top = docTop(section);
+      height = section.offsetHeight;
+      ITEMS.forEach((item, i) => {
+        const el = cardRefs.current[i];
+        if (!el) return;
+        const availH = blockBottom() - blockSize - 26 - (mobile ? 96 : 116);
+        const baseW = mobile ? Math.min(W - 48, 250) : 320;
+        const imgW = Math.max(120, Math.min(baseW, (availH - (mobile ? 46 : 54)) * item.ratio));
+        cardW[i] = imgW;
+        css(el, 'width', `${imgW}px`);
+      });
     };
+    const cardW: number[] = [];
 
     const blockBottom = () => groundY - jumpH - (SPRITE_H - HEAD_TOP_ROW) * scale;
 
@@ -264,13 +286,16 @@ export default function Interests() {
       if (!used) drawDiamond(ctx, x + s / 2, y + s / 2, mobile ? 5 : 6, '#fbfaf7');
     };
 
-    const draw = () => {
-      raf = 0;
-      const rect = section.getBoundingClientRect();
-      const total = Math.max(1, section.offsetHeight - window.innerHeight);
-      const p = Math.max(0, Math.min(1, -rect.top / total));
+    const draw = (y: number) => {
+      const rectTop = top - y;
+      if (rectTop > viewport.h || rectTop + height < 0) return;
+      const p = sectionProgress(top, height, y);
       const cam = p * camEnd;
       const charWX = cam + charX;
+      const moving = performance.now() - lastScroll < 150;
+      const key = `${p}|${moving}`;
+      if (key === lastKey) return;
+      lastKey = key;
 
       ctx.fillStyle = SKY;
       ctx.fillRect(0, 0, W, H);
@@ -326,60 +351,52 @@ export default function Interests() {
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
       ctx.fillRect(Math.round(charX - shadowW / 2), groundY - 2, Math.round(shadowW), 4);
 
-      const moving = performance.now() - lastScroll < 150;
       let frame: FrameName = 'idle';
       if (jumpY > 1) frame = 'jump';
       else if (moving) frame = Math.floor(charWX / 22) % 2 === 0 ? 'run1' : 'run2';
       drawSprite(ctx, frame, charX - (SPRITE_W * scale) / 2, groundY - SPRITE_H * scale - jumpY, scale);
 
-      if (countRef.current) countRef.current.textContent = `${hits}/${ITEMS.length}`;
-      if (hintRef.current) hintRef.current.style.opacity = hits === 0 ? String(1 - smooth((charWX - (blocks[0] - reach * 2.2)) / 60)) : '0';
+      if (countRef.current) {
+        const count = `${hits}/${ITEMS.length}`;
+        if (countRef.current.textContent !== count) countRef.current.textContent = count;
+      }
+      css(hintRef.current, 'opacity', hits === 0 ? String(1 - smooth((charWX - (blocks[0] - reach * 2.2)) / 60)) : '0');
 
-      const topLimit = mobile ? 96 : 116;
       cardRefs.current.forEach((el, i) => {
         if (!el) return;
         if (i !== active) {
-          el.style.opacity = '0';
-          el.style.pointerEvents = 'none';
-          el.style.visibility = 'hidden';
+          css(el, 'opacity', '0');
+          css(el, 'pointer-events', 'none');
+          css(el, 'visibility', 'hidden');
           return;
         }
-        const item = ITEMS[i];
         const d = charWX - blocks[i];
         const k = smooth(d / 55);
-        const availH = bTop - 26 - topLimit;
-        const baseW = mobile ? Math.min(W - 48, 250) : 320;
-        const imgW = Math.max(120, Math.min(baseW, (availH - (mobile ? 46 : 54)) * item.ratio));
+        const imgW = cardW[i] ?? 0;
         const half = imgW / 2 + 6;
         const cx = Math.max(half + 12, Math.min(W - half - 12, blocks[i] - cam));
-        el.style.visibility = 'visible';
-        el.style.width = `${imgW}px`;
-        el.style.left = `${cx}px`;
-        el.style.top = `${bTop - 26}px`;
-        el.style.opacity = String(k);
-        el.style.transform = `translate(-50%, -100%) translateY(${((1 - k) * 24).toFixed(1)}px) scale(${(0.7 + 0.3 * k).toFixed(3)})`;
-        el.style.pointerEvents = k > 0.6 ? 'auto' : 'none';
+        css(el, 'visibility', 'visible');
+        css(el, 'opacity', String(k));
+        css(el, 'transform', `translate3d(${cx.toFixed(1)}px, ${(bTop - 26 + (1 - k) * 24).toFixed(1)}px, 0) translate(-50%, -100%) scale(${(0.7 + 0.3 * k).toFixed(3)})`);
+        css(el, 'pointer-events', k > 0.6 ? 'auto' : 'none');
       });
     };
 
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
-    const onScroll = () => {
-      lastScroll = performance.now();
-      schedule();
-      clearTimeout(idleTimer);
-      idleTimer = window.setTimeout(schedule, 170);
-    };
-    const onResize = () => { layout(); schedule(); };
-
-    layout();
-    draw();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onResize);
-    document.fonts?.ready.then(schedule);
+    let lastY = NaN;
+    const unsub = subscribe({
+      measure: () => { layout(); lastKey = ''; },
+      update: (y) => {
+        if (y !== lastY) {
+          lastY = y;
+          lastScroll = performance.now();
+          clearTimeout(idleTimer);
+          idleTimer = window.setTimeout(() => { lastKey = ''; requestFrame(); }, 170);
+        }
+        draw(y);
+      },
+    });
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onResize);
-      cancelAnimationFrame(raf);
+      unsub();
       clearTimeout(idleTimer);
     };
   }, []);

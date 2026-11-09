@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import Reveal from './Reveal';
 import { FibroidNetwork } from './projectVisuals';
 import { ArrowUpRightIcon } from './icons';
+import { subscribe, viewport, docTop, sectionProgress, css, lockScroll } from '../lib/scroll';
 
 type Project = {
   id: string;
@@ -162,14 +163,15 @@ function Detail({ p, onClose }: { p: Project | null; onClose: () => void }) {
     if (!p) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+    lockScroll(true);
+    return () => { document.removeEventListener('keydown', onKey); lockScroll(false); };
   }, [p, onClose]);
 
   if (!p) return null;
 
   return createPortal(
     <div
+      data-lenis-prevent
       className="fixed inset-0 z-[9000] flex items-end justify-center p-0 sm:items-center sm:p-8"
       style={{ background: 'rgba(0,0,0,0.78)', backdropFilter: 'blur(10px)', animation: 'fadeUp 0.25s ease both' }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
@@ -230,28 +232,19 @@ export default function ProjectTiles() {
   const close = useCallback(() => setOpen(null), []);
 
   useEffect(() => {
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const el = sectionRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const viewH = window.innerHeight;
-      const total = el.offsetHeight - viewH;
-      const p = Math.max(0, Math.min(1, -rect.top / total));
-      const travel = viewH * 0.5;
-      if (leftRef.current) leftRef.current.style.transform = `translateY(${lerp(travel * 0.3, -travel * 0.7, p)}px)`;
-      if (rightRef.current) rightRef.current.style.transform = `translateY(${lerp(-travel * 0.1, travel * 0.45, p)}px)`;
-    };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      cancelAnimationFrame(raf);
-    };
+    const el = sectionRef.current;
+    if (!el) return;
+    let top = 0;
+    let height = 0;
+    return subscribe({
+      measure: () => { top = docTop(el); height = el.offsetHeight; },
+      update: (y) => {
+        const p = sectionProgress(top, height, y);
+        const travel = viewport.h * 0.5;
+        css(leftRef.current, 'transform', `translate3d(0, ${lerp(travel * 0.3, -travel * 0.7, p).toFixed(1)}px, 0)`);
+        css(rightRef.current, 'transform', `translate3d(0, ${lerp(-travel * 0.1, travel * 0.45, p).toFixed(1)}px, 0)`);
+      },
+    });
   }, []);
 
   return (

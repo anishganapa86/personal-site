@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { subscribe, viewport, docTop, sectionProgress, css, attr } from '../lib/scroll';
 
 const FIELDS = [
   'Genomics',
@@ -165,6 +166,8 @@ export default function Microscope() {
   const darkRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const fovRef = useRef<HTMLDivElement>(null);
+  const discRef = useRef<HTMLDivElement>(null);
+  const clipRef = useRef<HTMLDivElement>(null);
   const specimenRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
@@ -178,85 +181,110 @@ export default function Microscope() {
     if (!section) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const shapes = drawRef.current ? (Array.from(drawRef.current.children) as SVGElement[]) : [];
-    let raf = 0;
     let lastObj = -1;
+    let lastP = NaN;
+    let lastDraw = NaN;
+    let top = 0;
+    let height = 0;
+    let vw = 0;
+    let vh = 0;
+    let mobile = false;
+    let rMax = 1;
+    let cover = 1;
+    let dirty = true;
 
-    const update = () => {
-      raf = 0;
-      const rect = section.getBoundingClientRect();
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const total = section.offsetHeight - vh;
-      const p = reduce ? 0.78 : Math.max(0, Math.min(1, -rect.top / total));
-      const mobile = vw < 768;
+    const measure = () => {
+      top = docTop(section);
+      height = section.offsetHeight;
+      vw = viewport.w;
+      vh = viewport.h;
+      mobile = vw < 768;
+      rMax = Math.max(1, mobile ? Math.max(vw * 0.6, vh * 0.36) : Math.min(vw, vh) * 0.45);
+      cover = Math.hypot(vw, vh) / 2 + 30;
+      const d = `${(rMax * 2).toFixed(1)}px`;
+      css(discRef.current, 'width', d);
+      css(discRef.current, 'height', d);
+      const rd = `${(rMax * 2 + 26).toFixed(1)}px`;
+      css(ringRef.current, 'width', rd);
+      css(ringRef.current, 'height', rd);
+      dirty = true;
+    };
+
+    const update = (y: number) => {
+      const p = reduce ? 0.78 : sectionProgress(top, height, y);
+      if (p === lastP && !dirty) return;
+      lastP = p;
+      dirty = false;
 
       const draw = reduce ? 1 : smooth(p / 0.1);
-      shapes.forEach((s, i) => {
-        const t = smooth(draw * 1.6 - (i / shapes.length) * 0.6);
-        if (t >= 0.999) {
-          s.style.strokeDasharray = 'none';
-          s.style.strokeDashoffset = '0';
-          s.style.vectorEffect = 'non-scaling-stroke';
-        } else {
-          s.style.vectorEffect = 'none';
-          s.style.strokeDasharray = '1';
-          s.style.strokeDashoffset = String(1 - t);
-        }
-        s.style.fillOpacity = String(t);
-      });
+      if (draw !== lastDraw) {
+        lastDraw = draw;
+        shapes.forEach((s, i) => {
+          const t = smooth(draw * 1.6 - (i / shapes.length) * 0.6);
+          if (t >= 0.999) {
+            css(s, 'stroke-dasharray', 'none');
+            css(s, 'stroke-dashoffset', '0');
+            css(s, 'vector-effect', 'non-scaling-stroke');
+          } else {
+            css(s, 'vector-effect', 'none');
+            css(s, 'stroke-dasharray', '1');
+            css(s, 'stroke-dashoffset', String(1 - t));
+          }
+          css(s, 'fill-opacity', String(t));
+        });
+      }
 
       const zoom = smooth((p - 0.12) / 0.15);
       const svg = svgRef.current;
       if (svg) {
-        const aspect = vw / vh;
-        let h0 = 560 / (mobile ? 0.62 : 0.7);
-        let w0 = h0 * aspect;
-        if (w0 < 400) { w0 = 400; h0 = w0 / aspect; }
-        const z = Math.exp(Math.log(80) * zoom * zoom);
-        const cx = lerp(209, 196, zoom);
-        const cy = lerp(mobile ? 330 : 320, 80, zoom);
-        const w = w0 / z;
-        const h = h0 / z;
-        svg.setAttribute('viewBox', `${(cx - w / 2).toFixed(3)} ${(cy - h / 2).toFixed(3)} ${w.toFixed(3)} ${h.toFixed(3)}`);
-        svg.style.opacity = String(1 - smooth((p - 0.24) / 0.04));
+        const svgOpacity = 1 - smooth((p - 0.24) / 0.04);
+        css(svg, 'opacity', String(svgOpacity));
+        css(svg, 'visibility', svgOpacity <= 0 ? 'hidden' : 'visible');
+        if (svgOpacity > 0) {
+          const aspect = vw / vh;
+          let h0 = 560 / (mobile ? 0.62 : 0.7);
+          let w0 = h0 * aspect;
+          if (w0 < 400) { w0 = 400; h0 = w0 / aspect; }
+          const z = Math.exp(Math.log(80) * zoom * zoom);
+          const cx = lerp(209, 196, zoom);
+          const cy = lerp(mobile ? 330 : 320, 80, zoom);
+          const w = w0 / z;
+          const h = h0 / z;
+          attr(svg, 'viewBox', `${(cx - w / 2).toFixed(3)} ${(cy - h / 2).toFixed(3)} ${w.toFixed(3)} ${h.toFixed(3)}`);
+        }
       }
-      if (captionRef.current) {
-        captionRef.current.style.opacity = String(smooth((p - 0.02) / 0.06) * (1 - smooth((p - 0.11) / 0.04)));
-      }
+      css(captionRef.current, 'opacity', String(smooth((p - 0.02) / 0.06) * (1 - smooth((p - 0.11) / 0.04))));
 
       const exit = smooth((p - 0.88) / 0.12);
-      if (darkRef.current) darkRef.current.style.opacity = String(smooth((p - 0.19) / 0.07) * (1 - exit));
+      css(darkRef.current, 'opacity', String(smooth((p - 0.19) / 0.07) * (1 - exit)));
 
-      const rMax = mobile ? Math.max(vw * 0.6, vh * 0.36) : Math.min(vw, vh) * 0.45;
-      const cover = Math.hypot(vw, vh) / 2 + 30;
       const open = smooth((p - 0.27) / 0.12);
       const r = Math.max(0, lerp(lerp(0, rMax, open), cover, exit));
       const focus = smooth((p - 0.33) / 0.25);
+      const shown = r > 1;
 
-      if (fovRef.current) {
-        fovRef.current.style.width = `${r * 2}px`;
-        fovRef.current.style.height = `${r * 2}px`;
-        fovRef.current.style.opacity = r > 1 ? '1' : '0';
-      }
-      if (ringRef.current) {
-        ringRef.current.style.width = `${r * 2 + 26}px`;
-        ringRef.current.style.height = `${r * 2 + 26}px`;
-        ringRef.current.style.opacity = String(open * (1 - exit));
-      }
-      if (specimenRef.current) {
-        specimenRef.current.style.filter = `blur(${lerp(12, 0.6, focus).toFixed(2)}px)`;
-        specimenRef.current.style.transform = `scale(${lerp(0.85, 1.12, smooth((p - 0.3) / 0.5)).toFixed(3)}) rotate(${((p - 0.3) * 10).toFixed(2)}deg)`;
-      }
-      if (contentRef.current) {
-        contentRef.current.style.opacity = String(smooth((p - 0.32) / 0.12) * (1 - smooth((p - 0.89) / 0.06)));
-        contentRef.current.style.filter = `blur(${lerp(14, 0, focus).toFixed(2)}px)`;
-        contentRef.current.style.transform = `scale(${lerp(1.25, 1, focus).toFixed(3)})`;
-      }
+      css(fovRef.current, 'opacity', shown ? '1' : '0');
+      css(fovRef.current, 'visibility', shown ? 'visible' : 'hidden');
+      css(discRef.current, 'transform', shown ? `scale(${(r / rMax).toFixed(4)})` : 'scale(1)');
+      css(clipRef.current, 'clip-path', `circle(${r.toFixed(1)}px at 50% 50%)`);
+
+      const ringOpacity = open * (1 - exit);
+      css(ringRef.current, 'opacity', String(ringOpacity));
+      css(ringRef.current, 'visibility', ringOpacity > 0 ? 'visible' : 'hidden');
+      css(ringRef.current, 'transform', `scale(${((r + 13) / (rMax + 13)).toFixed(4)})`);
+
+      css(specimenRef.current, 'filter', `blur(${lerp(12, 0.6, focus).toFixed(2)}px)`);
+      css(specimenRef.current, 'transform', `scale(${lerp(0.85, 1.12, smooth((p - 0.3) / 0.5)).toFixed(3)}) rotate(${((p - 0.3) * 10).toFixed(2)}deg)`);
+
+      const contentOpacity = smooth((p - 0.32) / 0.12) * (1 - smooth((p - 0.89) / 0.06));
+      css(contentRef.current, 'opacity', String(contentOpacity));
+      css(contentRef.current, 'filter', `blur(${lerp(14, 0, focus).toFixed(2)}px)`);
+      css(contentRef.current, 'transform', `scale(${lerp(1.25, 1, focus).toFixed(3)})`);
+
       chipRefs.current.forEach((c, i) => {
-        if (!c) return;
         const t = smooth((p - 0.55 - i * 0.007) / 0.07);
-        c.style.opacity = String(t);
-        c.style.transform = `translateY(${lerp(8, 0, t).toFixed(1)}px)`;
+        css(c, 'opacity', String(t));
+        css(c, 'transform', `translateY(${lerp(8, 0, t).toFixed(1)}px)`);
       });
 
       const oi = Math.min(3, Math.floor(smooth((p - 0.28) / 0.32) * 3.999));
@@ -266,19 +294,11 @@ export default function Microscope() {
         if (objRef.current) objRef.current.textContent = `${o.mag}× · NA ${o.na}`;
         if (scaleRef.current) scaleRef.current.textContent = o.scale;
       }
-      if (focusRef.current) focusRef.current.style.width = `${(focus * 100).toFixed(1)}%`;
-      if (hudRef.current) hudRef.current.style.opacity = String(smooth((p - 0.28) / 0.08) * (1 - exit));
+      css(focusRef.current, 'transform', `scaleX(${focus.toFixed(3)})`);
+      css(hudRef.current, 'opacity', String(smooth((p - 0.28) / 0.08) * (1 - exit)));
     };
 
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      cancelAnimationFrame(raf);
-    };
+    return subscribe({ measure, update });
   }, []);
 
   let chip = 0;
@@ -306,31 +326,35 @@ export default function Microscope() {
             width: 0,
             height: 0,
             opacity: 0,
+            visibility: 'hidden',
+            willChange: 'transform, opacity',
             background: 'repeating-conic-gradient(from 0deg, #1d1d1d 0deg 1.5deg, #2b2b2b 1.5deg 3deg)',
             boxShadow: '0 0 0 1px rgba(255,255,255,0.06), 0 0 60px rgba(0,0,0,0.8)',
           }}
         />
 
-        <div
-          ref={fovRef}
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full"
-          style={{
-            width: 0,
-            height: 0,
-            opacity: 0,
-            background: 'radial-gradient(circle at 50% 50%, #fcfbf7 0%, #f2efe7 52%, #dcd6c9 100%)',
-          }}
-        >
-          <div ref={specimenRef} className="absolute inset-0" style={{ willChange: 'transform, filter' }}>
-            <Specimen />
-          </div>
-          <Reticle />
+        <div ref={fovRef} className="absolute inset-0" style={{ opacity: 0, visibility: 'hidden' }}>
           <div
-            className="pointer-events-none absolute inset-0 rounded-full"
-            style={{ boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.55), inset 0 0 16px 5px rgba(60,90,160,0.16), inset 0 0 90px rgba(0,0,0,0.42)' }}
-          />
+            ref={discRef}
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full"
+            style={{
+              width: 0,
+              height: 0,
+              willChange: 'transform',
+              background: 'radial-gradient(circle at 50% 50%, #fcfbf7 0%, #f2efe7 52%, #dcd6c9 100%)',
+            }}
+          >
+            <div ref={specimenRef} className="absolute inset-0" style={{ willChange: 'transform, filter' }}>
+              <Specimen />
+            </div>
+            <Reticle />
+            <div
+              className="pointer-events-none absolute inset-0 rounded-full"
+              style={{ boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.55), inset 0 0 16px 5px rgba(60,90,160,0.16), inset 0 0 90px rgba(0,0,0,0.42)' }}
+            />
+          </div>
 
-          <div className="absolute inset-0 flex items-center justify-center px-6">
+          <div ref={clipRef} className="absolute inset-0 flex items-center justify-center px-6" style={{ clipPath: 'circle(0px at 50% 50%)' }}>
             <div ref={contentRef} className="w-full max-w-[min(560px,calc(100vw-64px))] -translate-y-[4%] text-center" style={{ opacity: 0, willChange: 'transform, filter, opacity' }}>
               <h2 className="text-black" style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(38px, 6vw, 64px)', lineHeight: 0.95, letterSpacing: '-0.03em' }}>
                 What I do
@@ -369,7 +393,7 @@ export default function Microscope() {
             <span className="flex items-center gap-2">
               Fine focus
               <span className="relative block h-[3px] w-16 overflow-hidden rounded-full bg-white/20">
-                <span ref={focusRef} className="absolute inset-y-0 left-0 block bg-white" style={{ width: 0 }} />
+                <span ref={focusRef} className="absolute inset-0 block origin-left bg-white" style={{ transform: 'scaleX(0)' }} />
               </span>
             </span>
           </div>

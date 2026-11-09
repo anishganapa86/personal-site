@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { drawSprite, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
+import { subscribe, docTop, sectionProgress, css, requestFrame } from '../lib/scroll';
 
 const SEGMENTS = 16;
 const SCALE = 6;
@@ -24,18 +25,27 @@ export default function LoadingGate() {
     canvas.width = SPRITE_W * SCALE;
     canvas.height = SPRITE_H * SCALE;
     ctx.imageSmoothingEnabled = false;
-    let raf = 0;
     let idle = 0;
+    let top = 0;
+    let height = 0;
+    let lastP = NaN;
     let lastScroll = 0;
     let lastFrame = '';
     let lastFilled = -1;
     let lastLabel = '';
 
-    const update = () => {
-      raf = 0;
-      const rect = section.getBoundingClientRect();
-      const total = Math.max(1, section.offsetHeight - window.innerHeight);
-      const p = clamp(-rect.top / total);
+    let lastY = NaN;
+    const update = (y: number) => {
+      if (y !== lastY) {
+        lastY = y;
+        lastScroll = performance.now();
+        clearTimeout(idle);
+        idle = window.setTimeout(() => { lastP = NaN; requestFrame(); }, 170);
+      }
+      const p = sectionProgress(top, height, y);
+      const moving = performance.now() - lastScroll < 150;
+      if (p === lastP && (p === 0 || p === 1)) return;
+      lastP = p;
 
       const filled = Math.floor(clamp((p - 0.04) / 0.58) * SEGMENTS);
       if (filled !== lastFilled) {
@@ -49,8 +59,7 @@ export default function LoadingGate() {
         labelRef.current.textContent = label;
       }
 
-      const moving = performance.now() - lastScroll < 150;
-      const frame: FrameName = filled >= SEGMENTS ? 'jump' : moving ? (Math.floor(window.scrollY / 26) % 2 ? 'run1' : 'run2') : 'idle';
+      const frame: FrameName = filled >= SEGMENTS ? 'jump' : moving ? (Math.floor(y / 26) % 2 ? 'run1' : 'run2') : 'idle';
       if (frame !== lastFrame) {
         lastFrame = frame;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -58,23 +67,15 @@ export default function LoadingGate() {
       }
 
       const wipe = Math.floor(clamp((p - 0.74) / 0.22) * 8) / 8;
-      if (overlayRef.current) overlayRef.current.style.clipPath = `inset(0 0 ${(wipe * 100).toFixed(1)}% 0)`;
+      css(overlayRef.current, 'clip-path', `inset(0 0 ${(wipe * 100).toFixed(1)}% 0)`);
     };
 
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(update); };
-    const onScroll = () => {
-      lastScroll = performance.now();
-      schedule();
-      clearTimeout(idle);
-      idle = window.setTimeout(schedule, 170);
-    };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', schedule);
+    const unsub = subscribe({
+      measure: () => { top = docTop(section); height = section.offsetHeight; lastP = NaN; },
+      update,
+    });
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', schedule);
-      cancelAnimationFrame(raf);
+      unsub();
       clearTimeout(idle);
     };
   }, []);
