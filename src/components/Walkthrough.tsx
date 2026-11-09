@@ -7,7 +7,7 @@ const STOPS: Stop[] = [
   {
     place: 'Why I started',
     title: 'Henderson, Nevada',
-    body: "I'm a high schooler who got into all of this because I thought Batman's tech was always super sick. That turned into building hardware and software around health and machine learning.",
+    body: "I grew up hearing doctors explain things to my family that I didn't understand. I also grew up on Spider-Man and Batman, two people who solved problems by building their own tech. Coding gave me a way to connect the two: software that makes biology make sense.",
   },
   {
     place: 'UC Merced',
