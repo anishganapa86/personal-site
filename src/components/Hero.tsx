@@ -70,7 +70,7 @@ export default function Hero() {
 
   return (
     <section
-      className="relative flex h-[100svh] flex-col items-center justify-center overflow-hidden px-5 text-center sm:px-8"
+      className="relative flex h-[calc(var(--vu-min)*100)] flex-col items-center justify-center overflow-hidden px-5 text-center sm:px-8"
       style={{ zIndex: 1 }}
     >
       <h1

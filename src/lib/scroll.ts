@@ -12,18 +12,57 @@ let lenis: Lenis | null = null;
 let started = false;
 let lvhProbe: HTMLDivElement | null = null;
 let lockCount = 0;
+let lockW = -1;
+let lockH = 0;
+let minH = 0;
+let settleTimer = 0;
+const touch = window.matchMedia('(pointer: coarse)').matches;
+const root = document.documentElement;
+const vars: Record<string, string> = {};
 
 export const viewport = { w: 0, h: 0, lvh: 0 };
 
+function setVar(name: string, px: number) {
+  const v = `${(px / 100).toFixed(3)}px`;
+  if (vars[name] === v) return;
+  vars[name] = v;
+  root.style.setProperty(name, v);
+}
+
 function readViewport() {
-  viewport.w = window.innerWidth;
-  viewport.h = window.innerHeight;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
   if (!lvhProbe) {
     lvhProbe = document.createElement('div');
     lvhProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;height:100lvh;visibility:hidden;pointer-events:none';
     document.body.appendChild(lvhProbe);
   }
-  viewport.lvh = Math.max(viewport.h, lvhProbe.offsetHeight);
+  const large = Math.max(h, lvhProbe.offsetHeight);
+  if (!touch || w !== lockW) {
+    lockW = w;
+    lockH = large;
+    minH = h;
+  } else {
+    lockH = Math.max(lockH, large);
+  }
+  viewport.w = w;
+  viewport.h = touch ? lockH : h;
+  viewport.lvh = lockH;
+  setVar('--vu', lockH);
+  setVar('--vu-min', touch ? minH : h);
+}
+
+export function primeViewport() {
+  readViewport();
+}
+
+function onResize() {
+  if (touch && window.innerWidth === lockW) {
+    clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(invalidate, 250);
+    return;
+  }
+  invalidate();
 }
 
 function frame() {
@@ -50,7 +89,7 @@ function start() {
   if (started) return;
   started = true;
   window.addEventListener('scroll', requestFrame, { passive: true });
-  window.addEventListener('resize', invalidate);
+  window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', invalidate);
   new ResizeObserver(invalidate).observe(document.body);
   document.fonts?.ready.then(invalidate);

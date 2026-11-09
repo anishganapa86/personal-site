@@ -294,11 +294,11 @@ export default function Walkthrough() {
         <canvas ref={canvasRef} className="sticky top-0 block" />
       </div>
 
-      <div className="relative mx-auto w-full max-w-6xl px-5 pt-[34vh] sm:px-8 md:pt-[32vh]">
+      <div className="relative mx-auto w-full max-w-6xl px-5 pt-[calc(var(--vu)*34)] sm:px-8 md:pt-[calc(var(--vu)*32)]">
         {STOPS.map((stop, i) => {
           const left = i % 2 === 1;
           return (
-            <div key={stop.place} className="relative py-[10vh] md:py-[17vh]">
+            <div key={stop.place} className="relative py-[calc(var(--vu)*10)] md:py-[calc(var(--vu)*17)]">
               <div
                 ref={el => { cardRefs.current[i] = el; }}
                 className={`wt-card relative ml-[70px] sm:ml-[66px] md:w-[calc(50%-150px)] ${left ? 'md:ml-0 md:mr-auto md:text-right' : 'md:ml-[calc(50%+150px)]'}`}
@@ -335,8 +335,8 @@ export default function Walkthrough() {
             </div>
           );
         })}
-        <div className="relative h-[34vh] md:h-[38vh]">
-          <span ref={endRef} aria-hidden="true" className="absolute bottom-[8vh] left-0 h-0 w-0" />
+        <div className="relative h-[calc(var(--vu)*34)] md:h-[calc(var(--vu)*38)]">
+          <span ref={endRef} aria-hidden="true" className="absolute bottom-[calc(var(--vu)*8)] left-0 h-0 w-0" />
         </div>
       </div>
     </section>

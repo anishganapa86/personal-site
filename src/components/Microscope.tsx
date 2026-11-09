@@ -305,11 +305,11 @@ export default function Microscope() {
   const chipCls = 'inline-block rounded-full border px-3 py-1';
 
   return (
-    <section id="what-i-do" ref={sectionRef} className="relative" style={{ height: '400vh', zIndex: 2 }}>
-      <div className="sticky top-0 h-[100svh] overflow-hidden">
+    <section id="what-i-do" ref={sectionRef} className="relative" style={{ height: 'calc(var(--vu) * 400)', zIndex: 2 }}>
+      <div className="sticky top-0 h-[calc(var(--vu)*100)] overflow-hidden">
         <LineMicroscope drawRef={drawRef} svgRef={svgRef} />
 
-        <div ref={captionRef} className="pointer-events-none absolute inset-x-0 bottom-[9vh] text-center" style={{ opacity: 0 }}>
+        <div ref={captionRef} className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--vu)*9)] text-center" style={{ opacity: 0 }}>
           <div className="flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/45">
             <span className="tabular-nums">04</span>
             <span className="h-px w-8 bg-black/20" />

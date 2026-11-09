@@ -81,8 +81,8 @@ export default function LoadingGate() {
   }, []);
 
   return (
-    <section ref={sectionRef} className="relative" style={{ height: '170vh', zIndex: 2, background: SKY }} aria-hidden="true">
-      <div className="sticky top-0 h-[100svh] overflow-hidden" style={{ background: SKY }}>
+    <section ref={sectionRef} className="relative" style={{ height: 'calc(var(--vu) * 170)', zIndex: 2, background: SKY }} aria-hidden="true">
+      <div className="sticky top-0 h-[calc(var(--vu)*100)] overflow-hidden" style={{ background: SKY }}>
         <div ref={overlayRef} className="absolute inset-0 flex flex-col items-center justify-center bg-[#0d0d0d] px-6">
           <canvas ref={canvasRef} className="mb-8 block" style={{ imageRendering: 'pixelated', width: SPRITE_W * SCALE, height: SPRITE_H * SCALE }} />
           <p className="mb-5 text-[12px] text-white sm:text-[14px]" style={pixelFont}>

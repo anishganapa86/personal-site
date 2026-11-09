@@ -403,7 +403,7 @@ export default function Interests() {
 
   return (
     <section id="interests" ref={sectionRef} className="relative" style={{ zIndex: 2, background: SKY }}>
-      <div ref={stageRef} className="sticky top-0 h-[100svh] overflow-hidden">
+      <div ref={stageRef} className="sticky top-0 h-[calc(var(--vu)*100)] overflow-hidden">
         <canvas ref={canvasRef} className="absolute inset-0 block" style={{ imageRendering: 'pixelated' }} aria-hidden="true" />
 
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between px-5 pt-20 sm:px-8 sm:pt-24">

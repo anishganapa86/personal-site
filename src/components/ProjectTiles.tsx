@@ -248,8 +248,8 @@ export default function ProjectTiles() {
   }, []);
 
   return (
-    <section id="projects" ref={sectionRef} className="relative border-t border-black/10 bg-white" style={{ minHeight: '300vh', zIndex: 2 }}>
-      <div className="pointer-events-none sticky top-0 z-10 flex h-screen items-center justify-center">
+    <section id="projects" ref={sectionRef} className="relative border-t border-black/10 bg-white" style={{ minHeight: 'calc(var(--vu) * 300)', zIndex: 2 }}>
+      <div className="pointer-events-none sticky top-0 z-10 flex h-[calc(var(--vu)*100)] items-center justify-center">
         <div className="px-6 text-center">
           <Reveal y={12} blur={6} scale={1} duration={0.7}>
             <div className="mb-5 flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/38">
@@ -271,7 +271,7 @@ export default function ProjectTiles() {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 z-20 flex justify-center" style={{ top: '75vh' }}>
+      <div className="pointer-events-none absolute inset-x-0 z-20 flex justify-center" style={{ top: 'calc(var(--vu) * 75)' }}>
         <div className="grid w-full max-w-5xl grid-cols-2 gap-4 px-4 sm:gap-6 sm:px-8 md:gap-12 md:px-10">
           <div className="flex justify-end">
             <div ref={leftRef} className="pointer-events-auto flex w-full max-w-[360px] flex-col gap-4 sm:gap-6" style={{ willChange: 'transform' }}>
@@ -279,7 +279,7 @@ export default function ProjectTiles() {
             </div>
           </div>
           <div className="flex justify-start">
-            <div ref={rightRef} className="pointer-events-auto flex w-full max-w-[360px] flex-col gap-4 pt-[18vh] sm:gap-6" style={{ willChange: 'transform' }}>
+            <div ref={rightRef} className="pointer-events-auto flex w-full max-w-[360px] flex-col gap-4 pt-[calc(var(--vu)*18)] sm:gap-6" style={{ willChange: 'transform' }}>
               {COL_RIGHT.map(p => <Tile key={p.id} p={p} onOpen={setOpen} />)}
             </div>
           </div>
