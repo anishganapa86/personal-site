@@ -27,9 +27,14 @@ const touch = window.matchMedia('(pointer: coarse)').matches;
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pixelFont = { fontFamily: 'var(--font-pixel)' };
 
-const LEAP = 0.28;
-const SLIDE = 0.55;
-const ZOOM = 0.88;
+const T_LEAP = 650;
+const T_LAND = 1550;
+const T_ZOOM = 1750;
+const T_STEP = 2200;
+const T_LOOP = 2650;
+const HOP = 700;
+const REST = 420;
+const CYCLE = (HOP + REST) * 2;
 
 const smooth = (t: number) => {
   const c = Math.max(0, Math.min(1, t));
@@ -226,6 +231,7 @@ export default function Interests() {
     let flagPx = 4;
     let zoomMax = 1.7;
     let partying = false;
+    let t0 = NaN;
 
     const layout = () => {
       const w = stage.clientWidth;
@@ -258,11 +264,11 @@ export default function Interests() {
       blocks = ITEMS.map((_, i) => x0 + i * spacing);
       camEnd = blocks[blocks.length - 1] - charX + spacing * 0.5;
       runLen = camEnd * 1.15;
-      endLen = viewport.h * 1.4;
+      endLen = viewport.h * 0.2;
       endX = camEnd + W * 0.7;
-      towerW = mobile ? 84 : 120;
-      capOver = mobile ? 10 : 16;
-      merlon = mobile ? 16 : 22;
+      towerW = mobile ? 140 : 190;
+      capOver = mobile ? 14 : 20;
+      merlon = mobile ? 18 : 26;
       flagPx = mobile ? 3 : 5;
       zoomMax = mobile ? 1.5 : 1.7;
       platY = groundY - Math.round(H * 0.34);
@@ -347,12 +353,12 @@ export default function Interests() {
         ctx.fillStyle = '#b4b0a8';
         ctx.fillRect(mx, platY - merlon, merlon, 3);
       });
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(Math.round(px - 2), platY - poleH, 4, poleH);
-      ctx.fillRect(Math.round(px - 5), platY - poleH - 6, 10, 6);
     };
 
     const drawFlag = (px: number, flagTop: number, now: number) => {
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(Math.round(px - 2), platY - poleH, 4, poleH);
+      ctx.fillRect(Math.round(px - 5), platY - poleH - 6, 10, 6);
       ctx.fillStyle = '#b23a3a';
       for (let c = 0; c < 9; c++) {
         const rows = Math.max(1, 6 - Math.round(c * 0.55));
@@ -373,23 +379,25 @@ export default function Interests() {
       const charWX = cam + charX;
       const now = performance.now();
       const moving = now - lastScroll < 150;
-      const party = e >= ZOOM && !reduce;
-      const key = `${p}|${moving}`;
-      if (key === lastKey && !party) return;
+      if (e > 0) { if (Number.isNaN(t0)) t0 = now; } else t0 = NaN;
+      const playing = !Number.isNaN(t0);
+      const el = !playing ? -1 : reduce ? T_LOOP + HOP + REST / 2 : now - t0;
+      const key = `${p}|${moving}|${playing}`;
+      if (key === lastKey && !(playing && !reduce)) return;
       lastKey = key;
-      partying = party;
+      partying = playing && !reduce;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = SKY;
       ctx.fillRect(0, 0, W, H);
 
       const poleX = endX - cam;
-      const zc = smooth((e - SLIDE) / (ZOOM - SLIDE));
+      const zc = smooth((el - T_ZOOM) / (T_LOOP - T_ZOOM));
       if (zc > 0) {
         const z = 1 + (zoomMax - 1) * zc;
         const aimX = Math.max(W * 0.5, W - (W - poleX) * zoomMax);
         const fx = poleX + (aimX - poleX) * zc;
-        const fy = platY + (H * 0.78 - platY) * zc;
+        const fy = platY + (H * 0.84 - platY) * zc;
         ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (fx - poleX * z), dpr * (fy - platY * z));
       }
 
@@ -446,59 +454,98 @@ export default function Interests() {
       const spriteH = SPRITE_H * scale;
       const flagH = flagPx * 6;
       const poleTop = platY - poleH;
+      const hopH = 11 * scale;
       let kx = charX;
       let kTop = groundY - spriteH - jumpY;
       let flagTop = poleTop;
       let shadowY = groundY;
       let shadowK = 1 - (jumpY / jumpH) * 0.5;
+      let dir = 1;
+      let inFront = false;
+      let sparkle = -1;
       let frame: FrameName = 'idle';
-      if (e > 0) {
+      if (playing) {
         const gx = poleX - spriteW * 0.12;
+        const reachX = towerW / 2 + capOver - merlon - spriteW / 2 - 4;
         const grabTop = poleTop + flagH + 2;
         const restTop = platY - spriteH;
-        frame = 'jump';
-        if (e < LEAP) {
-          const a = e / LEAP;
+        const lowFlag = restTop - flagH - 2;
+        if (el < T_LEAP) {
+          const a = el / T_LEAP;
           const y0 = groundY - spriteH;
           kx = charX + (gx - charX) * a;
           kTop = y0 + (grabTop - y0) * a - H * 0.08 * 4 * a * (1 - a);
           shadowK = (1 - a) * 0.5;
-        } else if (e < SLIDE) {
-          const b = (e - LEAP) / (SLIDE - LEAP);
+          frame = 'jump';
+        } else if (el < T_LAND) {
+          const b = (el - T_LEAP) / (T_LAND - T_LEAP);
           kx = gx;
           kTop = grabTop + (restTop - grabTop) * b;
           flagTop = kTop - flagH - 2;
           shadowK = 0;
+          frame = 'jump';
         } else {
-          const hop = party ? Math.abs(Math.sin(now / 230)) * 7 * scale : 0;
-          kx = gx;
-          kTop = restTop - hop;
-          flagTop = restTop - flagH - 2;
           shadowY = platY;
-          shadowK = 1 - (hop / (7 * scale)) * 0.5;
-          if (hop < 2) frame = 'idle';
+          let lift = 0;
+          if (el < T_ZOOM) {
+            kx = gx;
+            flagTop = lowFlag;
+          } else if (el < T_LOOP) {
+            const u = Math.min(1, (el - T_ZOOM) / (T_STEP - T_ZOOM));
+            kx = gx + (poleX - reachX - gx) * u;
+            lift = u < 1 ? hopH * 0.6 * 4 * u * (1 - u) : 0;
+            dir = u < 1 ? -1 : 1;
+            inFront = true;
+            flagTop = lowFlag + (poleTop - lowFlag) * smooth((el - T_ZOOM) / (T_LOOP - T_ZOOM));
+          } else {
+            const t = (el - T_LOOP) % CYCLE;
+            let u = 1;
+            if (t < HOP) u = t / HOP;
+            else if (t < HOP + REST) sparkle = (t - HOP) / REST;
+            else if (t < HOP * 2 + REST) { dir = -1; u = (t - HOP - REST) / HOP; }
+            else { dir = -1; sparkle = (t - HOP * 2 - REST) / REST; }
+            kx = poleX + dir * reachX * (u * 2 - 1);
+            lift = sparkle < 0 ? hopH * 4 * u * (1 - u) : 0;
+            inFront = dir === -1;
+          }
+          kTop = restTop - lift;
+          shadowK = 1 - (lift / hopH) * 0.5;
+          if (lift > 0) frame = 'jump';
         }
       } else if (jumpY > 1) frame = 'jump';
       else if (moving) frame = Math.floor(charWX / 22) % 2 === 0 ? 'run1' : 'run2';
 
-      if (shadowK > 0) {
-        const shadowW = (SPRITE_W - 4) * scale * shadowK;
-        ctx.fillStyle = 'rgba(0,0,0,0.25)';
-        ctx.fillRect(Math.round(kx - shadowW / 2), shadowY - 2, Math.round(shadowW), 4);
-      }
-      drawSprite(ctx, frame, kx - spriteW / 2, kTop, scale);
-      if (poleX < W + towerW * 2) {
-        if (e >= LEAP) {
-          ctx.fillStyle = '#141414';
-          ctx.fillRect(Math.round(poleX - 2), platY - poleH, 4, poleH);
+      const towerOn = poleX < W + towerW * 2;
+      const knight = () => {
+        if (shadowK > 0) {
+          const shadowW = (SPRITE_W - 4) * scale * shadowK;
+          ctx.fillStyle = 'rgba(0,0,0,0.25)';
+          ctx.fillRect(Math.round(kx - shadowW / 2), shadowY - 2, Math.round(shadowW), 4);
         }
-        drawFlag(poleX, flagTop, now);
+        ctx.save();
+        ctx.translate(Math.round(kx), 0);
+        ctx.scale(dir, 1);
+        drawSprite(ctx, frame, -spriteW / 2, kTop, scale);
+        ctx.restore();
+        if (sparkle >= 0 && !reduce) {
+          ctx.globalAlpha = 1 - sparkle;
+          drawDiamond(ctx, kx, kTop - 14 - sparkle * 34, mobile ? 3 : 4, '#141414');
+          ctx.globalAlpha = 1;
+        }
+      };
+      if (inFront) {
+        if (towerOn) drawFlag(poleX, flagTop, now);
+        knight();
+      } else {
+        knight();
+        if (towerOn) drawFlag(poleX, flagTop, now);
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const cardFade = 1 - smooth(e / 0.12);
-      css(hudRef.current, 'opacity', String(1 - smooth((e - SLIDE) / 0.15)));
-      css(thanksRef.current, 'opacity', String(smooth((e - 0.72) / 0.14)));
+      const cardFade = 1 - smooth(el / 300);
+      css(hudRef.current, 'opacity', String(1 - smooth((el - T_ZOOM) / 400)));
+      css(thanksRef.current, 'opacity', String(smooth((el - T_STEP) / 450)));
+      css(thanksRef.current, 'transform', `translateY(${Math.max(0, Math.round(y - (top + height - viewport.h)))}px)`);
 
       if (countRef.current) {
         const count = `${hits}/${ITEMS.length}`;
