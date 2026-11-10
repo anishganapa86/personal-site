@@ -23,6 +23,7 @@ const ITEMS: Item[] = [
 ];
 
 const SKY = '#7cb8ee';
+const touch = window.matchMedia('(pointer: coarse)').matches;
 const pixelFont = { fontFamily: 'var(--font-pixel)' };
 
 const smooth = (t: number) => {
@@ -156,15 +157,15 @@ function Lightbox({ item, onClose }: { item: Item | null; onClose: () => void })
   return createPortal(
     <div
       data-lenis-prevent
-      className="fixed inset-0 z-[9000] flex items-center justify-center p-5 sm:p-8"
-      style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)', animation: 'fadeUp 0.25s ease both' }}
+      className="fixed inset-0 z-[9000] flex items-center justify-center bg-black/85 p-5 backdrop-blur-[8px] pointer-coarse:bg-black/92 pointer-coarse:backdrop-blur-none sm:p-8"
+      style={{ animation: 'fadeUp 0.25s ease both' }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
       role="dialog"
       aria-modal="true"
       aria-label={item.label}
     >
       <div className="relative w-full max-w-3xl">
-        <img src={item.img} alt={item.alt} className="block w-full border-4 border-white object-contain" style={{ maxHeight: '78vh', background: '#111', imageRendering: 'auto' }} />
+        <img src={item.img} alt={item.alt} decoding="async" className="block w-full border-4 border-white object-contain" style={{ maxHeight: '78vh', background: '#111', imageRendering: 'auto' }} />
         <button
           type="button"
           onClick={onClose}
@@ -232,7 +233,7 @@ export default function Interests() {
       H = h;
       mobile = W < 768;
       if (sizeChanged) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = touch ? 1 : Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.round(W * dpr);
         canvas.height = Math.round(H * dpr);
         canvas.style.width = `${W}px`;
@@ -431,7 +432,7 @@ export default function Interests() {
             className="absolute left-0 top-0 block border-[3px] border-[#141414] bg-white text-left shadow-[6px_6px_0_#141414] transition-[box-shadow] hover:shadow-[8px_8px_0_#141414]"
             style={{ opacity: 0, visibility: 'hidden', transformOrigin: '50% 100%' }}
           >
-            <img src={item.img} alt={item.alt} loading="lazy" className="block w-full object-cover" style={{ aspectRatio: String(item.ratio) }} />
+            <img src={item.img} alt={item.alt} loading="lazy" decoding="async" className="block w-full object-cover" style={{ aspectRatio: String(item.ratio) }} />
             <div className="flex items-center justify-between gap-2 border-t-[3px] border-[#141414] px-2.5 py-2 sm:px-3 sm:py-2.5">
               <span className="truncate text-[9px] text-black sm:text-[10px]" style={pixelFont}>{item.num} {item.label.toUpperCase()}</span>
               <span className="shrink-0 text-[10px] text-black/45 sm:text-[11px]">{item.sublabel}</span>

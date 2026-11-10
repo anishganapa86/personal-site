@@ -4,6 +4,7 @@ const NOISE = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http:
 const SPOT = 620;
 const PAD = 16;
 const DRIFT = 10;
+const fine = window.matchMedia('(pointer: fine)').matches;
 
 export default function BackgroundVideo() {
   const baseRef = useRef<HTMLDivElement>(null);
@@ -11,7 +12,6 @@ export default function BackgroundVideo() {
   const spotGrainRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const fine = window.matchMedia('(pointer: fine)').matches;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!fine || still) return;
 
@@ -84,7 +84,7 @@ export default function BackgroundVideo() {
     <>
       <style>{`
         .bm-wall {
-          position: fixed; inset: 0; z-index: 0;
+          position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; z-index: 0;
           background: #c9c5bd;
           overflow: hidden;
           pointer-events: none;
@@ -93,6 +93,8 @@ export default function BackgroundVideo() {
           position: absolute; inset: -${PAD}px;
           background-image: ${NOISE};
           opacity: 0.055;
+        }
+        .bm-fine .bm-grain {
           will-change: transform;
         }
         .bm-spot {
@@ -112,11 +114,13 @@ export default function BackgroundVideo() {
           will-change: transform;
         }
       `}</style>
-      <div className="bm-wall" aria-hidden="true">
+      <div className={fine ? 'bm-wall bm-fine' : 'bm-wall'} aria-hidden="true">
         <div ref={baseRef} className="bm-grain" />
-        <div ref={spotRef} className="bm-spot">
-          <div ref={spotGrainRef} className="bm-spot-grain" />
-        </div>
+        {fine && (
+          <div ref={spotRef} className="bm-spot">
+            <div ref={spotGrainRef} className="bm-spot-grain" />
+          </div>
+        )}
       </div>
     </>
   );

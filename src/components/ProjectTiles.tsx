@@ -124,6 +124,7 @@ function Media({ p, large = false }: { p: Project; large?: boolean }) {
           src={p.img}
           alt={p.imgAlt}
           loading="lazy"
+          decoding="async"
           className={`h-full w-full ${large ? '' : 'transition-transform duration-700 group-hover:scale-[1.05]'} ${contain ? 'p-3' : ''}`}
           style={{ objectFit: contain ? 'contain' : 'cover' }}
         />
@@ -172,14 +173,14 @@ function Detail({ p, onClose }: { p: Project | null; onClose: () => void }) {
   return createPortal(
     <div
       data-lenis-prevent
-      className="fixed inset-0 z-[9000] flex items-end justify-center p-0 sm:items-center sm:p-8"
-      style={{ background: 'rgba(0,0,0,0.78)', backdropFilter: 'blur(10px)', animation: 'fadeUp 0.25s ease both' }}
+      className="fixed inset-0 z-[9000] flex items-end justify-center bg-black/78 p-0 backdrop-blur-[10px] pointer-coarse:bg-black/88 pointer-coarse:backdrop-blur-none sm:items-center sm:p-8"
+      style={{ animation: 'fadeUp 0.25s ease both' }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
       role="dialog"
       aria-modal="true"
       aria-label={p.title}
     >
-      <div className="relative grid max-h-[92svh] w-full max-w-4xl grid-cols-1 overflow-y-auto rounded-t-3xl bg-white sm:rounded-3xl md:grid-cols-[1fr_1.1fr]">
+      <div className="relative grid max-h-[92svh] w-full max-w-4xl grid-cols-1 overflow-y-auto overscroll-contain rounded-t-3xl bg-white sm:rounded-3xl md:grid-cols-[1fr_1.1fr]">
         <div className="aspect-[4/3] w-full md:aspect-auto md:min-h-[440px]">
           <Media p={p} large />
         </div>
@@ -212,7 +213,7 @@ function Detail({ p, onClose }: { p: Project | null; onClose: () => void }) {
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white/90 text-black/60 shadow-sm backdrop-blur-sm transition-colors hover:text-black"
+          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white/90 text-black/60 shadow-sm backdrop-blur-sm pointer-coarse:bg-white pointer-coarse:backdrop-blur-none transition-colors hover:text-black"
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>

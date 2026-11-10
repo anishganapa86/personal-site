@@ -47,6 +47,11 @@ const smooth = (t: number) => {
 const CARD_RISE = 28;
 const touch = window.matchMedia('(pointer: coarse)').matches;
 const MAX_CANVAS_PX = 12e6;
+const TILE = 512;
+const SNAP = 4;
+const BAND_PAD = 16;
+
+type Surface = { el: HTMLCanvasElement; ctx: CanvasRenderingContext2D; top: number; h: number };
 
 const offsetIn = (el: HTMLElement, root: HTMLElement) => {
   let x = 0;
@@ -62,28 +67,62 @@ const offsetIn = (el: HTMLElement, root: HTMLElement) => {
 
 export default function Walkthrough() {
   const sectionRef = useRef<HTMLElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
   const anchorRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const endRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const section = sectionRef.current;
-    const canvas = canvasRef.current;
-    if (!section || !canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const layer = layerRef.current;
+    if (!section || !layer) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let surfaces: Surface[] = [];
     let layout: Layout | null = null;
     let vh = viewport.h;
-    let canvasH = 0;
+    let surfW = -1;
+    let surfH = -1;
     let sectionTop = 0;
     let sectionH = 0;
     let scrollY = 0;
     let cleared = true;
-    let bandTop = 0;
-    let bandBot = 0;
+    let stale = true;
+    let layoutSig = '';
+    let drawnTip = 0;
+    let drawnOpens: number[] = [];
     const cardOn: boolean[] = [];
+
+    const build = (w: number, h: number) => {
+      surfW = w;
+      surfH = h;
+      const heights = touch ? Array.from({ length: Math.ceil(h / TILE) }, (_, i) => Math.min(TILE, h - i * TILE)) : [h];
+      surfaces.slice(heights.length).forEach(s => s.el.remove());
+      const next: Surface[] = [];
+      heights.forEach((th, i) => {
+        let s = surfaces[i];
+        if (!s) {
+          const el = document.createElement('canvas');
+          const ctx = el.getContext('2d');
+          if (!ctx) return;
+          el.style.cssText = touch ? 'position:absolute;left:0;display:block' : 'position:sticky;top:0;display:block';
+          layer.appendChild(el);
+          s = { el, ctx, top: 0, h: 0 };
+        }
+        const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_CANVAS_PX / Math.max(1, w * th)));
+        s.top = i * TILE;
+        s.h = th;
+        s.el.width = Math.round(w * dpr);
+        s.el.height = Math.round(th * dpr);
+        s.el.style.width = `${w}px`;
+        s.el.style.height = `${th}px`;
+        if (touch) s.el.style.top = `${s.top}px`;
+        s.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        next.push(s);
+      });
+      surfaces = next;
+      cleared = true;
+      stale = true;
+    };
 
     const measure = () => {
       const sr = section.getBoundingClientRect();
@@ -93,16 +132,7 @@ export default function Walkthrough() {
       vh = viewport.h;
       const mobile = w < 768;
       const h = touch ? Math.ceil(sr.height) : viewport.lvh;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_CANVAS_PX / Math.max(1, w * h)));
-      if (!layout || layout.w !== w || canvasH !== h) {
-        canvasH = h;
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-        canvas.style.width = `${w}px`;
-        canvas.style.height = `${h}px`;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        cleared = true;
-      }
+      if (w !== surfW || h !== surfH) build(w, h);
       const center = w / 2;
       const stops = anchorRefs.current.map(a => {
         const o = offsetIn(a!, section);
@@ -122,43 +152,14 @@ export default function Walkthrough() {
         spread: mobile ? 95 : 125,
         stops,
       };
+      const sig = [w, layout.endY, ...stops.flatMap(s => [s.y, s.edge, s.side])].join(',');
+      if (sig !== layoutSig) {
+        layoutSig = sig;
+        stale = true;
+      }
     };
 
-    const draw = () => {
-      if (!layout) return;
-      const L = layout;
-      const top = sectionTop - scrollY;
-      const pinned = Math.min(Math.max(top, 0), top + sectionH - canvasH);
-      const off = top - pinned;
-      const tipY = reduce ? L.endY : Math.min(L.endY, vh * 0.62 - top);
-
-      const opens = L.stops.map(s => (reduce ? 1 : smooth((tipY - (s.y - 190)) / 230)));
-      opens.forEach((o, i) => {
-        const on = o > 0.82;
-        if (cardOn[i] === on) return;
-        cardOn[i] = on;
-        cardRefs.current[i]?.classList.toggle('wt-on', on);
-      });
-
-      const visible = top < vh + 40 && top + sectionH > -40;
-      if (!visible || tipY <= 0) {
-        if (!cleared) { ctx.clearRect(0, 0, L.w, canvasH); cleared = true; }
-        bandTop = bandBot = 0;
-        return;
-      }
-      if (touch) {
-        const bt = Math.max(0, -top - vh);
-        const bb = Math.min(canvasH, -top + vh * 2);
-        const ct = cleared ? 0 : Math.min(bandTop, bt);
-        const cb = cleared ? canvasH : Math.max(bandBot, bb);
-        ctx.clearRect(0, ct, L.w, cb - ct);
-        bandTop = bt;
-        bandBot = bb;
-      } else {
-        ctx.clearRect(0, 0, L.w, canvasH);
-      }
-      cleared = false;
-
+    const paint = (ctx: CanvasRenderingContext2D, L: Layout, off: number, y0: number, y1: number, tipY: number, opens: number[]) => {
       const baseX = (y: number) => {
         const t = Math.min(smooth(y / L.ramp), smooth((L.endY - y) / L.ramp));
         return { x: L.center + (L.rail - L.center) * t, env: t };
@@ -181,8 +182,6 @@ export default function Walkthrough() {
         return { plus, minus, cos: Math.cos(phi), sep, env, x };
       };
 
-      const y0 = touch ? Math.max(0, -top - vh * 0.6) : Math.max(0, -off - 30);
-      const y1 = touch ? Math.min(tipY, -top + vh * 1.6) : Math.min(tipY, -off + canvasH + 30);
       if (y1 <= y0) return;
 
       const LEVELS = 6;
@@ -289,9 +288,80 @@ export default function Walkthrough() {
       }
     };
 
+    const drawTiles = (L: Layout, tip: number, opens: number[]) => {
+      let lo = Infinity;
+      let hi = -Infinity;
+      if (stale) {
+        lo = 0;
+        hi = surfH;
+      } else {
+        const reach = Math.max(tip, drawnTip) + 40;
+        if (tip !== drawnTip) {
+          lo = Math.min(tip, drawnTip) - 80;
+          hi = reach;
+        }
+        L.stops.forEach((s, i) => {
+          if (opens[i] === drawnOpens[i]) return;
+          lo = Math.min(lo, s.y - L.spread * 3);
+          hi = Math.max(hi, s.y + L.spread * 3);
+        });
+        if (hi === -Infinity) return;
+        hi = Math.min(hi, reach);
+      }
+      stale = false;
+      drawnTip = tip;
+      drawnOpens = opens;
+      lo = Math.max(0, Math.floor(lo / SNAP) * SNAP);
+      hi = Math.min(surfH, Math.ceil(hi / SNAP) * SNAP);
+      for (const s of surfaces) {
+        const a = Math.max(lo, s.top);
+        const b = Math.min(hi, s.top + s.h);
+        if (b <= a) continue;
+        s.ctx.save();
+        s.ctx.beginPath();
+        s.ctx.rect(0, a - s.top, L.w, b - a);
+        s.ctx.clip();
+        s.ctx.clearRect(0, a - s.top, L.w, b - a);
+        paint(s.ctx, L, -s.top, Math.max(0, a - BAND_PAD), Math.min(tip, b + BAND_PAD), tip, opens);
+        s.ctx.restore();
+      }
+    };
+
+    const draw = () => {
+      if (!layout || !surfaces.length) return;
+      const L = layout;
+      const top = sectionTop - scrollY;
+      const tipY = reduce ? L.endY : Math.min(L.endY, vh * 0.62 - top);
+
+      const opens = L.stops.map(s => (reduce ? 1 : smooth((tipY - (s.y - 190)) / 230)));
+      opens.forEach((o, i) => {
+        const on = o > 0.82;
+        if (cardOn[i] === on) return;
+        cardOn[i] = on;
+        cardRefs.current[i]?.classList.toggle('wt-on', on);
+      });
+
+      if (touch) {
+        drawTiles(L, Math.max(0, tipY), opens);
+        return;
+      }
+
+      const s = surfaces[0];
+      const pinned = Math.min(Math.max(top, 0), top + sectionH - s.h);
+      const off = top - pinned;
+      const visible = top < vh + 40 && top + sectionH > -40;
+      if (!visible || tipY <= 0) {
+        if (!cleared) { s.ctx.clearRect(0, 0, L.w, s.h); cleared = true; }
+        return;
+      }
+      s.ctx.clearRect(0, 0, L.w, s.h);
+      cleared = false;
+      paint(s.ctx, L, off, Math.max(0, -off - 30), Math.min(tipY, -off + s.h + 30), tipY, opens);
+    };
+
     let lastY = NaN;
     let measured = 0;
-    return subscribe({
+    const unsub = subscribe({
       measure: () => { measure(); measured++; },
       update: (y) => {
         if (y === lastY && measured === 0) return;
@@ -301,13 +371,15 @@ export default function Walkthrough() {
         draw();
       },
     });
+    return () => {
+      unsub();
+      surfaces.forEach(s => s.el.remove());
+    };
   }, []);
 
   return (
     <section id="about" ref={sectionRef} className="relative" style={{ zIndex: 2 }}>
-      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-        <canvas ref={canvasRef} className="sticky top-0 block" />
-      </div>
+      <div ref={layerRef} className="pointer-events-none absolute inset-0" aria-hidden="true" />
 
       <div className="relative mx-auto w-full max-w-6xl px-5 pt-[calc(var(--vu)*34)] sm:px-8 md:pt-[calc(var(--vu)*32)]">
         {STOPS.map((stop, i) => {
