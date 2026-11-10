@@ -118,3 +118,21 @@ export function drawDiamond(ctx: CanvasRenderingContext2D, cx: number, cy: numbe
     ctx.fillRect(Math.round(cx - (w * px) / 2), Math.round(cy + (r - 2.5) * px), w * px, px);
   });
 }
+
+const CLOUD = [
+  '....XXXX......',
+  '..XXXXXXXX.XX.',
+  '.XXXXXXXXXXXXX',
+  'XXXXXXXXXXXXXX',
+  '.XXXXXXXXXXXX.',
+];
+
+export const CLOUD_W = CLOUD[0].length;
+export const CLOUD_H = CLOUD.length;
+
+export function drawCloud(ctx: CanvasRenderingContext2D, x: number, y: number, px: number) {
+  ctx.fillStyle = '#ffffff';
+  CLOUD.forEach((row, r) => {
+    for (let c = 0; c < row.length; c++) if (row[c] === 'X') ctx.fillRect(Math.round(x + c * px), Math.round(y + r * px), px, px);
+  });
+}

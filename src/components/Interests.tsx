@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
+import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
 import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, requestFrame } from '../lib/scroll';
 
 type Item = {
@@ -30,21 +30,6 @@ const smooth = (t: number) => {
   const c = Math.max(0, Math.min(1, t));
   return c * c * (3 - 2 * c);
 };
-
-const CLOUD = [
-  '....XXXX......',
-  '..XXXXXXXX.XX.',
-  '.XXXXXXXXXXXXX',
-  'XXXXXXXXXXXXXX',
-  '.XXXXXXXXXXXX.',
-];
-
-function drawCloud(ctx: CanvasRenderingContext2D, x: number, y: number, px: number) {
-  ctx.fillStyle = '#ffffff';
-  CLOUD.forEach((row, r) => {
-    for (let c = 0; c < row.length; c++) if (row[c] === 'X') ctx.fillRect(Math.round(x + c * px), Math.round(y + r * px), px, px);
-  });
-}
 
 function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean) {
   const wallH = Math.round(H * (mobile ? 0.24 : 0.28));

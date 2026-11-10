@@ -6,6 +6,7 @@ import Microscope from './components/Microscope';
 import ProjectTiles from './components/ProjectTiles';
 import LoadingGate from './components/LoadingGate';
 import Interests from './components/Interests';
+import ThankYou from './components/ThankYou';
 import Footer from './components/Footer';
 
 export default function App() {
@@ -19,6 +20,7 @@ export default function App() {
       <ProjectTiles />
       <LoadingGate />
       <Interests />
+      <ThankYou />
       <Footer />
     </>
   );
