@@ -127,9 +127,6 @@ const CLOUD = [
   '.XXXXXXXXXXXX.',
 ];
 
-export const CLOUD_W = CLOUD[0].length;
-export const CLOUD_H = CLOUD.length;
-
 export function drawCloud(ctx: CanvasRenderingContext2D, x: number, y: number, px: number) {
   ctx.fillStyle = '#ffffff';
   CLOUD.forEach((row, r) => {

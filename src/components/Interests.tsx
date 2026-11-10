@@ -24,14 +24,19 @@ const ITEMS: Item[] = [
 
 const SKY = '#7cb8ee';
 const touch = window.matchMedia('(pointer: coarse)').matches;
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pixelFont = { fontFamily: 'var(--font-pixel)' };
+
+const LEAP = 0.28;
+const SLIDE = 0.55;
+const ZOOM = 0.88;
 
 const smooth = (t: number) => {
   const c = Math.max(0, Math.min(1, t));
   return c * c * (3 - 2 * c);
 };
 
-function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean) {
+function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, towerLimit: number) {
   const wallH = Math.round(H * (mobile ? 0.24 : 0.28));
   const wallTop = groundY - wallH;
   const off = cam * 0.5;
@@ -90,6 +95,7 @@ function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H
   const towerUp = mobile ? 56 : 92;
   const towerGap = mobile ? 620 : 880;
   for (let k = -1; k < Math.ceil((W + off) / towerGap) + 1; k++) {
+    if (k * towerGap + towerGap * 0.6 > towerLimit) continue;
     const tx = Math.round(k * towerGap + towerGap * 0.6 - off);
     if (tx > W + towerW || tx < -towerW * 2) continue;
     const ty = wallTop - towerUp;
@@ -176,6 +182,8 @@ export default function Interests() {
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const countRef = useRef<HTMLSpanElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
+  const hudRef = useRef<HTMLDivElement>(null);
+  const thanksRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Item | null>(null);
   const close = useCallback(() => setOpen(null), []);
 
@@ -206,6 +214,18 @@ export default function Interests() {
     let lastH = -1;
     let height = 0;
     let lastKey = '';
+    let dpr = 1;
+    let runLen = 1;
+    let endLen = 1;
+    let endX = 0;
+    let platY = 0;
+    let poleH = 0;
+    let towerW = 0;
+    let capOver = 0;
+    let merlon = 0;
+    let flagPx = 4;
+    let zoomMax = 1.7;
+    let partying = false;
 
     const layout = () => {
       const w = stage.clientWidth;
@@ -218,7 +238,7 @@ export default function Interests() {
       H = h;
       mobile = W < 768;
       if (sizeChanged) {
-        const dpr = touch ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+        dpr = touch ? 1 : Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.round(W * dpr);
         canvas.height = Math.round(H * dpr);
         canvas.style.width = `${W}px`;
@@ -237,7 +257,17 @@ export default function Interests() {
       const x0 = charX + W * (mobile ? 0.62 : 0.48);
       blocks = ITEMS.map((_, i) => x0 + i * spacing);
       camEnd = blocks[blocks.length - 1] - charX + spacing * 0.5;
-      if (widthChanged || !section.style.height) section.style.height = `${Math.round(viewport.h + camEnd * 1.15)}px`;
+      runLen = camEnd * 1.15;
+      endLen = viewport.h * 1.4;
+      endX = camEnd + W * 0.7;
+      towerW = mobile ? 84 : 120;
+      capOver = mobile ? 10 : 16;
+      merlon = mobile ? 16 : 22;
+      flagPx = mobile ? 3 : 5;
+      zoomMax = mobile ? 1.5 : 1.7;
+      platY = groundY - Math.round(H * 0.34);
+      poleH = Math.round(Math.max(H * 0.22, SPRITE_H * scale + flagPx * 6 + 40));
+      if (widthChanged || !section.style.height) section.style.height = `${Math.round(viewport.h + runLen + endLen)}px`;
       top = docTop(section);
       height = section.offsetHeight;
       ITEMS.forEach((item, i) => {
@@ -272,19 +302,96 @@ export default function Interests() {
       if (!used) drawDiamond(ctx, x + s / 2, y + s / 2, mobile ? 5 : 6, '#fbfaf7');
     };
 
+    const drawEndTower = (px: number) => {
+      const tx = Math.round(px - towerW / 2);
+      const capX = tx - capOver;
+      const capW = towerW + capOver * 2;
+      const capH = mobile ? 12 : 16;
+      const bodyY = platY + capH;
+      const bw = mobile ? 24 : 32;
+      const bh = mobile ? 12 : 16;
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(tx - 2, bodyY, towerW + 4, groundY - bodyY);
+      ctx.fillStyle = '#9b978f';
+      ctx.fillRect(tx, bodyY, towerW, groundY - bodyY);
+      ctx.fillStyle = '#86827b';
+      for (let r = 0; bodyY + r * bh < groundY; r++) {
+        const y = bodyY + r * bh;
+        ctx.fillRect(tx, y, towerW, 2);
+        for (let x = tx + (r % 2 ? bw / 2 : 0); x < tx + towerW; x += bw) ctx.fillRect(Math.round(x), y, 2, Math.min(bh, groundY - y));
+      }
+      ctx.fillStyle = '#6c6861';
+      ctx.fillRect(tx, bodyY, towerW, 4);
+      const ww = mobile ? 12 : 18;
+      const wh = mobile ? 20 : 28;
+      const wy = bodyY + (mobile ? 22 : 32);
+      ctx.fillStyle = '#3b3936';
+      ctx.fillRect(Math.round(px - ww / 2), wy + 4, ww, wh - 4);
+      ctx.fillRect(Math.round(px - ww / 2 + 3), wy, ww - 6, 4);
+      const dw = Math.round(towerW * 0.34);
+      const dh = Math.round((groundY - bodyY) * 0.26);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(Math.round(px - dw / 2), groundY - dh + 6, dw, dh - 6);
+      ctx.fillRect(Math.round(px - dw / 2 + 4), groundY - dh, dw - 8, 6);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(capX - 2, platY - 2, capW + 4, capH + 4);
+      ctx.fillStyle = '#9b978f';
+      ctx.fillRect(capX, platY, capW, capH);
+      ctx.fillStyle = '#b4b0a8';
+      ctx.fillRect(capX, platY, capW, 3);
+      [capX, capX + capW - merlon].forEach(mx => {
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(mx - 2, platY - merlon - 2, merlon + 4, merlon + 2);
+        ctx.fillStyle = '#9b978f';
+        ctx.fillRect(mx, platY - merlon, merlon, merlon);
+        ctx.fillStyle = '#b4b0a8';
+        ctx.fillRect(mx, platY - merlon, merlon, 3);
+      });
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(Math.round(px - 2), platY - poleH, 4, poleH);
+      ctx.fillRect(Math.round(px - 5), platY - poleH - 6, 10, 6);
+    };
+
+    const drawFlag = (px: number, flagTop: number, now: number) => {
+      ctx.fillStyle = '#b23a3a';
+      for (let c = 0; c < 9; c++) {
+        const rows = Math.max(1, 6 - Math.round(c * 0.55));
+        const sway = reduce ? 0 : Math.round(Math.sin(now / 210 - c * 0.75) * Math.min(1, c / 3) * 1.4);
+        const fy = flagTop + ((6 - rows) / 2) * flagPx + sway * (flagPx / 2);
+        ctx.fillRect(Math.round(px + 2 + c * flagPx), Math.round(fy), flagPx, rows * flagPx);
+      }
+    };
+
     const draw = (y: number) => {
+      partying = false;
       const rectTop = top - y;
       if (rectTop > viewport.h || rectTop + height < 0) return;
       const p = sectionProgress(top, height, y);
-      const cam = p * camEnd;
+      const travelled = p * (runLen + endLen);
+      const e = Math.max(0, Math.min(1, (travelled - runLen) / endLen));
+      const cam = Math.min(1, travelled / runLen) * camEnd;
       const charWX = cam + charX;
-      const moving = performance.now() - lastScroll < 150;
+      const now = performance.now();
+      const moving = now - lastScroll < 150;
+      const party = e >= ZOOM && !reduce;
       const key = `${p}|${moving}`;
-      if (key === lastKey) return;
+      if (key === lastKey && !party) return;
       lastKey = key;
+      partying = party;
 
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = SKY;
       ctx.fillRect(0, 0, W, H);
+
+      const poleX = endX - cam;
+      const zc = smooth((e - SLIDE) / (ZOOM - SLIDE));
+      if (zc > 0) {
+        const z = 1 + (zoomMax - 1) * zc;
+        const aimX = Math.max(W * 0.5, W - (W - poleX) * zoomMax);
+        const fx = poleX + (aimX - poleX) * zc;
+        const fy = platY + (H * 0.78 - platY) * zc;
+        ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (fx - poleX * z), dpr * (fy - platY * z));
+      }
 
       const cloudPx = mobile ? 4 : 6;
       const span = W + 500;
@@ -295,7 +402,7 @@ export default function Interests() {
         drawCloud(ctx, sx, sy, cloudPx);
       }
 
-      drawCastle(ctx, W, groundY, H, cam, mobile);
+      drawCastle(ctx, W, groundY, H, cam, mobile, camEnd * 0.5 + W * 0.35);
 
       ctx.fillStyle = '#5f5b55';
       ctx.fillRect(0, groundY, W, H - groundY);
@@ -333,14 +440,65 @@ export default function Interests() {
         }
       });
 
-      const shadowW = (SPRITE_W - 4) * scale * (1 - (jumpY / jumpH) * 0.5);
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.fillRect(Math.round(charX - shadowW / 2), groundY - 2, Math.round(shadowW), 4);
+      if (poleX < W + towerW * 2) drawEndTower(poleX);
 
+      const spriteW = SPRITE_W * scale;
+      const spriteH = SPRITE_H * scale;
+      const flagH = flagPx * 6;
+      const poleTop = platY - poleH;
+      let kx = charX;
+      let kTop = groundY - spriteH - jumpY;
+      let flagTop = poleTop;
+      let shadowY = groundY;
+      let shadowK = 1 - (jumpY / jumpH) * 0.5;
       let frame: FrameName = 'idle';
-      if (jumpY > 1) frame = 'jump';
+      if (e > 0) {
+        const gx = poleX - spriteW * 0.12;
+        const grabTop = poleTop + flagH + 2;
+        const restTop = platY - spriteH;
+        frame = 'jump';
+        if (e < LEAP) {
+          const a = e / LEAP;
+          const y0 = groundY - spriteH;
+          kx = charX + (gx - charX) * a;
+          kTop = y0 + (grabTop - y0) * a - H * 0.08 * 4 * a * (1 - a);
+          shadowK = (1 - a) * 0.5;
+        } else if (e < SLIDE) {
+          const b = (e - LEAP) / (SLIDE - LEAP);
+          kx = gx;
+          kTop = grabTop + (restTop - grabTop) * b;
+          flagTop = kTop - flagH - 2;
+          shadowK = 0;
+        } else {
+          const hop = party ? Math.abs(Math.sin(now / 230)) * 7 * scale : 0;
+          kx = gx;
+          kTop = restTop - hop;
+          flagTop = restTop - flagH - 2;
+          shadowY = platY;
+          shadowK = 1 - (hop / (7 * scale)) * 0.5;
+          if (hop < 2) frame = 'idle';
+        }
+      } else if (jumpY > 1) frame = 'jump';
       else if (moving) frame = Math.floor(charWX / 22) % 2 === 0 ? 'run1' : 'run2';
-      drawSprite(ctx, frame, charX - (SPRITE_W * scale) / 2, groundY - SPRITE_H * scale - jumpY, scale);
+
+      if (shadowK > 0) {
+        const shadowW = (SPRITE_W - 4) * scale * shadowK;
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.fillRect(Math.round(kx - shadowW / 2), shadowY - 2, Math.round(shadowW), 4);
+      }
+      drawSprite(ctx, frame, kx - spriteW / 2, kTop, scale);
+      if (poleX < W + towerW * 2) {
+        if (e >= LEAP) {
+          ctx.fillStyle = '#141414';
+          ctx.fillRect(Math.round(poleX - 2), platY - poleH, 4, poleH);
+        }
+        drawFlag(poleX, flagTop, now);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const cardFade = 1 - smooth(e / 0.12);
+      css(hudRef.current, 'opacity', String(1 - smooth((e - SLIDE) / 0.15)));
+      css(thanksRef.current, 'opacity', String(smooth((e - 0.72) / 0.14)));
 
       if (countRef.current) {
         const count = `${hits}/${ITEMS.length}`;
@@ -362,9 +520,9 @@ export default function Interests() {
         const half = imgW / 2 + 6;
         const cx = Math.max(half + 12, Math.min(W - half - 12, blocks[i] - cam));
         css(el, 'visibility', 'visible');
-        css(el, 'opacity', String(k));
+        css(el, 'opacity', String(k * cardFade));
         css(el, 'transform', `translate3d(${cx.toFixed(1)}px, ${(bTop - 26 + (1 - k) * 24).toFixed(1)}px, 0) translate(-50%, -100%) scale(${(0.7 + 0.3 * k).toFixed(3)})`);
-        css(el, 'pointer-events', k > 0.6 ? 'auto' : 'none');
+        css(el, 'pointer-events', k > 0.6 && cardFade > 0.9 ? 'auto' : 'none');
       });
     };
 
@@ -379,6 +537,7 @@ export default function Interests() {
           idleTimer = window.setTimeout(() => { lastKey = ''; requestFrame(); }, 170);
         }
         draw(y);
+        if (partying) requestFrame();
       },
     });
     return () => {
@@ -392,7 +551,7 @@ export default function Interests() {
       <div ref={stageRef} className="sticky top-0 h-[calc(var(--vu)*100)] overflow-hidden">
         <canvas ref={canvasRef} className="absolute inset-0 block" style={{ imageRendering: 'pixelated' }} aria-hidden="true" />
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between px-5 pt-20 sm:px-8 sm:pt-24">
+        <div ref={hudRef} className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between px-5 pt-20 sm:px-8 sm:pt-24">
           <div>
             <p className="text-[13px] text-black sm:text-[16px]" style={pixelFont}>INTERESTS</p>
             <p className="mt-2 text-[12px] text-black/50 sm:text-[13px]">Things outside the lab</p>
@@ -405,6 +564,12 @@ export default function Interests() {
 
         <div ref={hintRef} className="pointer-events-none absolute inset-x-0 top-[44%] text-center">
           <p className="animate-pulse text-[10px] text-black/70 sm:text-[12px]" style={pixelFont}>SCROLL TO RUN &gt;&gt;</p>
+        </div>
+
+        <div ref={thanksRef} className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center px-5 pt-20 text-center sm:pt-24" style={{ opacity: 0 }}>
+          <p className="text-[9px] text-black/50 sm:text-[10px]" style={pixelFont}>STAGE CLEAR</p>
+          <h2 className="mt-4 text-[20px] text-black sm:text-[30px]" style={pixelFont}>THANK YOU!</h2>
+          <p className="mt-4 text-[12px] text-black/60 sm:text-[14px]">Thanks for making it all the way to the end.</p>
         </div>
 
         {ITEMS.map((item, i) => (
