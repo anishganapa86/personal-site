@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { subscribe, viewport } from '../lib/scroll';
+import { subscribe, viewport, css } from '../lib/scroll';
+import { NOISE, PAD, WALL } from './BackgroundVideo';
 
 type Stop = { place: string; title: string; body: string; tags?: string[] };
 
@@ -50,8 +51,35 @@ const MAX_CANVAS_PX = 12e6;
 const TILE = 512;
 const SNAP = 4;
 const BAND_PAD = 16;
+const curtained = touch && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 type Surface = { el: HTMLCanvasElement; ctx: CanvasRenderingContext2D; top: number; h: number };
+
+const geometry = (L: Layout, opens: number[]) => {
+  const baseX = (y: number) => {
+    const t = Math.min(smooth(y / L.ramp), smooth((L.endY - y) / L.ramp));
+    return { x: L.center + (L.rail - L.center) * t, env: t };
+  };
+
+  const strandsAt = (y: number) => {
+    const { x, env } = baseX(y);
+    let sep = 0;
+    let side = 1;
+    L.stops.forEach((s, i) => {
+      const g = opens[i] * Math.exp(-(((y - s.y) / L.spread) ** 2));
+      if (g > sep) { sep = g; side = s.side; }
+    });
+    const phi = (y / L.period) * Math.PI * 2;
+    const twist = L.amp * env * Math.sin(phi) * (1 - sep);
+    const upOuter = side > 0 ? L.outer : L.inner;
+    const downOuter = side > 0 ? L.inner : L.outer;
+    const plus = x + twist + (L.amp + upOuter) * sep;
+    const minus = x - twist - (L.amp + downOuter) * sep;
+    return { plus, minus, cos: Math.cos(phi), sep, env, x };
+  };
+
+  return { baseX, strandsAt };
+};
 
 const offsetIn = (el: HTMLElement, root: HTMLElement) => {
   let x = 0;
@@ -71,6 +99,12 @@ export default function Walkthrough() {
   const anchorRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const endRef = useRef<HTMLSpanElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const curtainRef = useRef<HTMLDivElement>(null);
+  const marksRef = useRef<HTMLDivElement>(null);
+  const haloRef = useRef<HTMLSpanElement>(null);
+  const plusRef = useRef<HTMLSpanElement>(null);
+  const minusRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -90,6 +124,8 @@ export default function Walkthrough() {
     let layoutSig = '';
     let drawnTip = 0;
     let drawnOpens: number[] = [];
+    let lineY = 0;
+    let ahead = 0;
     const cardOn: boolean[] = [];
 
     const build = (w: number, h: number) => {
@@ -152,6 +188,14 @@ export default function Walkthrough() {
         spread: mobile ? 95 : 125,
         stops,
       };
+      if (curtained) {
+        lineY = Math.round(vh * 0.62);
+        ahead = Math.max(0, Math.ceil(vh) - lineY);
+        const cover = ahead + 32;
+        css(section, '--wt-line', `${lineY}px`);
+        css(curtainRef.current, 'height', `${cover}px`);
+        css(boxRef.current, 'height', `${Math.ceil(layout.endY + 18 + cover)}px`);
+      }
       const sig = [w, layout.endY, ...stops.flatMap(s => [s.y, s.edge, s.side])].join(',');
       if (sig !== layoutSig) {
         layoutSig = sig;
@@ -159,28 +203,8 @@ export default function Walkthrough() {
       }
     };
 
-    const paint = (ctx: CanvasRenderingContext2D, L: Layout, off: number, y0: number, y1: number, tipY: number, opens: number[]) => {
-      const baseX = (y: number) => {
-        const t = Math.min(smooth(y / L.ramp), smooth((L.endY - y) / L.ramp));
-        return { x: L.center + (L.rail - L.center) * t, env: t };
-      };
-
-      const strandsAt = (y: number) => {
-        const { x, env } = baseX(y);
-        let sep = 0;
-        let side = 1;
-        L.stops.forEach((s, i) => {
-          const g = opens[i] * Math.exp(-(((y - s.y) / L.spread) ** 2));
-          if (g > sep) { sep = g; side = s.side; }
-        });
-        const phi = (y / L.period) * Math.PI * 2;
-        const twist = L.amp * env * Math.sin(phi) * (1 - sep);
-        const upOuter = side > 0 ? L.outer : L.inner;
-        const downOuter = side > 0 ? L.inner : L.outer;
-        const plus = x + twist + (L.amp + upOuter) * sep;
-        const minus = x - twist - (L.amp + downOuter) * sep;
-        return { plus, minus, cos: Math.cos(phi), sep, env, x };
-      };
+    const paint = (ctx: CanvasRenderingContext2D, L: Layout, off: number, y0: number, y1: number, tipY: number, opens: number[], marks = true) => {
+      const { baseX, strandsAt } = geometry(L, opens);
 
       if (y1 <= y0) return;
 
@@ -263,6 +287,7 @@ export default function Walkthrough() {
       });
 
       if (tipY < L.endY - 1) {
+        if (!marks) return;
         const t = strandsAt(tipY);
         const ty = tipY + off;
         ctx.fillStyle = 'rgba(0,0,0,0.08)';
@@ -289,49 +314,66 @@ export default function Walkthrough() {
     };
 
     const drawTiles = (L: Layout, tip: number, opens: number[]) => {
-      let lo = Infinity;
-      let hi = -Infinity;
+      const bands: [number, number][] = [];
       if (stale) {
-        lo = 0;
-        hi = surfH;
+        bands.push([0, surfH]);
       } else {
-        const reach = Math.max(tip, drawnTip) + 40;
         if (tip !== drawnTip) {
-          lo = Math.min(tip, drawnTip) - 80;
-          hi = reach;
+          const a = Math.min(tip, drawnTip);
+          const b = Math.max(tip, drawnTip);
+          bands.push([a - 80, b + 40]);
+          if (ahead) bands.push([a + ahead - 8, b + ahead + 8]);
         }
         L.stops.forEach((s, i) => {
-          if (opens[i] === drawnOpens[i]) return;
-          lo = Math.min(lo, s.y - L.spread * 3);
-          hi = Math.max(hi, s.y + L.spread * 3);
+          if (opens[i] !== drawnOpens[i]) bands.push([s.y - L.spread * 3, s.y + L.spread * 3]);
         });
-        if (hi === -Infinity) return;
-        hi = Math.min(hi, reach);
+        if (!bands.length) return;
       }
       stale = false;
       drawnTip = tip;
       drawnOpens = opens;
-      lo = Math.max(0, Math.floor(lo / SNAP) * SNAP);
-      hi = Math.min(surfH, Math.ceil(hi / SNAP) * SNAP);
-      for (const s of surfaces) {
-        const a = Math.max(lo, s.top);
-        const b = Math.min(hi, s.top + s.h);
-        if (b <= a) continue;
-        s.ctx.save();
-        s.ctx.beginPath();
-        s.ctx.rect(0, a - s.top, L.w, b - a);
-        s.ctx.clip();
-        s.ctx.clearRect(0, a - s.top, L.w, b - a);
-        paint(s.ctx, L, -s.top, Math.max(0, a - BAND_PAD), Math.min(tip, b + BAND_PAD), tip, opens);
-        s.ctx.restore();
+      const limit = Math.min(L.endY, tip + ahead);
+      const merged: [number, number][] = [];
+      bands
+        .map(([a, b]): [number, number] => [Math.max(0, Math.floor(a / SNAP) * SNAP), Math.min(surfH, Math.ceil(b / SNAP) * SNAP)])
+        .sort((x, y) => x[0] - y[0])
+        .forEach(band => {
+          const last = merged[merged.length - 1];
+          if (last && band[0] <= last[1]) last[1] = Math.max(last[1], band[1]);
+          else merged.push(band);
+        });
+      for (const [lo, hi] of merged) {
+        for (const s of surfaces) {
+          const a = Math.max(lo, s.top);
+          const b = Math.min(hi, s.top + s.h);
+          if (b <= a) continue;
+          s.ctx.save();
+          s.ctx.beginPath();
+          s.ctx.rect(0, a - s.top, L.w, b - a);
+          s.ctx.clip();
+          s.ctx.clearRect(0, a - s.top, L.w, b - a);
+          paint(s.ctx, L, -s.top, Math.max(0, a - BAND_PAD), Math.min(limit, b + BAND_PAD), tip, opens, !curtained);
+          s.ctx.restore();
+        }
       }
+    };
+
+    const placeMarks = (L: Layout, tip: number, opens: number[]) => {
+      const on = tip > 0 && tip < L.endY - 1;
+      css(marksRef.current, 'opacity', on ? '1' : '0');
+      if (!on) return;
+      const t = geometry(L, opens).strandsAt(tip);
+      const at = (x: number) => `translate3d(${x.toFixed(1)}px, 0, 0) translate(-50%, -50%)`;
+      css(haloRef.current, 'transform', at((t.plus + t.minus) / 2));
+      css(plusRef.current, 'transform', at(t.plus));
+      css(minusRef.current, 'transform', at(t.minus));
     };
 
     const draw = () => {
       if (!layout || !surfaces.length) return;
       const L = layout;
       const top = sectionTop - scrollY;
-      const tipY = reduce ? L.endY : Math.min(L.endY, vh * 0.62 - top);
+      const tipY = reduce ? L.endY : Math.min(L.endY, (curtained ? lineY : vh * 0.62) - top);
 
       const opens = L.stops.map(s => (reduce ? 1 : smooth((tipY - (s.y - 190)) / 230)));
       opens.forEach((o, i) => {
@@ -343,6 +385,7 @@ export default function Walkthrough() {
 
       if (touch) {
         drawTiles(L, Math.max(0, tipY), opens);
+        if (curtained) placeMarks(L, tipY, opens);
         return;
       }
 
@@ -380,6 +423,23 @@ export default function Walkthrough() {
   return (
     <section id="about" ref={sectionRef} className="relative" style={{ zIndex: 2 }}>
       <div ref={layerRef} className="pointer-events-none absolute inset-0" aria-hidden="true" />
+      {curtained && (
+        <div ref={boxRef} className="pointer-events-none absolute inset-x-0 top-0" aria-hidden="true">
+          <div ref={curtainRef} className="sticky" style={{ top: 'var(--wt-line)' }}>
+            <div className="absolute inset-0 overflow-hidden" style={{ background: WALL }}>
+              <div
+                className="absolute"
+                style={{ left: -PAD, right: -PAD, top: `calc(var(--wt-line) * -1 - ${PAD}px)`, height: `calc(100lvh + ${PAD * 2}px)`, backgroundImage: NOISE, opacity: 0.055 }}
+              />
+            </div>
+            <div ref={marksRef} className="absolute left-0 top-0" style={{ opacity: 0 }}>
+              <span ref={haloRef} className="absolute left-0 top-0 block h-6 w-6 rounded-full bg-black/8" />
+              <span ref={plusRef} className="absolute left-0 top-0 block h-[5px] w-[5px] rounded-full bg-black" />
+              <span ref={minusRef} className="absolute left-0 top-0 block h-[5px] w-[5px] rounded-full bg-black" />
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="relative mx-auto w-full max-w-6xl px-5 pt-[calc(var(--vu)*34)] sm:px-8 md:pt-[calc(var(--vu)*32)]">
         {STOPS.map((stop, i) => {

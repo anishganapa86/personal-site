@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 
-const NOISE = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E")`;
+export const NOISE = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E")`;
 const SPOT = 620;
-const PAD = 16;
+export const PAD = 16;
+export const WALL = '#c9c5bd';
 const DRIFT = 10;
 const fine = window.matchMedia('(pointer: fine)').matches;
 
@@ -85,7 +86,7 @@ export default function BackgroundVideo() {
       <style>{`
         .bm-wall {
           position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; z-index: 0;
-          background: #c9c5bd;
+          background: ${WALL};
           overflow: hidden;
           pointer-events: none;
         }
