@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GithubIcon, LinkedinIcon, InstagramIcon, MailIcon } from './icons';
 import { GITHUB, LINKEDIN, INSTAGRAM, EMAIL } from '../links';
+import HeroKnight from './HeroKnight';
 
 const NAME = 'Anish';
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$&';
 
-function SlotLetter({ final, delay }: { final: string; delay: number }) {
+type SlotProps = { final: string; delay: number; elRef?: (el: HTMLSpanElement | null) => void; onLanded?: () => void };
+
+function SlotLetter({ final, delay, elRef, onLanded }: SlotProps) {
+  const landedRef = useRef(onLanded);
+  landedRef.current = onLanded;
   const [display, setDisplay] = useState(CHARS[Math.floor(Math.random() * CHARS.length)]);
   const [landed, setLanded] = useState(false);
 
@@ -29,6 +34,7 @@ function SlotLetter({ final, delay }: { final: string; delay: number }) {
       } else {
         setDisplay(final);
         setLanded(true);
+        landedRef.current?.();
         return;
       }
       frame++;
@@ -41,6 +47,7 @@ function SlotLetter({ final, delay }: { final: string; delay: number }) {
 
   return (
     <span
+      ref={elRef}
       style={{
         display: 'inline-block',
         color: landed ? 'black' : 'rgba(0,0,0,0.38)',
@@ -62,6 +69,11 @@ const LINKS = [
 
 export default function Hero() {
   const [showSub, setShowSub] = useState(false);
+  const [landedCount, setLandedCount] = useState(0);
+  const sectionRef = useRef<HTMLElement>(null);
+  const letterRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const baselineRef = useRef<HTMLSpanElement>(null);
+  const onLanded = useCallback(() => setLandedCount(n => n + 1), []);
 
   useEffect(() => {
     const t = setTimeout(() => setShowSub(true), 1500);
@@ -70,6 +82,7 @@ export default function Hero() {
 
   return (
     <section
+      ref={sectionRef}
       className="relative flex h-[calc(var(--vu-min)*100)] flex-col items-center justify-center overflow-hidden px-5 text-center sm:px-8"
       style={{ zIndex: 1 }}
     >
@@ -84,8 +97,15 @@ export default function Hero() {
         }}
       >
         {NAME.split('').map((char, i) => (
-          <SlotLetter key={i} final={char} delay={80 + i * 150} />
+          <SlotLetter
+            key={i}
+            final={char}
+            delay={80 + i * 150}
+            elRef={el => { letterRefs.current[i] = el; }}
+            onLanded={onLanded}
+          />
         ))}
+        <span ref={baselineRef} aria-hidden="true" style={{ display: 'inline-block', width: 0, height: 0 }} />
       </h1>
 
       <div
@@ -128,6 +148,8 @@ export default function Hero() {
           <span className="absolute left-0 top-0 block h-1/2 w-full bg-black" style={{ animation: 'scrollDown 1.8s ease-in-out infinite' }} />
         </span>
       </div>
+
+      <HeroKnight sectionRef={sectionRef} letterRefs={letterRefs} baselineRef={baselineRef} ready={landedCount >= NAME.length} />
     </section>
   );
 }
