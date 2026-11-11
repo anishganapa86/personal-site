@@ -233,6 +233,7 @@ export default function Interests() {
     let partying = false;
     let lastPaint = 0;
     let footH = 0;
+    let cut = 0;
     let t0 = NaN;
 
     const layout = () => {
@@ -274,11 +275,14 @@ export default function Interests() {
       flagPx = mobile ? 3 : 5;
       zoomMax = mobile ? 1.5 : 1.7;
       platY = groundY - Math.round(H * 0.34);
-      poleH = Math.round(Math.max(H * 0.22, SPRITE_H * scale + flagPx * 6 + 40));
-      if (widthChanged || !section.style.height) section.style.height = `${Math.round(viewport.h + runLen + endLen)}px`;
       const foot = section.nextElementSibling;
       footH = foot instanceof HTMLElement && foot.tagName === 'FOOTER' ? foot.offsetHeight : 0;
+      const seen = Math.min(window.innerHeight, window.visualViewport?.height ?? Infinity, document.documentElement.clientHeight);
+      cut = Math.max(0, Math.round(H - seen));
+      poleH = Math.round(Math.max((H - cut - footH) * 0.26, SPRITE_H * scale + flagPx * 6 + 40));
+      if (widthChanged || !section.style.height) section.style.height = `${Math.round(viewport.h + runLen + endLen)}px`;
       css(section, 'margin-bottom', `${-footH}px`);
+      css(thanksRef.current, 'transform', `translateY(${cut}px)`);
       top = docTop(section);
       height = section.offsetHeight;
       ITEMS.forEach((item, i) => {
@@ -406,7 +410,7 @@ export default function Interests() {
         const z = 1 + (zoomMax - 1) * zc;
         const aimX = Math.max(W * 0.5, W - (W - poleX) * zoomMax);
         const fx = poleX + (aimX - poleX) * zc;
-        const fy = platY + ((H - footH) * 0.86 - platY) * zc;
+        const fy = platY + (cut + (H - cut - footH) * 0.86 - platY) * zc;
         ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (fx - poleX * z), dpr * (fy - platY * z));
       }
 
