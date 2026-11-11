@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 const SRC = '/ambient.mp3';
 const BAR = 240 / 85;
-const LOOP_START = BAR * 8;
-const LOOP_END = BAR * 20;
+const LOOP_START = BAR * 5.5;
+const LOOP_END = BAR * 37.5;
 const VOLUME = 0.32;
 const BARS = [0.45, 1, 0.65, 0.85];
 
@@ -113,7 +113,7 @@ export default function MusicToggle({ dark }: { dark: boolean }) {
         aria-pressed={playing}
         title={playing ? 'Pause music' : 'Play music'}
         onClick={toggle}
-        className={`flex h-8 w-8 items-end justify-center gap-[3px] pb-[9px] transition-opacity hover:opacity-60 pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:items-center pointer-coarse:rounded-full pointer-coarse:pb-0 ${dark ? '' : 'pointer-coarse:bg-white/85 pointer-coarse:shadow-[0_1px_6px_rgba(0,0,0,0.12)]'} ${playing ? (loading ? 'mt-load' : 'mt-on') : ''}`}
+        className={`flex h-10 w-10 items-center justify-center gap-[3px] rounded-full border-[1.5px] transition-opacity hover:opacity-60 pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:border-0 ${dark ? 'border-black' : 'border-white pointer-coarse:bg-white/85 pointer-coarse:shadow-[0_1px_6px_rgba(0,0,0,0.12)]'} ${playing ? (loading ? 'mt-load' : 'mt-on') : ''}`}
       >
         {BARS.map((h, i) => (
           <span
