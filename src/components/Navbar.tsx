@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { RESUME } from '../links';
+import MusicToggle from './MusicToggle';
 
 const TABS: { label: string; href: string; external?: boolean }[] = [
   { label: 'About',      href: '#about'     },
@@ -17,8 +18,7 @@ export default function Navbar() {
         className={`fixed left-0 top-0 flex w-full items-center justify-between px-5 py-4 sm:px-8 sm:py-5 ${open ? 'mix-blend-normal' : 'mix-blend-difference pointer-coarse:mix-blend-normal'}`}
         style={{ zIndex: 10 }}
       >
-        {/* empty left slot */}
-        <div aria-hidden="true" className="w-8" />
+        <MusicToggle dark={open} />
 
         {/* desktop links */}
         <div className="hidden items-center gap-4 text-[13px] text-white md:flex lg:gap-6 lg:text-[15px]">
