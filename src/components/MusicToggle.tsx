@@ -9,12 +9,50 @@ const BARS = [0.45, 1, 0.65, 0.85];
 
 type Engine = { ctx: AudioContext; gain: GainNode };
 
+let silentUrl = '';
+const getSilentUrl = () => {
+  if (silentUrl) return silentUrl;
+  const rate = 8000;
+  const samples = rate / 2;
+  const buf = new ArrayBuffer(44 + samples);
+  const v = new DataView(buf);
+  const str = (o: number, t: string) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + samples, true); str(8, 'WAVE');
+  str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  str(36, 'data'); v.setUint32(40, samples, true);
+  for (let i = 0; i < samples; i++) v.setUint8(44 + i, 128);
+  silentUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  return silentUrl;
+};
+
+const setPlaybackSession = () => {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (session) {
+    try { session.type = 'playback'; } catch { return; }
+  }
+};
+
 export default function MusicToggle({ dark }: { dark: boolean }) {
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const engineRef = useRef<Engine | null>(null);
   const wantRef = useRef(false);
   const suspendTimer = useRef(0);
+  const keepAliveRef = useRef<HTMLAudioElement | null>(null);
+
+  const keepAlive = (on: boolean) => {
+    let el = keepAliveRef.current;
+    if (!on) { el?.pause(); return; }
+    if (!el) {
+      el = new Audio(getSilentUrl());
+      el.loop = true;
+      el.setAttribute('playsinline', '');
+      el.setAttribute('x-webkit-airplay', 'deny');
+      keepAliveRef.current = el;
+    }
+    el.play().catch(() => {});
+  };
 
   const fadeTo = (engine: Engine, value: number, seconds: number) => {
     const now = engine.ctx.currentTime;
@@ -79,21 +117,47 @@ export default function MusicToggle({ dark }: { dark: boolean }) {
     const next = !wantRef.current;
     wantRef.current = next;
     setPlaying(next);
-    if (next) start();
-    else stop();
+    if (next) {
+      setPlaybackSession();
+      keepAlive(true);
+      start();
+    } else {
+      keepAlive(false);
+      stop();
+    }
   };
 
   useEffect(() => {
     const onVisibility = () => {
       if (!wantRef.current || !engineRef.current) return;
-      if (document.hidden) stop();
-      else start();
+      if (document.hidden) {
+        keepAlive(false);
+        stop();
+      } else {
+        keepAlive(true);
+        start();
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
+    const media = navigator.mediaSession;
+    if (media) {
+      try {
+        media.metadata = new MediaMetadata({ title: 'Ambient', artist: 'anishganapa.com' });
+        media.setActionHandler('play', () => { if (!wantRef.current) toggle(); });
+        media.setActionHandler('pause', () => { if (wantRef.current) toggle(); });
+      } catch { media.metadata = null; }
+    }
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       clearTimeout(suspendTimer.current);
       engineRef.current?.ctx.close();
+      keepAliveRef.current?.pause();
+      if (media) {
+        try {
+          media.setActionHandler('play', null);
+          media.setActionHandler('pause', null);
+        } catch { media.metadata = null; }
+      }
     };
   }, []);
 
