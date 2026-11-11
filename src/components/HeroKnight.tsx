@@ -63,12 +63,15 @@ type Props = {
   letterRefs: RefObject<(HTMLSpanElement | null)[]>;
   baselineRef: RefObject<HTMLSpanElement>;
   ready: boolean;
+  onArrived?: () => void;
 };
 
-export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready }: Props) {
+export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready, onArrived }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hitRef = useRef<HTMLButtonElement>(null);
   const clickRef = useRef<() => void>(() => {});
+  const arrivedRef = useRef(onArrived);
+  arrivedRef.current = onArrived;
 
   useEffect(() => {
     if (!ready) return;
@@ -407,6 +410,7 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready 
     const markArrived = () => {
       arrived = true;
       hit.style.display = 'block';
+      arrivedRef.current?.();
     };
 
     clickRef.current = () => {

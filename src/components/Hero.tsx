@@ -69,6 +69,8 @@ const LINKS = [
 
 export default function Hero() {
   const [showSub, setShowSub] = useState(false);
+  const [showScroll, setShowScroll] = useState(false);
+  const onKnightArrived = useCallback(() => setShowScroll(true), []);
   const [landedCount, setLandedCount] = useState(0);
   const sectionRef = useRef<HTMLElement>(null);
   const letterRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -77,7 +79,8 @@ export default function Hero() {
 
   useEffect(() => {
     const t = setTimeout(() => setShowSub(true), 1500);
-    return () => clearTimeout(t);
+    const fallback = setTimeout(() => setShowScroll(true), 9000);
+    return () => { clearTimeout(t); clearTimeout(fallback); };
   }, []);
 
   return (
@@ -140,7 +143,7 @@ export default function Hero() {
 
       <div
         className="absolute bottom-0 left-1/2 flex -translate-x-1/2 flex-col items-center"
-        style={{ opacity: showSub ? 1 : 0, transition: 'opacity 0.8s ease 0.5s' }}
+        style={{ opacity: showScroll ? 1 : 0, transition: 'opacity 0.8s ease 0.3s' }}
       >
         <span className="mb-3 text-[10px] uppercase tracking-[0.3em] text-black/40">Scroll</span>
         <span className="block h-[3px] w-[3px] rounded-full bg-black" />
@@ -149,7 +152,7 @@ export default function Hero() {
         </span>
       </div>
 
-      <HeroKnight sectionRef={sectionRef} letterRefs={letterRefs} baselineRef={baselineRef} ready={landedCount >= NAME.length} />
+      <HeroKnight sectionRef={sectionRef} letterRefs={letterRefs} baselineRef={baselineRef} ready={landedCount >= NAME.length} onArrived={onKnightArrived} />
     </section>
   );
 }
