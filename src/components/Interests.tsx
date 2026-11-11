@@ -231,6 +231,7 @@ export default function Interests() {
     let flagPx = 4;
     let zoomMax = 1.7;
     let partying = false;
+    let lastPaint = 0;
     let t0 = NaN;
 
     const layout = () => {
@@ -383,7 +384,11 @@ export default function Interests() {
       const playing = !Number.isNaN(t0);
       const el = !playing ? -1 : reduce ? T_LOOP + HOP + REST / 2 : now - t0;
       const key = `${p}|${moving}|${playing}`;
-      if (key === lastKey && !(playing && !reduce)) return;
+      if (key === lastKey) {
+        if (!playing || reduce) return;
+        if (touch && now - lastPaint < 30) { partying = true; return; }
+      }
+      lastPaint = now;
       lastKey = key;
       partying = playing && !reduce;
 

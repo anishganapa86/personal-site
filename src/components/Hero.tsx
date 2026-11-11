@@ -16,9 +16,9 @@ function SlotLetter({ final, delay, elRef, onLanded }: SlotProps) {
 
   useEffect(() => {
     setLanded(false);
-    const SPIN = 20;
-    const SETTLE = 8;
-    const FRAME_MS = 48;
+    const SPIN = 9;
+    const SETTLE = 5;
+    const FRAME_MS = 40;
     let frame = 0;
     let lastTime = 0;
     let raf: number;
@@ -70,7 +70,7 @@ const LINKS = [
 export default function Hero() {
   const [showSub, setShowSub] = useState(false);
   const [showScroll, setShowScroll] = useState(false);
-  const onKnightArrived = useCallback(() => setShowScroll(true), []);
+  const onKnightLanded = useCallback(() => setShowScroll(true), []);
   const [landedCount, setLandedCount] = useState(0);
   const sectionRef = useRef<HTMLElement>(null);
   const letterRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -78,8 +78,8 @@ export default function Hero() {
   const onLanded = useCallback(() => setLandedCount(n => n + 1), []);
 
   useEffect(() => {
-    const t = setTimeout(() => setShowSub(true), 1500);
-    const fallback = setTimeout(() => setShowScroll(true), 9000);
+    const t = setTimeout(() => setShowSub(true), 850);
+    const fallback = setTimeout(() => setShowScroll(true), 4000);
     return () => { clearTimeout(t); clearTimeout(fallback); };
   }, []);
 
@@ -103,7 +103,7 @@ export default function Hero() {
           <SlotLetter
             key={i}
             final={char}
-            delay={80 + i * 150}
+            delay={40 + i * 70}
             elRef={el => { letterRefs.current[i] = el; }}
             onLanded={onLanded}
           />
@@ -143,7 +143,7 @@ export default function Hero() {
 
       <div
         className="absolute bottom-0 left-1/2 flex -translate-x-1/2 flex-col items-center"
-        style={{ opacity: showScroll ? 1 : 0, transition: 'opacity 0.8s ease 0.3s' }}
+        style={{ opacity: showScroll ? 1 : 0, transition: 'opacity 0.6s ease' }}
       >
         <span className="mb-3 text-[10px] uppercase tracking-[0.3em] text-black/40">Scroll</span>
         <span className="block h-[3px] w-[3px] rounded-full bg-black" />
@@ -152,7 +152,7 @@ export default function Hero() {
         </span>
       </div>
 
-      <HeroKnight sectionRef={sectionRef} letterRefs={letterRefs} baselineRef={baselineRef} ready={landedCount >= NAME.length} onArrived={onKnightArrived} />
+      <HeroKnight sectionRef={sectionRef} letterRefs={letterRefs} baselineRef={baselineRef} ready={landedCount >= NAME.length} onTouchdown={onKnightLanded} />
     </section>
   );
 }

@@ -93,7 +93,7 @@ export default function BackgroundVideo() {
         .bm-grain {
           position: absolute; inset: -${PAD}px;
           background-image: ${NOISE};
-          opacity: 0.055;
+          opacity: 0.095;
         }
         .bm-fine .bm-grain {
           will-change: transform;

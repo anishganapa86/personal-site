@@ -24,7 +24,6 @@ type Glyph = {
 };
 
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const touch = window.matchMedia('(pointer: coarse)').matches;
 
 const CHAR = CHARACTERS[ACTIVE];
 const PALETTE = CHAR.palette as Record<string, string>;
@@ -63,15 +62,15 @@ type Props = {
   letterRefs: RefObject<(HTMLSpanElement | null)[]>;
   baselineRef: RefObject<HTMLSpanElement>;
   ready: boolean;
-  onArrived?: () => void;
+  onTouchdown?: () => void;
 };
 
-export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready, onArrived }: Props) {
+export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready, onTouchdown }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hitRef = useRef<HTMLButtonElement>(null);
   const clickRef = useRef<() => void>(() => {});
-  const arrivedRef = useRef(onArrived);
-  arrivedRef.current = onArrived;
+  const touchdownRef = useRef(onTouchdown);
+  touchdownRef.current = onTouchdown;
 
   useEffect(() => {
     if (!ready) return;
@@ -90,9 +89,10 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready,
     const last = letters.length - 1;
     let disposed = false;
     let raf = 0;
+    let sleepTimer = 0;
+    let inView = false;
     let pausedAt = 0;
     let startTimer = 0;
-    let dpr = 1;
     let W = 0;
     let H = 0;
     let fs = 0;
@@ -117,7 +117,8 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready,
     let nextIdle = 0;
     let lastIdle: IdleKind | '' = '';
     let clicks = 0;
-    let drawnKey = '';
+    let frameKey = '';
+    let posKey = '';
 
     const measureGlyph = (el: HTMLSpanElement, secLeft: number, prev?: Glyph): Glyph => {
       const r = el.getBoundingClientRect();
@@ -168,20 +169,19 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready,
 
     const measureAll = () => {
       const sec = section.getBoundingClientRect();
+      const size = parseFloat(getComputedStyle(letters[0]).fontSize);
+      if (glyphs.length && sec.width === W && sec.height === H && size === fs) return;
       W = sec.width;
       H = sec.height;
-      dpr = touch ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
-      ctx.imageSmoothingEnabled = false;
-      fs = parseFloat(getComputedStyle(letters[0]).fontSize);
+      fs = size;
       s = Math.max(2, Math.round(fs / 46));
       foot = 4 * s;
       baseline = baselineEl.getBoundingClientRect().bottom - sec.top;
       glyphs = letters.map((el, i) => measureGlyph(el, sec.left, glyphs[i]));
       hit.style.width = `${SPRITE_W * s}px`;
       hit.style.height = `${SPRITE_H * s}px`;
-      drawnKey = '';
+      frameKey = '';
+      posKey = '';
     };
 
     const surface = (g: Glyph, cx: number) => {
@@ -285,10 +285,10 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready,
       switch (a.kind) {
         case 'fall': {
           const p = resolve(a.to);
-          const grav = 2400 * (s / 4);
-          const y = -2 + 0.5 * grav * (t / 1000) ** 2;
+          const u = Math.min(1, t / 300);
+          const y = p.y * u * u;
           frame = 'jump';
-          if (y >= p.y) {
+          if (u >= 1) {
             spot = a.to;
             pos = p;
             land(a.to.letter, a.strength, now);
@@ -366,19 +366,31 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready,
       if (!visible) return;
       const left = Math.round(pos.x - (SPRITE_W * s) / 2);
       const top = Math.round(pos.y - SPRITE_H * s);
-      const key = `${frame}|${left}|${top}|${dir}`;
-      if (key === drawnKey) return;
-      drawnKey = key;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      if (dir < 0) {
-        ctx.save();
-        ctx.translate(left + SPRITE_W * s, 0);
-        ctx.scale(-1, 1);
-        drawPose(ctx, frame, 0, top, s);
-        ctx.restore();
-      } else drawPose(ctx, frame, left, top, s);
-      hit.style.transform = `translate(${left}px, ${top}px)`;
+      const fk = `${frame}|${dir}`;
+      if (fk !== frameKey) {
+        frameKey = fk;
+        ctx.setTransform(dir, 0, 0, 1, dir < 0 ? SPRITE_W : 0, 0);
+        ctx.clearRect(0, 0, SPRITE_W, SPRITE_H);
+        drawPose(ctx, frame, 0, 0, 1);
+      }
+      const pk = `${left}|${top}`;
+      if (pk !== posKey) {
+        if (!posKey) hit.style.visibility = 'visible';
+        posKey = pk;
+        hit.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      }
+    };
+
+    const resting = () => {
+      if (cur || queue.length || !arrived) return false;
+      for (const g of glyphs) if (g.bounceAt >= 0) return false;
+      return true;
+    };
+
+    const kick = () => {
+      clearTimeout(sleepTimer);
+      sleepTimer = 0;
+      if (!raf && inView && !disposed) raf = requestAnimationFrame(loop);
     };
 
     const loop = (now: number) => {
@@ -386,10 +398,16 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready,
       applyBounces(now);
       step(now);
       draw();
+      if (resting()) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        if (!reduce) sleepTimer = window.setTimeout(kick, Math.max(0, nextIdle - now));
+      }
     };
 
     const start = () => {
-      if (raf || disposed) return;
+      if (inView || disposed) return;
+      inView = true;
       if (pausedAt) {
         const shift = performance.now() - pausedAt;
         curStart += shift;
@@ -397,20 +415,22 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready,
         for (const g of glyphs) if (g.bounceAt >= 0) g.bounceAt += shift;
         pausedAt = 0;
       }
-      raf = requestAnimationFrame(loop);
+      kick();
     };
 
     const stop = () => {
-      if (!raf) return;
+      if (!inView) return;
+      inView = false;
       cancelAnimationFrame(raf);
       raf = 0;
+      clearTimeout(sleepTimer);
+      sleepTimer = 0;
       pausedAt = performance.now();
     };
 
     const markArrived = () => {
       arrived = true;
-      hit.style.display = 'block';
-      arrivedRef.current?.();
+      if (!reduce) hit.style.pointerEvents = 'auto';
     };
 
     clickRef.current = () => {
@@ -424,10 +444,18 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready,
       } else {
         queue = [{ kind: 'hop', to: null, extra: 26, dur: 640, strength: 1.8 }, done];
       }
+      kick();
     };
 
     const io = new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop()));
-    const ro = new ResizeObserver(() => { if (glyphs.length) measureAll(); });
+    const ro = new ResizeObserver(() => {
+      if (!glyphs.length) return;
+      measureAll();
+      kick();
+    });
+
+    canvas.width = SPRITE_W;
+    canvas.height = SPRITE_H;
 
     document.fonts.ready.then(() => {
       if (disposed) return;
@@ -437,9 +465,11 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready,
         spot = { letter: last, f: 0.5 };
         visible = true;
         markArrived();
+        touchdownRef.current?.();
       } else {
         queue = [
           { kind: 'fall', to: { letter: 0, f: 0.5 }, strength: 1.4 },
+          { kind: 'call', fn: () => touchdownRef.current?.() },
           { kind: 'pose', frame: 'idle', dur: 260 },
           ...route(0, last),
           { kind: 'call', fn: markArrived },
@@ -448,12 +478,13 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready,
           { kind: 'pose', frame: 'idle', dur: 0, dir: 1 },
         ];
       }
-      startTimer = window.setTimeout(() => io.observe(section), 250);
+      startTimer = window.setTimeout(() => io.observe(section), 60);
     });
 
     return () => {
       disposed = true;
       clearTimeout(startTimer);
+      clearTimeout(sleepTimer);
       cancelAnimationFrame(raf);
       io.disconnect();
       ro.disconnect();
@@ -463,22 +494,16 @@ export default function HeroKnight({ sectionRef, letterRefs, baselineRef, ready,
   }, [ready, sectionRef, letterRefs, baselineRef]);
 
   return (
-    <>
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full"
-        style={{ imageRendering: 'pixelated', zIndex: 2 }}
-      />
-      <button
-        ref={hitRef}
-        type="button"
-        tabIndex={-1}
-        aria-hidden="true"
-        onClick={() => clickRef.current()}
-        className="absolute left-0 top-0 cursor-pointer border-0 bg-transparent p-0"
-        style={{ display: 'none', zIndex: 3, WebkitTapHighlightColor: 'transparent' }}
-      />
-    </>
+    <button
+      ref={hitRef}
+      type="button"
+      tabIndex={-1}
+      aria-hidden="true"
+      onClick={() => clickRef.current()}
+      className="absolute left-0 top-0 cursor-pointer border-0 bg-transparent p-0"
+      style={{ visibility: 'hidden', pointerEvents: 'none', zIndex: 2, WebkitTapHighlightColor: 'transparent' }}
+    >
+      <canvas ref={canvasRef} className="block h-full w-full" style={{ imageRendering: 'pixelated' }} />
+    </button>
   );
 }
