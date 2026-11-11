@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { subscribe, viewport, css } from '../lib/scroll';
-import { NOISE, PAD, WALL } from './BackgroundVideo';
+import { GRAIN, NOISE, PAD, WALL } from './BackgroundVideo';
 
 type Stop = { place: string; title: string; body: string; tags?: string[] };
 
@@ -101,10 +101,6 @@ export default function Walkthrough() {
   const endRef = useRef<HTMLSpanElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const curtainRef = useRef<HTMLDivElement>(null);
-  const marksRef = useRef<HTMLDivElement>(null);
-  const haloRef = useRef<HTMLSpanElement>(null);
-  const plusRef = useRef<HTMLSpanElement>(null);
-  const minusRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -358,17 +354,6 @@ export default function Walkthrough() {
       }
     };
 
-    const placeMarks = (L: Layout, tip: number, opens: number[]) => {
-      const on = tip > 0 && tip < L.endY - 1;
-      css(marksRef.current, 'opacity', on ? '1' : '0');
-      if (!on) return;
-      const t = geometry(L, opens).strandsAt(tip);
-      const at = (x: number) => `translate3d(${x.toFixed(1)}px, 0, 0) translate(-50%, -50%)`;
-      css(haloRef.current, 'transform', at((t.plus + t.minus) / 2));
-      css(plusRef.current, 'transform', at(t.plus));
-      css(minusRef.current, 'transform', at(t.minus));
-    };
-
     const draw = () => {
       if (!layout || !surfaces.length) return;
       const L = layout;
@@ -385,7 +370,6 @@ export default function Walkthrough() {
 
       if (touch) {
         drawTiles(L, Math.max(0, tipY), opens);
-        if (curtained) placeMarks(L, tipY, opens);
         return;
       }
 
@@ -429,13 +413,8 @@ export default function Walkthrough() {
             <div className="absolute inset-0 overflow-hidden" style={{ background: WALL }}>
               <div
                 className="absolute"
-                style={{ left: -PAD, right: -PAD, top: `calc(var(--wt-line) * -1 - ${PAD}px)`, height: `calc(100lvh + ${PAD * 2}px)`, backgroundImage: NOISE, opacity: 0.055 }}
+                style={{ left: -PAD, right: -PAD, top: `calc(var(--wt-line) * -1 - ${PAD}px)`, height: `calc(100lvh + ${PAD * 2}px)`, backgroundImage: NOISE, opacity: GRAIN }}
               />
-            </div>
-            <div ref={marksRef} className="absolute left-0 top-0" style={{ opacity: 0 }}>
-              <span ref={haloRef} className="absolute left-0 top-0 block h-6 w-6 rounded-full bg-black/8" />
-              <span ref={plusRef} className="absolute left-0 top-0 block h-[5px] w-[5px] rounded-full bg-black" />
-              <span ref={minusRef} className="absolute left-0 top-0 block h-[5px] w-[5px] rounded-full bg-black" />
             </div>
           </div>
         </div>

@@ -232,6 +232,7 @@ export default function Interests() {
     let zoomMax = 1.7;
     let partying = false;
     let lastPaint = 0;
+    let footH = 0;
     let t0 = NaN;
 
     const layout = () => {
@@ -275,6 +276,9 @@ export default function Interests() {
       platY = groundY - Math.round(H * 0.34);
       poleH = Math.round(Math.max(H * 0.22, SPRITE_H * scale + flagPx * 6 + 40));
       if (widthChanged || !section.style.height) section.style.height = `${Math.round(viewport.h + runLen + endLen)}px`;
+      const foot = section.nextElementSibling;
+      footH = foot instanceof HTMLElement && foot.tagName === 'FOOTER' ? foot.offsetHeight : 0;
+      css(section, 'margin-bottom', `${-footH}px`);
       top = docTop(section);
       height = section.offsetHeight;
       ITEMS.forEach((item, i) => {
@@ -402,7 +406,7 @@ export default function Interests() {
         const z = 1 + (zoomMax - 1) * zc;
         const aimX = Math.max(W * 0.5, W - (W - poleX) * zoomMax);
         const fx = poleX + (aimX - poleX) * zc;
-        const fy = platY + (H * 0.84 - platY) * zc;
+        const fy = platY + ((H - footH) * 0.86 - platY) * zc;
         ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (fx - poleX * z), dpr * (fy - platY * z));
       }
 
@@ -550,7 +554,6 @@ export default function Interests() {
       const cardFade = 1 - smooth(el / 300);
       css(hudRef.current, 'opacity', String(1 - smooth((el - T_ZOOM) / 400)));
       css(thanksRef.current, 'opacity', String(smooth((el - T_STEP) / 450)));
-      css(thanksRef.current, 'transform', `translateY(${Math.max(0, Math.round(y - (top + height - viewport.h)))}px)`);
 
       if (countRef.current) {
         const count = `${hits}/${ITEMS.length}`;

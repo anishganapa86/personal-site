@@ -4,6 +4,7 @@ export const NOISE = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns
 const SPOT = 620;
 export const PAD = 16;
 export const WALL = '#c9c5bd';
+export const GRAIN = 0.13;
 const DRIFT = 10;
 const fine = window.matchMedia('(pointer: fine)').matches;
 
@@ -93,7 +94,7 @@ export default function BackgroundVideo() {
         .bm-grain {
           position: absolute; inset: -${PAD}px;
           background-image: ${NOISE};
-          opacity: 0.095;
+          opacity: ${GRAIN};
         }
         .bm-fine .bm-grain {
           will-change: transform;

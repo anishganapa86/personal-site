@@ -16,9 +16,9 @@ function SlotLetter({ final, delay, elRef, onLanded }: SlotProps) {
 
   useEffect(() => {
     setLanded(false);
-    const SPIN = 9;
-    const SETTLE = 5;
-    const FRAME_MS = 40;
+    const SPIN = 14;
+    const SETTLE = 6;
+    const FRAME_MS = 44;
     let frame = 0;
     let lastTime = 0;
     let raf: number;
@@ -78,7 +78,7 @@ export default function Hero() {
   const onLanded = useCallback(() => setLandedCount(n => n + 1), []);
 
   useEffect(() => {
-    const t = setTimeout(() => setShowSub(true), 850);
+    const t = setTimeout(() => setShowSub(true), 1200);
     const fallback = setTimeout(() => setShowScroll(true), 4000);
     return () => { clearTimeout(t); clearTimeout(fallback); };
   }, []);
@@ -103,7 +103,7 @@ export default function Hero() {
           <SlotLetter
             key={i}
             final={char}
-            delay={40 + i * 70}
+            delay={40 + i * 90}
             elRef={el => { letterRefs.current[i] = el; }}
             onLanded={onLanded}
           />
