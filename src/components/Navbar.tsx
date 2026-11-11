@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { RESUME } from '../links';
 
-const TABS = [
+const TABS: { label: string; href: string; external?: boolean }[] = [
   { label: 'About',      href: '#about'     },
   { label: 'Projects',   href: '#projects'  },
   { label: 'Interests',  href: '#interests' },
+  { label: 'Resume',     href: RESUME, external: true },
 ];
 
 export default function Navbar() {
@@ -21,7 +23,7 @@ export default function Navbar() {
         {/* desktop links */}
         <div className="hidden items-center gap-4 text-[13px] text-white md:flex lg:gap-6 lg:text-[15px]">
           {TABS.map(tab => (
-            <a key={tab.href} href={tab.href} className="transition-opacity hover:opacity-60">
+            <a key={tab.href} href={tab.href} {...(tab.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="transition-opacity hover:opacity-60">
               {tab.label}
             </a>
           ))}
@@ -59,6 +61,7 @@ export default function Navbar() {
           <a
             key={tab.href}
             href={tab.href}
+            {...(tab.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
             className="text-[28px] font-medium text-black"
             onClick={() => setOpen(false)}
           >
