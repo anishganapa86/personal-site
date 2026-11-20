@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Reveal from './Reveal';
-import { FibroidNetwork } from './projectVisuals';
+import { FibroidNetwork, PharmakonCurve, ScribePlotter } from './projectVisuals';
 import { ArrowUpRightIcon } from './icons';
 import { subscribe, viewport, docTop, sectionProgress, css, lockScroll } from '../lib/scroll';
 
@@ -23,7 +23,7 @@ type Project = {
   link?: string;
 };
 
-const PROJECTS: Project[] = [
+const RESEARCH: Project[] = [
   {
     id: 'fibroid',
     num: '01',
@@ -80,22 +80,8 @@ const PROJECTS: Project[] = [
     imgAlt: 'AMR resistance heatmap across the Las Vegas region',
   },
   {
-    id: 'hug',
-    num: '05',
-    tag: 'Nonprofit',
-    title: 'HUG Foundation',
-    subtitle: 'Youth-led nonprofit serving underserved communities',
-    desc: "Co-founded HUG Foundation, a youth-led nonprofit that collects and distributes essential goods to underserved communities. Designed and built the organization's website.",
-    meta: 'hug-foundation.com',
-    tags: ['Community', 'Web'],
-    aspect: '4/3',
-    img: '/hug-foundation.png',
-    imgAlt: 'HUG Foundation volunteers with donation bags',
-    link: 'https://hug-foundation.com',
-  },
-  {
     id: 'autolyse',
-    num: '06',
+    num: '05',
     tag: 'Independent Research',
     title: 'AutoLyse',
     subtitle: 'Independent research on drug-resistant biofilms',
@@ -110,8 +96,48 @@ const PROJECTS: Project[] = [
   },
 ];
 
-const COL_LEFT = [PROJECTS[0], PROJECTS[2], PROJECTS[4]];
-const COL_RIGHT = [PROJECTS[1], PROJECTS[3], PROJECTS[5]];
+const BUILDS: Project[] = [
+  {
+    id: 'pharmakon',
+    num: '01',
+    tag: 'App',
+    title: 'Pharmakon',
+    subtitle: 'Tracking how everyday chemicals add up in the body',
+    desc: 'An app that models how the active ingredients in medications, supplements, skincare, food, and drink build up in the body over time. It catches the same ingredient hiding in two products and flags accumulation before it crosses a threshold. Built with a partner. I wrote the pharmacokinetic engine, duplicate detection, ingredient registry, and API, on top of openFDA data. Submitted to the 2026 Congressional App Challenge.',
+    meta: 'Congressional App Challenge · 2026',
+    tags: ['Pharmacokinetics', 'FastAPI', 'React', 'openFDA'],
+    aspect: '5/4',
+    visual: PharmakonCurve,
+  },
+  {
+    id: 'scribe',
+    num: '02',
+    tag: 'Hardware + ML',
+    title: 'Scribe',
+    subtitle: 'A 3D printer that writes in my handwriting',
+    desc: 'Turning a 3D printer into a pen plotter that writes typed text and diagrams in my own handwriting. A model trained on samples of my writing generates the strokes, and those become toolpaths the printer draws with a real pen or pencil. Training the handwriting model first, then the hardware.',
+    meta: 'Independent · In progress',
+    tags: ['Handwriting synthesis', '3D printing', 'G-code'],
+    aspect: '4/5',
+    visual: ScribePlotter,
+  },
+  {
+    id: 'hug',
+    num: '03',
+    tag: 'Nonprofit',
+    title: 'HUG Foundation',
+    subtitle: 'Youth-led nonprofit serving underserved communities',
+    desc: "Co-founded HUG Foundation, a youth-led nonprofit that collects and distributes essential goods to underserved communities. Designed and built the organization's website.",
+    meta: 'hug-foundation.com',
+    tags: ['Community', 'Web'],
+    aspect: '4/3',
+    img: '/hug-foundation.png',
+    imgAlt: 'HUG Foundation volunteers with donation bags',
+    link: 'https://hug-foundation.com',
+  },
+];
+
+const split = (list: Project[]) => [list.filter((_, i) => i % 2 === 0), list.filter((_, i) => i % 2 === 1)];
 
 function Media({ p, large = false }: { p: Project; large?: boolean }) {
   const contain = p.fit === 'contain' || !!p.visual;
@@ -227,12 +253,23 @@ function lerp(a: number, b: number, t: number) { return a + (b - a) * t; }
 
 const touch = window.matchMedia('(pointer: coarse)').matches;
 
-export default function ProjectTiles() {
+type SectionProps = {
+  id: string;
+  eyebrow: string;
+  title: string;
+  blurb: string;
+  projects: Project[];
+  bordered?: boolean;
+};
+
+function TileSection({ id, eyebrow, title, blurb, projects, bordered = true }: SectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const leftRef = useRef<HTMLDivElement>(null);
   const rightRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Project | null>(null);
   const close = useCallback(() => setOpen(null), []);
+  const [left, right] = split(projects);
+  const rows = left.length;
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -251,24 +288,24 @@ export default function ProjectTiles() {
   }, []);
 
   return (
-    <section id="projects" ref={sectionRef} className="relative border-t border-black/10 bg-white" style={{ minHeight: 'calc(var(--vu) * 300)', zIndex: 2 }}>
+    <section id={id} ref={sectionRef} className={`relative bg-white ${bordered ? 'border-t border-black/10' : ''}`} style={{ minHeight: `calc(var(--vu) * ${100 + rows * 67})`, zIndex: 2 }}>
       <div className="pointer-events-none sticky top-0 z-10 flex h-[calc(var(--vu)*100)] items-center justify-center">
         <div className="px-6 text-center">
           <Reveal y={12} blur={6} scale={1} duration={0.7}>
             <div className="mb-5 flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/38">
               <div className="h-px w-7 bg-black/15" />
-              <span>Selected work</span>
+              <span>{eyebrow}</span>
               <div className="h-px w-7 bg-black/15" />
             </div>
           </Reveal>
           <Reveal delay={0.1} y={50} blur={18} scale={0.95} duration={1.1}>
             <h2 className="text-black" style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(38px, 8vw, 72px)', lineHeight: 1.0, letterSpacing: '-0.03em' }}>
-              Featured projects
+              {title}
             </h2>
           </Reveal>
           <Reveal delay={0.2} y={24} blur={8} duration={0.85}>
             <p className="mx-auto mt-4 text-black/48" style={{ fontSize: 'clamp(14px, 1.8vw, 17px)', lineHeight: 1.65, maxWidth: '34ch' }}>
-              Tap any tile for the details.
+              {blurb}
             </p>
           </Reveal>
         </div>
@@ -278,12 +315,12 @@ export default function ProjectTiles() {
         <div className="grid w-full max-w-5xl grid-cols-2 gap-4 px-4 sm:gap-6 sm:px-8 md:gap-12 md:px-10">
           <div className="flex justify-end">
             <div ref={leftRef} className="pointer-events-auto flex w-full max-w-[360px] flex-col gap-4 sm:gap-6" style={{ willChange: 'transform' }}>
-              {COL_LEFT.map(p => <Tile key={p.id} p={p} onOpen={setOpen} />)}
+              {left.map(p => <Tile key={p.id} p={p} onOpen={setOpen} />)}
             </div>
           </div>
           <div className="flex justify-start">
             <div ref={rightRef} className="pointer-events-auto flex w-full max-w-[360px] flex-col gap-4 pt-[calc(var(--vu)*18)] sm:gap-6" style={{ willChange: 'transform' }}>
-              {COL_RIGHT.map(p => <Tile key={p.id} p={p} onOpen={setOpen} />)}
+              {right.map(p => <Tile key={p.id} p={p} onOpen={setOpen} />)}
             </div>
           </div>
         </div>
@@ -291,5 +328,14 @@ export default function ProjectTiles() {
 
       <Detail p={open} onClose={close} />
     </section>
+  );
+}
+
+export default function ProjectTiles() {
+  return (
+    <div id="projects">
+      <TileSection id="research" eyebrow="Selected work" title="Research" blurb="Tap any tile for the details." projects={RESEARCH} />
+      <TileSection id="builds" eyebrow="Outside the lab" title="Builds" blurb="Apps, hardware, and the web." projects={BUILDS} />
+    </div>
   );
 }
