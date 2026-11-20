@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
 import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, requestFrame } from '../lib/scroll';
+import LoadingGate, { type GateHandle } from './LoadingGate';
 
 type Item = {
   id: string;
@@ -17,10 +18,12 @@ const ITEMS: Item[] = [
   { id: 'lego', num: '01', img: '/interest-lego.png', alt: 'Lego collection', label: 'Lego', sublabel: 'Building & collecting', ratio: 4 / 5 },
   { id: 'noodles', num: '02', img: '/interest-noodles.png', alt: 'Hotpot noodle dish', label: 'Noodles', sublabel: 'Trying every dish', ratio: 1 },
   { id: 'pc', num: '03', img: '/interest-pc.png', alt: 'PC setup', label: 'Tech / PC', sublabel: 'Where everything gets built', ratio: 1 },
-  { id: 'games', num: '04', img: '/interest-gaming.png', alt: 'Elden Ring screenshot', label: 'Video games', sublabel: 'Elden Ring & more', ratio: 4 / 5 },
-  { id: 'photo', num: '05', img: '/interest-unlv.png', alt: 'UNLV campus', label: 'Photography', sublabel: 'Documenting places', ratio: 3 / 4 },
-  { id: 'music', num: '06', img: '/interest-viola.png', alt: 'Playing viola', label: 'Music', sublabel: 'Viola', ratio: 3 / 2 },
+  { id: 'photo', num: '04', img: '/interest-unlv.png', alt: 'UNLV campus', label: 'Photography', sublabel: 'Documenting places', ratio: 3 / 4 },
+  { id: 'music', num: '05', img: '/interest-viola.png', alt: 'Playing viola', label: 'Music', sublabel: 'Viola', ratio: 3 / 2 },
+  { id: 'games', num: '06', img: '/interest-gaming.png', alt: 'Elden Ring screenshot', label: 'Video games', sublabel: 'Elden Ring & more', ratio: 4 / 5 },
 ];
+
+const LOOT = ITEMS.length - 1;
 
 const SKY = '#7cb8ee';
 const touch = window.matchMedia('(pointer: coarse)').matches;
@@ -35,11 +38,81 @@ const T_LOOP = 2650;
 const HOP = 700;
 const REST = 420;
 const CYCLE = (HOP + REST) * 2;
+const STEPS = 3;
 
 const smooth = (t: number) => {
   const c = Math.max(0, Math.min(1, t));
   return c * c * (3 - 2 * c);
 };
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
+
+const SLIME_IDLE = [
+  '.....OOOO.....',
+  '...OOGGGGOO...',
+  '..OGGHHGGGGO..',
+  '.OGGHHGGGGGGO.',
+  '.OGGGGGGGGGGO.',
+  'OGGGKGGGGKGGGO',
+  'OGGGKGGGGKGGGO',
+  'OGGGGGGGGGGGGO',
+  'ODGGGGGGGGGGDO',
+  '.OOOOOOOOOOOO.',
+];
+
+const SLIME_SQUASH = [
+  '..............',
+  '..............',
+  '....OOOOOO....',
+  '..OOGGHHGGOO..',
+  '.OGGHHGGGGGGO.',
+  'OGGGKGGGGKGGGO',
+  'OGGGKGGGGKGGGO',
+  'OGGGGGGGGGGGGO',
+  'ODGGGGGGGGGGDO',
+  'OOOOOOOOOOOOOO',
+];
+
+const SLIME_PAL: Record<string, string> = { O: '#141414', G: '#79c466', H: '#c4ecb4', D: '#4d8f40', K: '#141414' };
+const FLASH_PAL: Record<string, string> = { O: '#141414', G: '#fbfaf7', H: '#fbfaf7', D: '#d8d3c9', K: '#141414' };
+
+const CHEST_SHUT = [
+  '.OOOOOOOOOO.',
+  'OWWWWWWWWWWO',
+  'OWWWWWWWWWWO',
+  'OOOOOYYOOOOO',
+  'OWWWWYYWWWWO',
+  'OWWWWWWWWWWO',
+  'OWWWWWWWWWWO',
+  'OOOOOOOOOOOO',
+];
+
+const CHEST_OPEN = [
+  '.OOOOOOOOOO.',
+  'OWWWWWWWWWWO',
+  'OOOOOOOOOOOO',
+  'OYYYYYYYYYYO',
+  'OWWWWYYWWWWO',
+  'OWWWWWWWWWWO',
+  'OWWWWWWWWWWO',
+  'OOOOOOOOOOOO',
+];
+
+const CHEST_PAL: Record<string, string> = { O: '#141414', W: '#9a6a3a', Y: '#f2c94c' };
+
+function drawGrid(ctx: CanvasRenderingContext2D, grid: string[], pal: Record<string, string>, x: number, y: number, px: number) {
+  for (let r = 0; r < grid.length; r++) {
+    const row = grid[r];
+    for (let c = 0; c < row.length; c++) {
+      const ch = row[c];
+      if (ch === '.') continue;
+      ctx.fillStyle = pal[ch];
+      ctx.fillRect(Math.round(x + c * px), Math.round(y + r * px), px, px);
+    }
+  }
+}
+
+type Arc = { xa: number; xb: number; ha: number; hb: number; peak: number };
+type Column = { x: number; h: number };
 
 function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, towerLimit: number) {
   const wallH = Math.round(H * (mobile ? 0.24 : 0.28));
@@ -184,6 +257,7 @@ export default function Interests() {
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gateRef = useRef<GateHandle>(null);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const countRef = useRef<HTMLSpanElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
@@ -220,6 +294,7 @@ export default function Interests() {
     let height = 0;
     let lastKey = '';
     let dpr = 1;
+    let gateLen = 1;
     let runLen = 1;
     let endLen = 1;
     let endX = 0;
@@ -235,6 +310,40 @@ export default function Interests() {
     let footH = 0;
     let cut = 0;
     let t0 = NaN;
+    let step = 40;
+    let arcs: Arc[] = [];
+    let columns: Column[] = [];
+    let pitA = 0;
+    let pitB = 0;
+    let coins: { x: number; h: number }[] = [];
+    let slimeX = 0;
+    let atkX = 0;
+    let killLen = 120;
+    let slimePx = 4;
+    const cardW: number[] = [];
+    const anchorTop: number[] = [];
+
+    const blockBottom = () => groundY - jumpH - (SPRITE_H - HEAD_TOP_ROW) * scale;
+    const chestH = () => CHEST_SHUT.length * slimePx;
+
+    const pathAt = (wx: number) => {
+      let h = 0;
+      for (const a of arcs) {
+        if (wx < a.xa) break;
+        if (wx <= a.xb) {
+          const u = (wx - a.xa) / (a.xb - a.xa);
+          return { h: a.ha + (a.hb - a.ha) * u + a.peak * 4 * u * (1 - u), air: true };
+        }
+        h = a.hb;
+      }
+      return { h, air: false };
+    };
+
+    const floorAt = (wx: number) => {
+      if (wx > pitA && wx < pitB) return -1;
+      for (const c of columns) if (wx >= c.x && wx < c.x + step) return c.h;
+      return 0;
+    };
 
     const layout = () => {
       const w = stage.clientWidth;
@@ -257,16 +366,67 @@ export default function Interests() {
         lastKey = '';
       }
       scale = mobile ? 3 : 5;
+      slimePx = mobile ? 4 : 6;
       groundY = H - (mobile ? 64 : 84);
       charX = W * (mobile ? 0.18 : 0.26);
-      spacing = mobile ? Math.max(W * 0.86, 300) : Math.max(W * 0.42, 480);
+      spacing = mobile ? Math.max(W * 0.62, 230) : Math.max(W * 0.3, 380);
       blockSize = mobile ? 36 : 56;
       jumpH = mobile ? 62 : 92;
       reach = mobile ? 72 : 100;
-      const x0 = charX + W * (mobile ? 0.62 : 0.48);
-      blocks = ITEMS.map((_, i) => x0 + i * spacing);
-      camEnd = blocks[blocks.length - 1] - charX + spacing * 0.5;
-      runLen = camEnd * 1.15;
+      step = mobile ? 32 : 48;
+      const canyon = mobile ? 130 : 210;
+      killLen = mobile ? 90 : 130;
+
+      const x0 = charX + W * (mobile ? 0.55 : 0.4);
+      const b0 = x0;
+      const b1 = x0 + spacing;
+      const su = b1 + spacing * 0.6;
+      pitA = su + (STEPS + 1) * step;
+      pitB = pitA + canyon;
+      const down0 = pitB + 2 * step;
+      const descEnd = down0 + (STEPS - 1) * step;
+      const b2 = descEnd + spacing * 0.55;
+      blocks = [b0, b1, b2, b2 + spacing, b2 + spacing * 2];
+      slimeX = blocks[blocks.length - 1] + spacing * 1.05;
+      const spriteW = SPRITE_W * scale;
+      const slimeW = SLIME_IDLE[0].length * slimePx;
+      atkX = slimeX - (spriteW / 2 + slimeW / 2 + (mobile ? 8 : 14));
+
+      columns = [];
+      for (let k = 0; k < STEPS; k++) columns.push({ x: su + k * step, h: (k + 1) * step });
+      columns.push({ x: su + STEPS * step, h: STEPS * step });
+      columns.push({ x: pitB, h: STEPS * step });
+      columns.push({ x: pitB + step, h: STEPS * step });
+      for (let j = 0; j < STEPS - 1; j++) columns.push({ x: down0 + j * step, h: (STEPS - 1 - j) * step });
+
+      arcs = [];
+      blocks.slice(0, 2).forEach(bx => arcs.push({ xa: bx - reach, xb: bx + reach, ha: 0, hb: 0, peak: jumpH }));
+      for (let k = 0; k < STEPS; k++) {
+        const L = su + k * step;
+        arcs.push({ xa: L - step * 0.5, xb: L + step * 0.5, ha: k * step, hb: (k + 1) * step, peak: step * 0.45 });
+      }
+      const top3 = STEPS * step;
+      const leap = { xa: pitA - step * 0.5, xb: pitB + step * 0.5, ha: top3, hb: top3, peak: jumpH * 1.15 };
+      arcs.push(leap);
+      for (let j = 0; j < STEPS; j++) {
+        const D = down0 + j * step;
+        arcs.push({ xa: D - step * 0.5, xb: D + step * 0.5, ha: (STEPS - j) * step, hb: (STEPS - 1 - j) * step, peak: step * 0.35 });
+      }
+      blocks.slice(2).forEach(bx => arcs.push({ xa: bx - reach, xb: bx + reach, ha: 0, hb: 0, peak: jumpH }));
+      arcs.sort((a, b) => a.xa - b.xa);
+
+      coins = [];
+      const nCoins = mobile ? 4 : 5;
+      const spriteH = SPRITE_H * scale;
+      for (let i = 0; i < nCoins; i++) {
+        const u = 0.18 + (0.64 * i) / (nCoins - 1);
+        const cx = leap.xa + (leap.xb - leap.xa) * u;
+        coins.push({ x: cx, h: top3 + leap.peak * 4 * u * (1 - u) + spriteH * 0.55 });
+      }
+
+      camEnd = slimeX - charX + spacing * 0.75;
+      gateLen = viewport.h * 0.3;
+      runLen = camEnd * 1.1;
       endLen = viewport.h * 0.2;
       endX = camEnd + W * 0.7;
       towerW = mobile ? 140 : 190;
@@ -280,24 +440,24 @@ export default function Interests() {
       const seen = Math.min(window.innerHeight, window.visualViewport?.height ?? Infinity, document.documentElement.clientHeight);
       cut = Math.max(0, Math.round(H - seen));
       poleH = Math.round(Math.max((H - cut - footH) * 0.26, SPRITE_H * scale + flagPx * 6 + 40));
-      if (widthChanged || !section.style.height) section.style.height = `${Math.round(viewport.h + runLen + endLen)}px`;
+      if (widthChanged || !section.style.height) section.style.height = `${Math.round(viewport.h + gateLen + runLen + endLen)}px`;
       css(section, 'margin-bottom', `${-footH}px`);
       css(thanksRef.current, 'transform', `translateY(${cut}px)`);
       top = docTop(section);
       height = section.offsetHeight;
+
+      const bTop = blockBottom() - blockSize;
       ITEMS.forEach((item, i) => {
+        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : bTop;
         const el = cardRefs.current[i];
         if (!el) return;
-        const availH = blockBottom() - blockSize - 26 - (mobile ? 96 : 116);
+        const availH = Math.min(anchorTop[i], bTop + (mobile ? 30 : 50)) - 26 - (mobile ? 96 : 116);
         const baseW = mobile ? Math.min(W - 48, 250) : 320;
         const imgW = Math.max(120, Math.min(baseW, (availH - (mobile ? 46 : 54)) * item.ratio));
         cardW[i] = imgW;
         css(el, 'width', `${imgW}px`);
       });
     };
-    const cardW: number[] = [];
-
-    const blockBottom = () => groundY - jumpH - (SPRITE_H - HEAD_TOP_ROW) * scale;
 
     const drawBlock = (cx: number, top: number, used: boolean) => {
       const s = blockSize;
@@ -315,6 +475,125 @@ export default function Interests() {
       ctx.fillRect(x, y + s - b, s, b);
       ctx.fillRect(x + s - b, y, b, s);
       if (!used) drawDiamond(ctx, x + s / 2, y + s / 2, mobile ? 5 : 6, '#fbfaf7');
+    };
+
+    const drawHard = (x: number, y: number, s: number) => {
+      const b = mobile ? 3 : 4;
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
+      ctx.fillStyle = '#9b978f';
+      ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
+      ctx.fillStyle = '#c2beb5';
+      ctx.fillRect(x + 1, y + 1, s - 2, b);
+      ctx.fillRect(x + 1, y + 1, b, s - 2);
+      ctx.fillStyle = '#6c6861';
+      ctx.fillRect(x + 1, y + s - 1 - b, s - 2, b);
+      ctx.fillRect(x + s - 1 - b, y + 1, b, s - 2);
+      ctx.fillStyle = '#86827b';
+      const r = Math.round(s / 2 - b / 2);
+      ctx.fillRect(x + r, y + r, b, b);
+    };
+
+    const drawTerrain = (cam: number) => {
+      ctx.fillStyle = '#5f5b55';
+      ctx.fillRect(0, groundY, W, H - groundY);
+      ctx.fillStyle = '#827e77';
+      ctx.fillRect(0, groundY, W, 4);
+      ctx.fillStyle = '#4b4843';
+      const brickW = mobile ? 28 : 36;
+      const brickH = mobile ? 14 : 18;
+      for (let r = 0; groundY + 6 + r * brickH < H; r++) {
+        const y = groundY + 6 + r * brickH;
+        ctx.fillRect(0, y + brickH - 2, W, 2);
+        const off = r % 2 ? brickW / 2 : 0;
+        const start = -((cam + off) % brickW);
+        for (let x = start; x < W; x += brickW) ctx.fillRect(Math.round(x), y, 2, brickH - 2);
+      }
+
+      const pa = Math.round(pitA - cam);
+      const pb = Math.round(pitB - cam);
+      if (pb > 0 && pa < W) {
+        ctx.fillStyle = '#1b1a18';
+        ctx.fillRect(pa, groundY, pb - pa, H - groundY);
+        ctx.fillStyle = '#2c2a27';
+        for (let y = groundY + 10; y < H; y += 16) ctx.fillRect(pa, y, pb - pa, 2);
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(pa - 3, groundY, 3, H - groundY);
+        ctx.fillRect(pb, groundY, 3, H - groundY);
+      }
+
+      columns.forEach(c => {
+        const sx = Math.round(c.x - cam);
+        if (sx > W + step || sx < -step * 2) return;
+        for (let y = groundY - step; y >= groundY - c.h - 0.5; y -= step) drawHard(sx, Math.round(y), step);
+      });
+    };
+
+    const drawSlime = (sx: number, now: number, k: number) => {
+      const gw = SLIME_IDLE[0].length * slimePx;
+      const gh = SLIME_IDLE.length * slimePx;
+      if (k <= 0) {
+        const t = reduce ? 0 : now / 340;
+        const squash = Math.floor(t) % 2 === 1;
+        const hop = squash ? 0 : Math.round(Math.abs(Math.sin(t * Math.PI)) * slimePx * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.fillRect(Math.round(sx - gw * 0.4), groundY - 2, Math.round(gw * 0.8), 4);
+        drawGrid(ctx, squash ? SLIME_SQUASH : SLIME_IDLE, SLIME_PAL, sx - gw / 2, groundY - gh - hop, slimePx);
+        return;
+      }
+      if (k < 0.22) {
+        drawGrid(ctx, Math.floor(k * 40) % 2 ? SLIME_SQUASH : SLIME_IDLE, FLASH_PAL, sx - gw / 2, groundY - gh, slimePx);
+        return;
+      }
+      if (k < 0.7) {
+        const u = (k - 0.22) / 0.48;
+        ctx.globalAlpha = 1 - u;
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2 + 0.3;
+          const dist = u * (mobile ? 46 : 70) * (0.7 + (i % 3) * 0.2);
+          const px = sx + Math.cos(a) * dist;
+          const py = groundY - gh / 2 + Math.sin(a) * dist * 0.8 + u * u * 30;
+          ctx.fillStyle = i % 3 === 0 ? '#c4ecb4' : i % 3 === 1 ? '#79c466' : '#4d8f40';
+          const sz = slimePx * (i % 2 ? 2 : 1.5);
+          ctx.fillRect(Math.round(px), Math.round(py), Math.round(sz), Math.round(sz));
+        }
+        ctx.globalAlpha = 1;
+      }
+    };
+
+    const drawChest = (sx: number, k: number) => {
+      if (k < 0.3) return;
+      const cw = CHEST_SHUT[0].length * slimePx;
+      const ch = chestH();
+      const u = clamp01((k - 0.3) / 0.3);
+      const pop = u < 1 ? Math.sin(u * Math.PI) * (mobile ? 40 : 60) : 0;
+      const opened = k > 0.62;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(Math.round(sx - cw * 0.45), groundY - 2, Math.round(cw * 0.9), 4);
+      drawGrid(ctx, opened ? CHEST_OPEN : CHEST_SHUT, CHEST_PAL, sx - cw / 2, groundY - ch - pop, slimePx);
+      if (opened && k < 1) {
+        const v = clamp01((k - 0.62) / 0.38);
+        ctx.globalAlpha = 1 - v;
+        drawDiamond(ctx, sx, groundY - ch - 14 - v * 50, mobile ? 3 : 5, '#f2c94c');
+        ctx.globalAlpha = 1;
+      }
+    };
+
+    const drawSlash = (kx: number, kTop: number, v: number) => {
+      const spriteW = SPRITE_W * scale;
+      const r = spriteW * 0.75;
+      const cx = kx + spriteW * 0.25;
+      const cy = kTop + SPRITE_H * scale * 0.5;
+      const px = Math.max(3, Math.round(scale * 0.8));
+      ctx.globalAlpha = 1 - v;
+      ctx.fillStyle = '#fbfaf7';
+      for (let i = 0; i <= 9; i++) {
+        const a = -1.1 + (i / 9) * 2.2;
+        const rr = r * (0.92 + 0.08 * Math.sin(i));
+        ctx.fillRect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), px, px);
+        ctx.fillRect(Math.round(cx + Math.cos(a) * (rr - px)), Math.round(cy + Math.sin(a) * (rr - px)), px, px);
+      }
+      ctx.globalAlpha = 1;
     };
 
     const drawEndTower = (px: number) => {
@@ -377,28 +656,30 @@ export default function Interests() {
       }
     };
 
-    const draw = (y: number) => {
+    const draw = (y: number, run: number) => {
       partying = false;
       const rectTop = top - y;
       if (rectTop > viewport.h || rectTop + height < 0) return;
-      const p = sectionProgress(top, height, y);
-      const travelled = p * (runLen + endLen);
-      const e = Math.max(0, Math.min(1, (travelled - runLen) / endLen));
-      const cam = Math.min(1, travelled / runLen) * camEnd;
+      const e = clamp01((run - runLen) / endLen);
+      const cam = Math.min(1, run / runLen) * camEnd;
       const charWX = cam + charX;
       const now = performance.now();
       const moving = now - lastScroll < 150;
       if (e > 0) { if (Number.isNaN(t0)) t0 = now; } else t0 = NaN;
       const playing = !Number.isNaN(t0);
       const el = !playing ? -1 : reduce ? T_LOOP + HOP + REST / 2 : now - t0;
-      const key = `${p}|${moving}|${playing}`;
+      const killK = clamp01((charWX - atkX) / killLen);
+      const slimeSX = slimeX - cam;
+      const slimeLive = killK <= 0 && slimeSX > -100 && slimeSX < W + 100;
+      const animating = !reduce && (playing || slimeLive);
+      const key = `${run}|${moving}|${playing}`;
       if (key === lastKey) {
-        if (!playing || reduce) return;
+        if (!animating) return;
         if (touch && now - lastPaint < 30) { partying = true; return; }
       }
       lastPaint = now;
       lastKey = key;
-      partying = playing && !reduce;
+      partying = animating;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = SKY;
@@ -424,29 +705,14 @@ export default function Interests() {
       }
 
       drawCastle(ctx, W, groundY, H, cam, mobile, camEnd * 0.5 + W * 0.35);
+      drawTerrain(cam);
 
-      ctx.fillStyle = '#5f5b55';
-      ctx.fillRect(0, groundY, W, H - groundY);
-      ctx.fillStyle = '#827e77';
-      ctx.fillRect(0, groundY, W, 4);
-      ctx.fillStyle = '#4b4843';
-      const brickW = mobile ? 28 : 36;
-      const brickH = mobile ? 14 : 18;
-      for (let r = 0; groundY + 6 + r * brickH < H; r++) {
-        const y = groundY + 6 + r * brickH;
-        ctx.fillRect(0, y + brickH - 2, W, 2);
-        const off = r % 2 ? brickW / 2 : 0;
-        const start = -((cam + off) % brickW);
-        for (let x = start; x < W; x += brickW) ctx.fillRect(Math.round(x), y, 2, brickH - 2);
-      }
-
-      let jumpY = 0;
+      const path = pathAt(charWX);
       let hits = 0;
       let active = -1;
       const bTop = blockBottom() - blockSize;
       blocks.forEach((bx, i) => {
         const d = charWX - bx;
-        if (Math.abs(d) < reach) jumpY = Math.max(jumpY, jumpH * (1 - (d / reach) ** 2));
         const hit = d >= 0;
         if (hit) { hits++; active = i; }
         const sx = bx - cam;
@@ -461,6 +727,29 @@ export default function Interests() {
         }
       });
 
+      const coinPx = mobile ? 3 : 4;
+      coins.forEach(c => {
+        const sx = c.x - cam;
+        if (sx < -30 || sx > W + 30) return;
+        const d = charWX - c.x;
+        const cy = groundY - c.h;
+        if (d < 0) {
+          const bob = reduce ? 0 : Math.round(Math.sin(now / 260 + c.x) * 2);
+          drawDiamond(ctx, sx, cy + bob, coinPx, '#f2c94c');
+          ctx.fillStyle = '#141414';
+        } else if (d < 60) {
+          ctx.globalAlpha = 1 - d / 60;
+          drawDiamond(ctx, sx, cy - d * 0.6, coinPx, '#fbfaf7');
+          ctx.globalAlpha = 1;
+        }
+      });
+
+      if (slimeSX > -120 && slimeSX < W + 120) {
+        drawSlime(slimeSX, now, killK);
+        drawChest(slimeSX, killK);
+      }
+      if (killK >= 0.3) { hits++; active = LOOT; }
+
       if (poleX < W + towerW * 2) drawEndTower(poleX);
 
       const spriteW = SPRITE_W * scale;
@@ -469,15 +758,19 @@ export default function Interests() {
       const poleTop = platY - poleH;
       const hopH = 11 * scale;
       let kx = charX;
-      let kTop = groundY - spriteH - jumpY;
+      let kTop = groundY - spriteH - path.h;
       let flagTop = poleTop;
-      let shadowY = groundY;
-      let shadowK = 1 - (jumpY / jumpH) * 0.5;
+      const floor = floorAt(charWX);
+      let shadowY = floor < 0 ? -1 : groundY - floor;
+      let shadowK = floor < 0 ? 0 : 1 - Math.min(1, (path.h - floor) / (jumpH * 1.4)) * 0.6;
       let dir = 1;
       let inFront = false;
       let sparkle = -1;
+      let slash = -1;
       let frame: FrameName = 'idle';
       if (playing) {
+        shadowY = groundY;
+        shadowK = 1;
         const gx = poleX - spriteW * 0.12;
         const reachX = towerW / 2 + capOver - merlon - spriteW / 2 - 4;
         const grabTop = poleTop + flagH + 2;
@@ -525,12 +818,18 @@ export default function Interests() {
           shadowK = 1 - (lift / hopH) * 0.5;
           if (lift > 0) frame = 'jump';
         }
-      } else if (jumpY > 1) frame = 'jump';
-      else if (moving) frame = Math.floor(charWX / 22) % 2 === 0 ? 'run1' : 'run2';
+      } else {
+        const toAtk = atkX - charWX;
+        if (path.air) frame = 'jump';
+        else if (toAtk > 0 && toAtk < (mobile ? 40 : 60)) frame = 'jump';
+        else if (moving) frame = Math.floor(charWX / 22) % 2 === 0 ? 'run1' : 'run2';
+        const since = charWX - atkX;
+        if (since >= 0 && since < (mobile ? 40 : 56)) slash = since / (mobile ? 40 : 56);
+      }
 
       const towerOn = poleX < W + towerW * 2;
       const knight = () => {
-        if (shadowK > 0) {
+        if (shadowK > 0 && shadowY > 0) {
           const shadowW = (SPRITE_W - 4) * scale * shadowK;
           ctx.fillStyle = 'rgba(0,0,0,0.25)';
           ctx.fillRect(Math.round(kx - shadowW / 2), shadowY - 2, Math.round(shadowW), 4);
@@ -540,6 +839,7 @@ export default function Interests() {
         ctx.scale(dir, 1);
         drawSprite(ctx, frame, -spriteW / 2, kTop, scale);
         ctx.restore();
+        if (slash >= 0 && !reduce) drawSlash(kx, kTop, slash);
         if (sparkle >= 0 && !reduce) {
           ctx.globalAlpha = 1 - sparkle;
           drawDiamond(ctx, kx, kTop - 14 - sparkle * 34, mobile ? 3 : 4, '#141414');
@@ -565,23 +865,25 @@ export default function Interests() {
       }
       css(hintRef.current, 'opacity', hits === 0 ? String(1 - smooth((charWX - (blocks[0] - reach * 2.2)) / 60)) : '0');
 
-      cardRefs.current.forEach((el, i) => {
-        if (!el) return;
+      cardRefs.current.forEach((card, i) => {
+        if (!card) return;
         if (i !== active) {
-          css(el, 'opacity', '0');
-          css(el, 'pointer-events', 'none');
-          css(el, 'visibility', 'hidden');
+          css(card, 'opacity', '0');
+          css(card, 'pointer-events', 'none');
+          css(card, 'visibility', 'hidden');
           return;
         }
-        const d = charWX - blocks[i];
-        const k = smooth(d / 55);
+        const ax = i === LOOT ? slimeX : blocks[i];
+        const d = i === LOOT ? charWX - atkX - killLen * 0.62 : charWX - ax;
+        const k = smooth(d / 55) * (i === LOOT ? 1 : 1 - smooth((d - spacing * 0.55) / 90));
         const imgW = cardW[i] ?? 0;
         const half = imgW / 2 + 6;
-        const cx = Math.max(half + 12, Math.min(W - half - 12, blocks[i] - cam));
-        css(el, 'visibility', 'visible');
-        css(el, 'opacity', String(k * cardFade));
-        css(el, 'transform', `translate3d(${cx.toFixed(1)}px, ${(bTop - 26 + (1 - k) * 24).toFixed(1)}px, 0) translate(-50%, -100%) scale(${(0.7 + 0.3 * k).toFixed(3)})`);
-        css(el, 'pointer-events', k > 0.6 && cardFade > 0.9 ? 'auto' : 'none');
+        const cx = Math.max(half + 12, Math.min(W - half - 12, ax - cam));
+        const aTop = anchorTop[i] ?? bTop;
+        css(card, 'visibility', k > 0.01 ? 'visible' : 'hidden');
+        css(card, 'opacity', String(k * cardFade));
+        css(card, 'transform', `translate3d(${cx.toFixed(1)}px, ${(aTop - 26 + (1 - k) * 24).toFixed(1)}px, 0) translate(-50%, -100%) scale(${(0.7 + 0.3 * k).toFixed(3)})`);
+        css(card, 'pointer-events', k > 0.6 && cardFade > 0.9 ? 'auto' : 'none');
       });
     };
 
@@ -595,7 +897,11 @@ export default function Interests() {
           clearTimeout(idleTimer);
           idleTimer = window.setTimeout(() => { lastKey = ''; requestFrame(); }, 170);
         }
-        draw(y);
+        const p = sectionProgress(top, height, y);
+        const travelled = p * (gateLen + runLen + endLen);
+        const g = clamp01(travelled / gateLen);
+        gateRef.current?.update(g, performance.now() - lastScroll < 150, y);
+        draw(y, Math.max(0, travelled - gateLen));
         if (partying) requestFrame();
       },
     });
@@ -648,6 +954,8 @@ export default function Interests() {
             </div>
           </button>
         ))}
+
+        <LoadingGate ref={gateRef} />
       </div>
 
       <Lightbox item={open} onClose={close} />
