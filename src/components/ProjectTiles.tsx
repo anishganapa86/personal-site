@@ -159,14 +159,14 @@ function Media({ p, large = false }: { p: Project; large?: boolean }) {
   );
 }
 
-function Tile({ p, onOpen }: { p: Project; onOpen: (p: Project) => void }) {
+function Tile({ p, onOpen, aspect, className = 'max-w-[360px]' }: { p: Project; onOpen: (p: Project) => void; aspect?: string; className?: string }) {
   return (
     <button
       type="button"
       onClick={() => onOpen(p)}
-      className="group relative flex w-full max-w-[360px] flex-col overflow-hidden rounded-2xl border border-black/80 bg-[#0d0d0d] text-left shadow-[0_2px_14px_rgba(0,0,0,0.08)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_24px_60px_rgba(0,0,0,0.22)]"
+      className={`group relative flex w-full ${className} flex-col overflow-hidden rounded-2xl border border-black/80 bg-[#0d0d0d] text-left shadow-[0_2px_14px_rgba(0,0,0,0.08)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_24px_60px_rgba(0,0,0,0.22)]`}
     >
-      <div className="w-full" style={{ aspectRatio: p.aspect }}>
+      <div className="w-full overflow-hidden" style={{ aspectRatio: aspect ?? p.aspect }}>
         <Media p={p} />
       </div>
       <div className="flex items-start justify-between gap-3 px-3.5 py-3 sm:px-4 sm:py-3.5">
@@ -331,11 +331,54 @@ function TileSection({ id, eyebrow, title, blurb, projects, bordered = true }: S
   );
 }
 
+function BuildsBar() {
+  const [open, setOpen] = useState<Project | null>(null);
+  const close = useCallback(() => setOpen(null), []);
+
+  return (
+    <section id="builds" className="relative border-t border-black/10 bg-white py-24 sm:py-32" style={{ zIndex: 2 }}>
+      <div className="px-6 text-center">
+        <Reveal y={12} blur={6} scale={1} duration={0.7}>
+          <div className="mb-5 flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/38">
+            <div className="h-px w-7 bg-black/15" />
+            <span>Outside the lab</span>
+            <div className="h-px w-7 bg-black/15" />
+          </div>
+        </Reveal>
+        <Reveal delay={0.1} y={50} blur={18} scale={0.95} duration={1.1}>
+          <h2 className="text-black" style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(38px, 8vw, 72px)', lineHeight: 1.0, letterSpacing: '-0.03em' }}>
+            Builds
+          </h2>
+        </Reveal>
+        <Reveal delay={0.2} y={24} blur={8} duration={0.85}>
+          <p className="mx-auto mt-4 text-black/48" style={{ fontSize: 'clamp(14px, 1.8vw, 17px)', lineHeight: 1.65, maxWidth: '34ch' }}>
+            Apps, hardware, and the web.
+          </p>
+        </Reveal>
+      </div>
+
+      <Reveal delay={0.25} y={40} blur={10} duration={1}>
+        <div
+          className="mx-auto mt-12 flex max-w-5xl snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-4 [scrollbar-width:none] sm:mt-16 sm:gap-6 sm:px-8 md:grid md:grid-cols-3 md:overflow-visible md:px-10 [&::-webkit-scrollbar]:hidden"
+        >
+          {BUILDS.map(p => (
+            <div key={p.id} className="w-[76vw] max-w-[340px] shrink-0 snap-center md:w-auto md:max-w-none">
+              <Tile p={p} onOpen={setOpen} aspect="4/3" className="max-w-none" />
+            </div>
+          ))}
+        </div>
+      </Reveal>
+
+      <Detail p={open} onClose={close} />
+    </section>
+  );
+}
+
 export default function ProjectTiles() {
   return (
     <div id="projects">
       <TileSection id="research" eyebrow="Selected work" title="Research" blurb="Tap any tile for the details." projects={RESEARCH} />
-      <TileSection id="builds" eyebrow="Outside the lab" title="Builds" blurb="Apps, hardware, and the web." projects={BUILDS} />
+      <BuildsBar />
     </div>
   );
 }

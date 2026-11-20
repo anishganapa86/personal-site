@@ -1,40 +1,34 @@
 import { useEffect, useRef } from 'react';
 
 const ARROW = [
-  'O.........',
-  'OO........',
-  'OKO.......',
-  'OKKO......',
-  'OKKKO.....',
-  'OKKKKO....',
-  'OKKKKKO...',
-  'OKKKKKKO..',
-  'OKKKKKKKO.',
-  'OKKKKOOOOO',
-  'OKKOKKO...',
-  'OKO.OKKO..',
-  'OO..OKKO..',
-  'O....OKKO.',
-  '.....OKKO.',
-  '......OO..',
+  'O.......',
+  'OO......',
+  'OKO.....',
+  'OKKO....',
+  'OKKKO...',
+  'OKKKKO..',
+  'OKKKKKO.',
+  'OKKKKKKO',
+  'OKKKKOOO',
+  'OKKOKKO.',
+  'OKO.OKKO',
+  'OO..OKKO',
+  '.....OO.',
 ];
 
 const HAND = [
-  '....OO.......',
-  '...OKKO......',
-  '...OKKO......',
-  '...OKKO......',
-  '...OKKOOO....',
-  '...OKKOKKOOO.',
-  '.OOOKKOKKOKKO',
-  'OKKOKKKKKKKKO',
-  'OKKKKKKKKKKKO',
-  '.OKKKKKKKKKKO',
-  '..OKKKKKKKKKO',
-  '..OKKKKKKKKO.',
-  '...OKKKKKKKO.',
-  '...OKKKKKKKO.',
-  '....OOOOOOO..',
+  '...OO......',
+  '..OKKO.....',
+  '..OKKO.....',
+  '..OKKOOO...',
+  '..OKKOKKOO.',
+  'OOOKKOKKOKO',
+  'OKOKKKKKKKO',
+  'OKKKKKKKKKO',
+  '.OKKKKKKKKO',
+  '..OKKKKKKO.',
+  '..OKKKKKKO.',
+  '...OOOOOO..',
 ];
 
 const COLORS: Record<string, string> = { O: '#fbfaf7', K: '#141414' };
@@ -60,7 +54,7 @@ function installCursorStyles() {
   const style = document.createElement('style');
   style.dataset.pixelCursor = '';
   const arrow = `${cursorUrl(ARROW)} 1 1, auto`;
-  const hand = `${cursorUrl(HAND)} 9 1, pointer`;
+  const hand = `${cursorUrl(HAND)} 7 1, pointer`;
   style.textContent = `
 @media (pointer: fine) {
   html, html * { cursor: ${arrow}; }
@@ -112,8 +106,8 @@ export default function PixelCursor() {
       const jx = (Math.floor(Math.random() * 5) - 2) * GRID;
       const jy = (Math.floor(Math.random() * 5) - 2) * GRID;
       bits.push({
-        x: x + 6 + jx,
-        y: y + 10 + jy,
+        x: x + 4 + jx,
+        y: y + 8 + jy,
         vx,
         vy,
         born: now,
@@ -174,7 +168,7 @@ export default function PixelCursor() {
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
         const sp = 70 + Math.random() * 60;
-        spawn(e.clientX - 6, e.clientY - 10, now, Math.cos(a) * sp, Math.sin(a) * sp);
+        spawn(e.clientX - 4, e.clientY - 8, now, Math.cos(a) * sp, Math.sin(a) * sp);
       }
       kick();
     };
