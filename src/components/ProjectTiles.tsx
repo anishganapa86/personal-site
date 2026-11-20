@@ -115,7 +115,7 @@ const BUILDS: Project[] = [
     tag: 'Hardware + ML',
     title: 'Scribe',
     subtitle: 'A 3D printer that writes in my handwriting',
-    desc: 'Turning a 3D printer into a pen plotter that writes typed text and diagrams in my own handwriting. A model trained on samples of my writing generates the strokes, and those become toolpaths the printer draws with a real pen or pencil. Right now I'm training the handwriting model. The hardware comes after.',
+    desc: 'Turning a 3D printer into a pen plotter that writes typed text and diagrams in my own handwriting. A model trained on samples of my writing generates the strokes, and those become toolpaths the printer draws with a real pen or pencil. Right now I\'m training the handwriting model. The hardware comes after.',
     meta: 'Independent · In progress',
     tags: ['Handwriting synthesis', '3D printing', 'G-code'],
     aspect: '4/5',
