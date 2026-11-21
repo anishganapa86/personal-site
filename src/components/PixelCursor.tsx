@@ -139,9 +139,14 @@ export default function PixelCursor() {
       bits.length = alive;
       ctx.globalAlpha = 1;
       if (alive) raf = requestAnimationFrame(draw);
+      else canvas.style.visibility = 'hidden';
     };
 
-    const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
+    const kick = () => {
+      if (raf) return;
+      canvas.style.visibility = 'visible';
+      raf = requestAnimationFrame(draw);
+    };
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
@@ -196,7 +201,7 @@ export default function PixelCursor() {
       ref={canvasRef}
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 h-full w-full pointer-coarse:hidden"
-      style={{ zIndex: 9999, mixBlendMode: 'difference' }}
+      style={{ zIndex: 9999, mixBlendMode: 'difference', visibility: 'hidden' }}
     />
   );
 }

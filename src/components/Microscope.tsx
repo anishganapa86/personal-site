@@ -177,8 +177,11 @@ export default function Microscope() {
   const discRef = useRef<HTMLDivElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);
   const specimenRef = useRef<HTMLDivElement>(null);
+  const softRef = useRef<HTMLDivElement>(null);
+  const sharpRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
+  const whiteRef = useRef<HTMLDivElement>(null);
   const objRef = useRef<HTMLSpanElement>(null);
   const scaleRef = useRef<HTMLSpanElement>(null);
   const focusRef = useRef<HTMLSpanElement>(null);
@@ -323,12 +326,21 @@ export default function Microscope() {
         css(ringRef.current, 'transform', ringScale);
 
         if (touch) css(specimenRef.current, 'opacity', lerp(0.35, 1, focus).toFixed(3));
-        else css(specimenRef.current, 'filter', `blur(${lerp(12, 0.6, focus).toFixed(2)}px)`);
+        else {
+          const f = Math.round(focus * 40) / 40;
+          css(softRef.current, 'opacity', String(1 - f));
+          css(softRef.current, 'visibility', f >= 1 ? 'hidden' : 'visible');
+          css(sharpRef.current, 'opacity', String(f));
+          css(sharpRef.current, 'visibility', f <= 0 ? 'hidden' : 'visible');
+        }
         css(specimenRef.current, 'transform', `scale(${lerp(0.85, 1.12, smooth((p - 0.3) / 0.5)).toFixed(3)}) rotate(${((p - 0.3) * 10).toFixed(2)}deg)`);
 
         const contentOpacity = smooth((p - 0.32) / 0.12) * (1 - smooth((p - 0.89) / 0.06));
         css(contentRef.current, 'opacity', String(contentOpacity));
-        if (!touch) css(contentRef.current, 'filter', `blur(${lerp(14, 0, focus).toFixed(2)}px)`);
+        if (!touch) {
+          const b = Math.round(lerp(14, 0, focus));
+          css(contentRef.current, 'filter', b > 0 ? `blur(${b}px)` : 'none');
+        }
         css(contentRef.current, 'transform', `scale(${lerp(1.25, 1, focus).toFixed(3)})`);
 
         chipRefs.current.forEach((c, i) => {
@@ -338,6 +350,7 @@ export default function Microscope() {
         });
         css(focusRef.current, 'transform', `scaleX(${focus.toFixed(3)})`);
         css(hudRef.current, 'opacity', String(smooth((p - 0.28) / 0.08) * (1 - exit)));
+        css(whiteRef.current, 'opacity', String(smooth((p - 0.9) / 0.1)));
       }
 
       const oi = Math.min(3, Math.floor(smooth((p - 0.28) / 0.32) * 3.999));
@@ -397,9 +410,20 @@ export default function Microscope() {
               background: 'radial-gradient(circle at 50% 50%, #fcfbf7 0%, #f2efe7 52%, #dcd6c9 100%)',
             }}
           >
-            <div ref={specimenRef} className="mic-spec absolute inset-0" style={{ willChange: touch ? 'transform, opacity' : 'transform, filter' }}>
+            <div ref={specimenRef} className="mic-spec absolute inset-0" style={{ willChange: touch ? 'transform, opacity' : 'transform' }}>
               <div className="mic-spec-rot absolute inset-0">
-                <Specimen />
+                {touch ? (
+                  <Specimen />
+                ) : (
+                  <>
+                    <div ref={softRef} className="absolute inset-0" style={{ filter: 'blur(12px)', willChange: 'opacity' }}>
+                      <Specimen />
+                    </div>
+                    <div ref={sharpRef} className="absolute inset-0" style={{ opacity: 0, willChange: 'opacity' }}>
+                      <Specimen />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
             <Reticle />
@@ -441,6 +465,8 @@ export default function Microscope() {
             </div>
           </div>
         </div>
+
+        <div ref={whiteRef} className="mic-white pointer-events-none absolute inset-0 bg-white" style={{ opacity: 0 }} />
 
         <div ref={hudRef} className="mic-hud pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between px-5 pb-6 font-mono text-[10px] uppercase tracking-[0.18em] text-white/65 sm:px-8 sm:pb-8" style={{ opacity: 0 }}>
           <div className="flex flex-col gap-2">

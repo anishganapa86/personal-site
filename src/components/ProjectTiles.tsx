@@ -46,7 +46,7 @@ const RESEARCH: Project[] = [
     meta: 'UC Merced · BIBM 2026',
     tags: ['CUT&RUN', 'Python', 'Benchmarking'],
     aspect: '4/3',
-    img: '/peakspectra-pipeline.png',
+    img: '/peakspectra-pipeline.webp',
     imgAlt: 'PeakSPECTRA pipeline: greenlist from IgG controls, Flo8 CUT&RUN processing, differential calling, and caller comparison',
     fit: 'contain',
     bg: '#ffffff',
@@ -76,7 +76,7 @@ const RESEARCH: Project[] = [
     meta: 'Independent · 2025',
     tags: ['Random Forest', 'AMR', 'Python'],
     aspect: '4/5',
-    img: '/microresist-map.png',
+    img: '/microresist-map.webp',
     imgAlt: 'AMR resistance heatmap across the Las Vegas region',
   },
   {
@@ -131,7 +131,7 @@ const BUILDS: Project[] = [
     meta: 'hug-foundation.com',
     tags: ['Community', 'Web'],
     aspect: '4/3',
-    img: '/hug-foundation.png',
+    img: '/hug-foundation.webp',
     imgAlt: 'HUG Foundation volunteers with donation bags',
     link: 'https://hug-foundation.com',
   },
@@ -377,7 +377,7 @@ function BuildsBar() {
 export default function ProjectTiles() {
   return (
     <div id="projects">
-      <TileSection id="research" eyebrow="Selected work" title="Research" blurb="Tap any tile for the details." projects={RESEARCH} />
+      <TileSection id="research" eyebrow="Selected work" title="Research" blurb="Tap any tile for the details." projects={RESEARCH} bordered={false} />
       <BuildsBar />
     </div>
   );
