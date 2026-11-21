@@ -91,6 +91,23 @@ const RET0 = BOOM + 80;
 const RET1 = BOOM + 330;
 const LOCK_MS = OPEN + 220;
 const LEGO = 0;
+const NOODLES = 1;
+const N_LIFT = 520;
+const N_CARD = 760;
+const N_END = 1500;
+const BOWL = [
+  '.OOOOOOOOOOOOOOOO.',
+  'ONYNNRYNYGNNYRNYNO',
+  'OYNGYNNYRNYNGYNNYO',
+  'ORRRRRRRRRRRRRRRRO',
+  'ORRWRRWRRWRRWRRWRO',
+  '.ORRRRRRRRRRRRRRO.',
+  '..ORRRRRRRRRRRRO..',
+  '...OOOOOOOOOOOO...',
+  '.....OKKKKKKO.....',
+  '.....OOOOOOOO.....',
+];
+const BOWL_PAL: Record<string, string> = { O: '#141414', N: '#f6e2a8', Y: '#e8913a', R: '#d63a2f', G: '#5fb257', W: '#fbfaf7', K: '#3b3936' };
 const L_STEP = 110;
 const L_FALL = 230;
 const L_CARD = 1000;
@@ -519,6 +536,7 @@ export default function Interests() {
     let photoT0 = NaN;
     let pcT0 = NaN;
     let legoT0 = NaN;
+    let noodT0 = NaN;
     let hitWX = 0;
     let lootX = 0;
     let stageT0 = NaN;
@@ -541,6 +559,7 @@ export default function Interests() {
     const camTop = () => groundY - tripodH() - CAMERA.length * camPx();
     const deskH = () => 9 * camPx();
     const legoPx = () => (mobile ? 4 : 6);
+    const noodTop = () => groundY - legoPx() * (BOWL.length + 16);
     const legoTop = () => groundY - legoPx() * (2 + 4 * 3 + 1);
     const pcTop = () => groundY - deskH() - 15 * camPx();
     const spkW = () => (mobile ? 30 : 44);
@@ -629,7 +648,6 @@ export default function Interests() {
       for (let j = 0; j < STEPS - 1; j++) columns.push({ x: down0 + j * step, h: (STEPS - 1 - j) * step });
 
       arcs = [];
-      arcs.push({ xa: blocks[1] - reach, xb: blocks[1] + reach, ha: 0, hb: 0, peak: jumpH });
       for (let k = 0; k < STEPS; k++) {
         const L = su + k * step;
         arcs.push({ xa: L - step * 0.5, xb: L + step * 0.5, ha: k * step, hb: (k + 1) * step, peak: step * 0.45 });
@@ -681,7 +699,7 @@ export default function Interests() {
 
       const bTop = blockBottom() - blockSize;
       ITEMS.forEach((item, i) => {
-        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : i === LEGO ? legoTop() - 10 : i === PC ? pcTop() - 10 : i === PHOTO ? camTop() - 10 : i === MUSIC ? groundY - spkH() - 22 : bTop;
+        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : i === LEGO ? legoTop() - 10 : i === NOODLES ? noodTop() - 10 : i === PC ? pcTop() - 10 : i === PHOTO ? camTop() - 10 : i === MUSIC ? groundY - spkH() - 22 : bTop;
         const el = cardRefs.current[i];
         if (!el) return;
         const short = LH < 560;
@@ -693,23 +711,6 @@ export default function Interests() {
       });
     };
 
-    const drawBlock = (cx: number, top: number, used: boolean) => {
-      const s = blockSize;
-      const x = Math.round(cx - s / 2);
-      const y = Math.round(top);
-      const b = mobile ? 3 : 4;
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(x - 2, y - 2, s + 4, s + 4);
-      ctx.fillStyle = used ? '#8d887f' : '#2b2b2b';
-      ctx.fillRect(x, y, s, s);
-      ctx.fillStyle = used ? '#a8a399' : '#5a5a5a';
-      ctx.fillRect(x, y, s, b);
-      ctx.fillRect(x, y, b, s);
-      ctx.fillStyle = used ? '#6f6a62' : '#0e0e0e';
-      ctx.fillRect(x, y + s - b, s, b);
-      ctx.fillRect(x + s - b, y, b, s);
-      if (!used) drawDiamond(ctx, x + s / 2, y + s / 2, mobile ? 5 : 6, '#fbfaf7');
-    };
 
     const drawHard = (x: number, y: number, s: number) => {
       const b = mobile ? 3 : 4;
@@ -917,6 +918,73 @@ export default function Interests() {
       ctx.fillRect(x + px * 5, y - px, Math.max(1, Math.round(px / 2)), px);
       ctx.fillStyle = shade(color, 0.72);
       ctx.fillRect(x, y + h - Math.max(1, Math.round(px / 2)), w, Math.max(1, Math.round(px / 2)));
+    };
+
+    const drawNoodles = (sx: number, t: number, now: number) => {
+      const px = legoPx();
+      const bw = BOWL[0].length * px;
+      const bh = BOWL.length * px;
+      const bx = Math.round(sx - bw / 2);
+      const by = groundY - bh;
+      const lift = t < 0 ? 0 : reduce ? 1 : smooth(t / N_LIFT) * (1 - smooth((t - N_END + 300) / 300) * 0.6);
+      const steamK = t < 0 ? 0.55 : 1;
+      const live = !reduce && t >= 0 && t < N_END;
+      for (let c = 0; c < 3; c++) {
+        const cx = sx + (c - 1) * px * 4;
+        for (let k = 0; k < 6; k++) {
+          const ph = live ? now / 260 : 0;
+          const y = by - px * (2 + k * 1.6) - (live ? ((now / 14 + c * 9) % (px * 1.6)) : 0);
+          const x = cx + Math.round(Math.sin(ph + k * 0.9 + c * 2) * px * 0.9);
+          ctx.globalAlpha = steamK * (1 - k / 6) * 0.75;
+          ctx.fillStyle = '#fbfaf7';
+          ctx.fillRect(Math.round(x), Math.round(y), px, px);
+        }
+      }
+      ctx.globalAlpha = 1;
+      const tipX = sx + px * 2;
+      const tipY = by + px - lift * px * 10;
+      if (lift > 0.02) {
+        ctx.fillStyle = '#141414';
+        for (let n = -1; n <= 1; n++) {
+          const x0 = tipX + n * px;
+          for (let y = tipY; y < by + px; y += px) {
+            const wob = Math.round(Math.sin((y - tipY) / (px * 2) + n + (live ? now / 120 : 0)) * px * 0.5);
+            ctx.fillRect(Math.round(x0 + wob - 1), Math.round(y), px + 2, px);
+          }
+        }
+        ctx.fillStyle = '#f6e2a8';
+        for (let n = -1; n <= 1; n++) {
+          const x0 = tipX + n * px;
+          for (let y = tipY; y < by + px; y += px) {
+            const wob = Math.round(Math.sin((y - tipY) / (px * 2) + n + (live ? now / 120 : 0)) * px * 0.5);
+            ctx.fillRect(Math.round(x0 + wob), Math.round(y), px, px);
+          }
+        }
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(Math.round(sx - bw * 0.42), groundY - 2, Math.round(bw * 0.84), 4);
+      drawGrid(ctx, BOWL, BOWL_PAL, bx, by, px);
+      [[0, '#c08a4a'], [px * 1.5, '#a8723a']].forEach(([off, col]) => {
+        const x1 = tipX + (off as number);
+        const y1 = tipY - px;
+        for (let i = 0; i < 13; i++) {
+          const x = x1 + i * px * 0.62;
+          const y = y1 - i * px * 0.78;
+          ctx.fillStyle = '#141414';
+          ctx.fillRect(Math.round(x - 1), Math.round(y - 1), px + 2, px + 2);
+        }
+        for (let i = 0; i < 13; i++) {
+          ctx.fillStyle = col as string;
+          ctx.fillRect(Math.round(x1 + i * px * 0.62), Math.round(y1 - i * px * 0.78), px, px);
+        }
+      });
+      if (live && t > N_LIFT - 80 && t < N_LIFT + 420) {
+        const v = (t - N_LIFT + 80) / 500;
+        ctx.globalAlpha = 1 - v;
+        drawDiamond(ctx, tipX - px * 4, tipY - px * 3 - v * 20, mobile ? 3 : 4, '#fbfaf7');
+        drawDiamond(ctx, tipX + px * 6, tipY - px * 6 - v * 26, mobile ? 3 : 4, '#f2c94c');
+        ctx.globalAlpha = 1;
+      }
     };
 
     const drawLego = (sx: number, t: number) => {
@@ -1507,6 +1575,8 @@ export default function Interests() {
       }
       const fightAnim = fightT >= 0 && fightT < FIGHT_END;
       if (charWX >= blocks[PC] - camD) { if (Number.isNaN(pcT0)) pcT0 = now; } else pcT0 = NaN;
+      if (charWX >= blocks[NOODLES] - camD * 2.2) { if (Number.isNaN(noodT0)) noodT0 = now; } else noodT0 = NaN;
+      const noodT = Number.isNaN(noodT0) ? -1 : reduce ? N_END : now - noodT0;
       if (charWX >= blocks[LEGO] - camD * 3) { if (Number.isNaN(legoT0)) legoT0 = now; } else legoT0 = NaN;
       const legoT = Number.isNaN(legoT0) ? -1 : reduce ? L_END : now - legoT0;
       const pcT = Number.isNaN(pcT0) ? -1 : reduce ? PC_END : now - pcT0;
@@ -1517,7 +1587,7 @@ export default function Interests() {
       const fallK = clamp01((g - 0.55) / 0.33);
       if (fallK >= 1) { if (Number.isNaN(landT0)) landT0 = now; } else landT0 = NaN;
       const landT = Number.isNaN(landT0) ? -1 : now - landT0;
-      const sideAnim = (legoT >= 0 && legoT < L_END) || (pcT >= 0 && pcT < PC_END) || (photoT >= 0 && photoT < P_END) || (stageT >= 0 && stageT < S_END) || (landT >= 0 && landT < LAND_MS);
+      const sideAnim = (noodT >= 0 && noodT < N_END) || (legoT >= 0 && legoT < L_END) || (pcT >= 0 && pcT < PC_END) || (photoT >= 0 && photoT < P_END) || (stageT >= 0 && stageT < S_END) || (landT >= 0 && landT < LAND_MS);
       const animating = !reduce && (playing || fightAnim || sideAnim);
       const key = `${run}|${g}|${moving}|${playing}`;
       if (key === lastKey) {
@@ -1586,22 +1656,9 @@ export default function Interests() {
       const legoSX = blocks[LEGO] - cam;
       if (legoSX > -160 && legoSX < W + 160) drawLego(legoSX, legoT);
       if (legoT >= L_DONE) { hits++; active = LEGO; }
-      blocks.forEach((bx, i) => {
-        if (i >= PC || i === LEGO) return;
-        const d = charWX - bx;
-        const hit = d >= 0;
-        if (hit) { hits++; active = i; }
-        const sx = bx - cam;
-        if (sx < -blockSize * 2 || sx > W + blockSize * 2) return;
-        const bump = hit && d < 40 ? -10 * Math.sin((d / 40) * Math.PI) : 0;
-        drawBlock(sx, bTop + bump, hit);
-        if (hit && d < 140) {
-          const t = d / 140;
-          ctx.globalAlpha = 1 - t;
-          drawDiamond(ctx, sx, bTop - 16 - t * 70, mobile ? 3 : 5, '#141414');
-          ctx.globalAlpha = 1;
-        }
-      });
+      const noodSX = blocks[NOODLES] - cam;
+      if (noodSX > -160 && noodSX < W + 160) drawNoodles(noodSX, noodT, now);
+      if (noodT >= N_CARD - 150) { hits++; active = NOODLES; }
 
       const coinPx = mobile ? 3 : 4;
       coins.forEach(c => {
@@ -1817,6 +1874,7 @@ export default function Interests() {
         const ax = i === LOOT ? lootX : blocks[i];
         let k: number;
         if (i === LOOT) k = smooth((fightT - LOOT_CARD) / 250) * (1 - smooth((charWX - lootX - spacing * 0.5) / 100));
+        else if (i === NOODLES) k = smooth((noodT - N_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
         else if (i === LEGO) k = smooth((legoT - L_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
         else if (i === PC) k = smooth((pcT - PC_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
         else if (i === PHOTO) k = smooth((photoT - P_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
