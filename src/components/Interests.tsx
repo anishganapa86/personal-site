@@ -96,18 +96,25 @@ const N_LIFT = 520;
 const N_CARD = 760;
 const N_END = 1500;
 const BOWL = [
-  '.OOOOOOOOOOOOOOOO.',
-  'ONYNNRYNYGNNYRNYNO',
-  'OYNGYNNYRNYNGYNNYO',
-  'ORRRRRRRRRRRRRRRRO',
-  'ORRWRRWRRWRRWRRWRO',
-  '.ORRRRRRRRRRRRRRO.',
-  '..ORRRRRRRRRRRRO..',
-  '...OOOOOOOOOOOO...',
-  '.....OKKKKKKO.....',
-  '.....OOOOOOOO.....',
+  '.....OOOOOOLLLLLLLLOOOOOO.....',
+  '...OOLLLLLLLBBBBBBLLLLLLLOO...',
+  '.OOLLLBBBBBSBBBBMmBMMmBBLLLOO.',
+  'OLLBBBBBBNNNNBBBBSBmMMBBBBBLLO',
+  'OLLbBGGgNnNNnNNBBBBBBBEEEBbLLO',
+  'OllbGGgWBNNnNNnBBBSBBEYYEbbllO',
+  '.OhlllWSbbbbbnNPPWbbbbEEllldO.',
+  '.OhhDlllllllbbbbbblllllllDddO.',
+  '..OhhDDDDDDllllllllDDDDDDddO..',
+  '...OhhDDDDDDDDDDDDDDDDDDddO...',
+  '....OhhssssssssssssssssddO....',
+  '.....OhhDDDDDDDDDDDDDDddO.....',
+  '......OODDDDDDDDDDDDddOO......',
+  '........OODDDDDDDDddOO........',
+  '.........OKKKKKKKKKKO.........',
+  '.........OKKKKKKKKKKO.........',
+  '..........OOOOOOOOOO..........',
 ];
-const BOWL_PAL: Record<string, string> = { O: '#141414', N: '#f6e2a8', Y: '#e8913a', R: '#d63a2f', G: '#5fb257', W: '#fbfaf7', K: '#3b3936' };
+const BOWL_PAL: Record<string, string> = { O: '#141414', L: '#6b655d', l: '#57524b', D: '#2e2b28', d: '#1f1d1b', h: '#4a4540', s: '#3a3632', K: '#3b3936', B: '#a8461f', b: '#6e2a12', r: '#cf6a34', N: '#f3dba0', n: '#d4b06a', M: '#5a2e1c', m: '#8a4a2a', G: '#8fd06a', g: '#4f9a3a', W: '#e8f3d0', E: '#fbfaf7', Y: '#f2a93a', P: '#e88a9a', S: '#b8e07a' };
 const L_STEP = 110;
 const L_FALL = 230;
 const L_CARD = 1000;
@@ -559,7 +566,8 @@ export default function Interests() {
     const camTop = () => groundY - tripodH() - CAMERA.length * camPx();
     const deskH = () => 9 * camPx();
     const legoPx = () => (mobile ? 4 : 6);
-    const noodTop = () => groundY - legoPx() * (BOWL.length + 16);
+    const bowlPx = () => (mobile ? 3 : 4);
+    const noodTop = () => groundY - bowlPx() * (BOWL.length + 20);
     const legoTop = () => groundY - legoPx() * (2 + 4 * 3 + 1);
     const pcTop = () => groundY - deskH() - 15 * camPx();
     const spkW = () => (mobile ? 30 : 44);
@@ -921,68 +929,64 @@ export default function Interests() {
     };
 
     const drawNoodles = (sx: number, t: number, now: number) => {
-      const px = legoPx();
+      const px = bowlPx();
       const bw = BOWL[0].length * px;
       const bh = BOWL.length * px;
       const bx = Math.round(sx - bw / 2);
       const by = groundY - bh;
-      const lift = t < 0 ? 0 : reduce ? 1 : smooth(t / N_LIFT) * (1 - smooth((t - N_END + 300) / 300) * 0.6);
-      const steamK = t < 0 ? 0.55 : 1;
       const live = !reduce && t >= 0 && t < N_END;
-      for (let c = 0; c < 3; c++) {
-        const cx = sx + (c - 1) * px * 4;
-        for (let k = 0; k < 6; k++) {
-          const ph = live ? now / 260 : 0;
-          const y = by - px * (2 + k * 1.6) - (live ? ((now / 14 + c * 9) % (px * 1.6)) : 0);
-          const x = cx + Math.round(Math.sin(ph + k * 0.9 + c * 2) * px * 0.9);
-          ctx.globalAlpha = steamK * (1 - k / 6) * 0.75;
-          ctx.fillStyle = '#fbfaf7';
-          ctx.fillRect(Math.round(x), Math.round(y), px, px);
+      const lift = t < 0 ? 0 : reduce ? 1 : smooth(t / N_LIFT) * (1 - smooth((t - N_END + 300) / 300) * 0.55);
+      const steamK = t < 0 ? 0.5 : 0.85;
+      for (let c = 0; c < 4; c++) {
+        const cx = sx + (c - 1.5) * px * 6;
+        for (let k = 0; k < 7; k++) {
+          const rise = live ? ((now / 22 + c * 13) % (px * 2)) : 0;
+          const y = by - px * (1 + k * 2) - rise;
+          const x = cx + Math.sin((live ? now / 420 : 0) + k * 0.8 + c * 1.9) * px * 1.4;
+          ctx.globalAlpha = steamK * (1 - k / 7) * 0.45;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(x), Math.round(y), px * (k < 3 ? 2 : 1), px);
         }
       }
       ctx.globalAlpha = 1;
-      const tipX = sx + px * 2;
-      const tipY = by + px - lift * px * 10;
-      if (lift > 0.02) {
-        ctx.fillStyle = '#141414';
-        for (let n = -1; n <= 1; n++) {
-          const x0 = tipX + n * px;
-          for (let y = tipY; y < by + px; y += px) {
-            const wob = Math.round(Math.sin((y - tipY) / (px * 2) + n + (live ? now / 120 : 0)) * px * 0.5);
-            ctx.fillRect(Math.round(x0 + wob - 1), Math.round(y), px + 2, px);
-          }
-        }
-        ctx.fillStyle = '#f6e2a8';
-        for (let n = -1; n <= 1; n++) {
-          const x0 = tipX + n * px;
-          for (let y = tipY; y < by + px; y += px) {
-            const wob = Math.round(Math.sin((y - tipY) / (px * 2) + n + (live ? now / 120 : 0)) * px * 0.5);
-            ctx.fillRect(Math.round(x0 + wob), Math.round(y), px, px);
-          }
-        }
-      }
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.fillRect(Math.round(sx - bw * 0.42), groundY - 2, Math.round(bw * 0.84), 4);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(Math.round(sx - bw * 0.36), groundY - 2, Math.round(bw * 0.72), 4);
       drawGrid(ctx, BOWL, BOWL_PAL, bx, by, px);
-      [[0, '#c08a4a'], [px * 1.5, '#a8723a']].forEach(([off, col]) => {
-        const x1 = tipX + (off as number);
-        const y1 = tipY - px;
-        for (let i = 0; i < 13; i++) {
-          const x = x1 + i * px * 0.62;
-          const y = y1 - i * px * 0.78;
+      const baseX = bx + 11 * px;
+      const baseY = by + 4 * px;
+      const tipX = baseX + px;
+      const tipY = baseY - lift * px * 14;
+      if (lift > 0.02) {
+        const strand = (n: number, col: string, grow: number) => {
+          ctx.fillStyle = col;
+          for (let y = tipY; y <= baseY; y += px) {
+            const f = (y - tipY) / Math.max(1, baseY - tipY);
+            const wob = Math.sin(f * 5 + n * 1.3 + (live ? now / 140 : 0)) * px * 0.7 * f;
+            ctx.fillRect(Math.round(tipX + n * px * 0.9 + wob - grow), Math.round(y), px + grow * 2, px);
+          }
+        };
+        for (let n = -1; n <= 2; n++) strand(n, '#141414', 1);
+        for (let n = -1; n <= 2; n++) strand(n, n % 2 ? '#d4b06a' : '#f3dba0', 0);
+      }
+      const sticks: [number, string, string][] = [[0, '#c9955a', '#8a5a2e'], [px * 1.6, '#b07a42', '#6e4522']];
+      sticks.forEach(([off, light, dark]) => {
+        const x1 = tipX + px * 2 + off;
+        const y1 = tipY - px * 0.5;
+        const n = 16;
+        for (let i = 0; i < n; i++) {
           ctx.fillStyle = '#141414';
-          ctx.fillRect(Math.round(x - 1), Math.round(y - 1), px + 2, px + 2);
+          ctx.fillRect(Math.round(x1 + i * px * 0.7 - 1), Math.round(y1 - i * px * 0.85 - 1), px + 2, px + 2);
         }
-        for (let i = 0; i < 13; i++) {
-          ctx.fillStyle = col as string;
-          ctx.fillRect(Math.round(x1 + i * px * 0.62), Math.round(y1 - i * px * 0.78), px, px);
+        for (let i = 0; i < n; i++) {
+          ctx.fillStyle = i > n - 4 ? dark : light;
+          ctx.fillRect(Math.round(x1 + i * px * 0.7), Math.round(y1 - i * px * 0.85), px, px);
         }
       });
       if (live && t > N_LIFT - 80 && t < N_LIFT + 420) {
         const v = (t - N_LIFT + 80) / 500;
         ctx.globalAlpha = 1 - v;
-        drawDiamond(ctx, tipX - px * 4, tipY - px * 3 - v * 20, mobile ? 3 : 4, '#fbfaf7');
-        drawDiamond(ctx, tipX + px * 6, tipY - px * 6 - v * 26, mobile ? 3 : 4, '#f2c94c');
+        drawDiamond(ctx, tipX - px * 6, tipY - v * 18, mobile ? 3 : 4, '#fbfaf7');
+        drawDiamond(ctx, tipX + px * 9, tipY - px * 8 - v * 24, mobile ? 3 : 4, '#f2c94c');
         ctx.globalAlpha = 1;
       }
     };
