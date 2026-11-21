@@ -67,10 +67,10 @@ function installCursorStyles() {
 
 type Bit = { x: number; y: number; vx: number; vy: number; born: number; life: number; big: boolean };
 
-const GRID = 4;
-const STEPS = 4;
-const MAX_BITS = 180;
-const SPACING = 7;
+const GRID = 3;
+const STEPS = 3;
+const MAX_BITS = 60;
+const SPACING = 16;
 
 const snap = (v: number) => Math.round(v / GRID) * GRID;
 
@@ -103,16 +103,16 @@ export default function PixelCursor() {
 
     const spawn = (x: number, y: number, now: number, vx = 0, vy = 0) => {
       if (bits.length >= MAX_BITS) bits.shift();
-      const jx = (Math.floor(Math.random() * 5) - 2) * GRID;
-      const jy = (Math.floor(Math.random() * 5) - 2) * GRID;
+      const jx = (Math.floor(Math.random() * 3) - 1) * GRID;
+      const jy = (Math.floor(Math.random() * 3) - 1) * GRID;
       bits.push({
         x: x + 4 + jx,
         y: y + 8 + jy,
         vx,
         vy,
         born: now,
-        life: 420 + Math.random() * 520,
-        big: Math.random() < 0.22,
+        life: 220 + Math.random() * 200,
+        big: false,
       });
     };
 
@@ -130,10 +130,10 @@ export default function PixelCursor() {
         const step = Math.floor(t * STEPS);
         const size = (b.big ? GRID * 2 : GRID) - (step >= 2 ? GRID / 2 : 0) * (b.big ? 2 : 1);
         const age = (now - b.born) / 1000;
-        const fall = Math.floor(t * 3) * GRID;
+        const fall = Math.floor(t * 2) * GRID;
         const x = snap(b.x + b.vx * age);
         const y = snap(b.y + b.vy * age) + fall;
-        ctx.globalAlpha = 1 - step / STEPS;
+        ctx.globalAlpha = 0.7 * (1 - step / STEPS);
         ctx.fillRect(x, y, size, size);
       }
       bits.length = alive;
@@ -170,9 +170,9 @@ export default function PixelCursor() {
     const onDown = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
       const now = performance.now();
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
-        const sp = 70 + Math.random() * 60;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+        const sp = 40 + Math.random() * 25;
         spawn(e.clientX - 4, e.clientY - 8, now, Math.cos(a) * sp, Math.sin(a) * sp);
       }
       kick();

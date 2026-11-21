@@ -503,6 +503,8 @@ export default function Interests() {
     let partying = false;
     let lastPaint = 0;
     let footH = 0;
+    let LH = 0;
+    let svhProbe: HTMLDivElement | null = null;
     let cut = 0;
     let t0 = NaN;
     let step = 40;
@@ -572,7 +574,14 @@ export default function Interests() {
       lastH = h;
       W = w;
       H = h;
-      mobile = W < 768;
+      if (touch && !svhProbe) {
+        svhProbe = document.createElement('div');
+        svhProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none';
+        document.body.appendChild(svhProbe);
+      }
+      const svh = svhProbe?.offsetHeight || window.innerHeight;
+      LH = touch ? Math.min(H, svh, window.innerHeight) : H;
+      mobile = W < 768 || LH < 560;
       if (sizeChanged) {
         dpr = 1;
         canvas.width = Math.round(W * dpr);
@@ -586,7 +595,7 @@ export default function Interests() {
       castleDpr = dpr;
       scale = mobile ? 3 : 5;
       slimePx = mobile ? 4 : 6;
-      groundY = H - (mobile ? 64 : 84);
+      groundY = LH - (mobile ? 64 : 84);
       charX = W * (mobile ? 0.18 : 0.26);
       spacing = mobile ? Math.max(W * 0.62, 230) : Math.max(W * 0.3, 380);
       blockSize = mobile ? 36 : 56;
@@ -658,7 +667,7 @@ export default function Interests() {
       merlon = mobile ? 18 : 26;
       flagPx = mobile ? 3 : 5;
       zoomMax = mobile ? 1.3 : 1.4;
-      platY = groundY - Math.round(H * 0.34);
+      platY = groundY - Math.round(LH * 0.34);
       const foot = section.nextElementSibling;
       footH = foot instanceof HTMLElement && foot.tagName === 'FOOTER' ? foot.offsetHeight : 0;
       const seen = Math.min(window.innerHeight, window.visualViewport?.height ?? Infinity, document.documentElement.clientHeight);
@@ -675,9 +684,10 @@ export default function Interests() {
         anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : i === LEGO ? legoTop() - 10 : i === PC ? pcTop() - 10 : i === PHOTO ? camTop() - 10 : i === MUSIC ? groundY - spkH() - 22 : bTop;
         const el = cardRefs.current[i];
         if (!el) return;
-        const availH = Math.min(anchorTop[i], bTop + (mobile ? 30 : 50)) - 26 - (mobile ? 96 : 116);
+        const short = LH < 560;
+        const availH = Math.min(anchorTop[i], bTop + (mobile ? 30 : 50)) - 26 - (short ? 6 : mobile ? 96 : 116);
         const baseW = mobile ? Math.min(W - 48, 250) : 320;
-        const imgW = Math.max(120, Math.min(baseW, (availH - (mobile ? 46 : 54)) * item.ratio));
+        const imgW = Math.max(short ? 90 : 120, Math.min(baseW, (availH - (mobile ? 46 : 54)) * item.ratio));
         cardW[i] = imgW;
         css(el, 'width', `${imgW}px`);
       });
@@ -1561,10 +1571,10 @@ export default function Interests() {
         drawCloud(ctx, sx, sy, cloudPx, dusk > 0 ? mixHex('#ffffff', '#f3b3a6', dusk) : '#ffffff');
       }
 
-      drawCastle(ctx, W, groundY, H, cam, mobile, camEnd * 0.5 + W * 0.35, dusk);
+      drawCastle(ctx, W, groundY, LH, cam, mobile, camEnd * 0.5 + W * 0.35, dusk);
       drawTerrain(cam);
       if (dusk > 0) {
-        const wallTop = groundY - Math.round(H * (mobile ? 0.24 : 0.28)) - (mobile ? 12 : 16) - (mobile ? 56 : 92) - 30;
+        const wallTop = groundY - Math.round(LH * (mobile ? 0.24 : 0.28)) - (mobile ? 12 : 16) - (mobile ? 56 : 92) - 30;
         ctx.fillStyle = `rgba(34,20,62,${(0.34 * dusk).toFixed(3)})`;
         ctx.fillRect(-20, wallTop, W + 40, H - wallTop + 20);
       }
@@ -1846,6 +1856,7 @@ export default function Interests() {
     });
     return () => {
       unsub();
+      svhProbe?.remove();
       clearTimeout(idleTimer);
       clearTimeout(lockTimer);
       if (locked) pauseScroll(false);
