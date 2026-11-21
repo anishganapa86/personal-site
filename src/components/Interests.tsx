@@ -1087,6 +1087,8 @@ export default function Interests() {
 
     const drawPC = (sx: number, t: number) => {
       const px = camPx();
+      const lp = Math.max(1, Math.round(px / 2));
+      const on = t >= 0;
       const dw = 30 * px;
       const dh = deskH();
       const dx = Math.round(sx - dw / 2);
@@ -1098,82 +1100,171 @@ export default function Interests() {
       ctx.fillStyle = '#141414';
       ctx.fillRect(dx + px, dy + px * 2, px * 2, dh - px * 2);
       ctx.fillRect(dx + dw - px * 3, dy + px * 2, px * 2, dh - px * 2);
-      const mw = 18 * px;
-      const mh = 15 * px;
-      const mx = Math.round(sx - mw / 2);
-      const my = dy - mh;
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(mx - 2, my - 2, mw + 4, mh + 2);
-      ctx.fillStyle = '#d8d1bd';
-      ctx.fillRect(mx, my, mw, mh - px * 2);
-      ctx.fillStyle = '#b9b19a';
-      ctx.fillRect(mx, my + mh - px * 4, mw, px * 2);
-      ctx.fillStyle = '#8a8370';
-      ctx.fillRect(Math.round(sx - px * 3), my + mh - px * 2, px * 6, px * 2);
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(Math.round(sx - px * 7), dy - px, px * 14, px);
-      ctx.fillStyle = '#6aa040';
-      if (t >= 0) ctx.fillRect(mx + mw - px * 3, my + mh - px * 4 + Math.round(px / 2), px, px);
 
-      const sw = 14 * px;
-      const sh = 9 * px;
-      const scx = mx + 2 * px;
-      const scy = my + 2 * px;
-      if (t < 0) {
-        ctx.fillStyle = '#263027';
+      const hue = (o: number) => `hsl(${Math.round((t / 7 + o) % 360)}, 90%, 62%)`;
+
+      const tw = 8 * px;
+      const th = 14 * px;
+      const tx = dx + dw + px * 2;
+      const ty = groundY - th;
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(tx - 2, ty - 2, tw + 4, th + 2);
+      ctx.fillStyle = '#26262b';
+      ctx.fillRect(tx, ty, tw, th);
+      ctx.fillStyle = '#0e0e13';
+      ctx.fillRect(tx + px, ty + px, tw - px * 2, th - px * 2);
+      const fs = 3 * px;
+      const fx = tx + tw - px - fs - lp;
+      for (let i = 0; i < 3; i++) {
+        const fy = ty + px + lp + i * (fs + lp);
+        ctx.fillStyle = on ? hue(i * 40) : '#3a3a40';
+        ctx.fillRect(fx, fy, fs, fs);
+        ctx.fillStyle = '#0e0e13';
+        ctx.fillRect(fx + lp, fy + lp, fs - lp * 2, fs - lp * 2);
+        ctx.fillStyle = on ? '#2a2a32' : '#1c1c22';
+        ctx.fillRect(fx + px, fy + px, px, px);
+      }
+      const gx = tx + px + lp;
+      const gy = ty + Math.round(th * 0.62);
+      const gw = fx - gx - lp;
+      ctx.fillStyle = '#34343c';
+      ctx.fillRect(gx, gy, gw, px * 2);
+      ctx.fillStyle = on ? hue(120) : '#3a3a40';
+      ctx.fillRect(gx, gy + px * 2, gw, lp);
+      ctx.fillStyle = '#34343c';
+      ctx.fillRect(gx, ty + px + lp, px * 2, px * 2);
+      ctx.fillStyle = on ? '#e8e8ea' : '#3a3a40';
+      ctx.fillRect(tx + lp, ty + lp, lp, lp);
+
+      const mw = 22 * px;
+      const ph = 11 * px;
+      const mx = Math.round(sx - mw / 2);
+      const my = dy - px * 15;
+      const nw = px * 2;
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(Math.round(sx - nw / 2) - 1, my + ph, nw + 2, dy - px - my - ph);
+      ctx.fillStyle = '#3a3a40';
+      ctx.fillRect(Math.round(sx - nw / 2), my + ph, nw, dy - px - my - ph);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(Math.round(sx - px * 4) - 1, dy - px - 1, px * 8 + 2, px + 1);
+      ctx.fillStyle = '#4a4a52';
+      ctx.fillRect(Math.round(sx - px * 4), dy - px, px * 8, px);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(mx - 2, my - 2, mw + 4, ph + 4);
+      ctx.fillStyle = '#1e1e22';
+      ctx.fillRect(mx, my, mw, ph);
+      ctx.fillStyle = on ? '#e8e8ea' : '#333338';
+      ctx.fillRect(mx + mw - px * 2, my + ph - lp - Math.round(lp / 2), lp, lp);
+
+      const kw = 12 * px;
+      const kx = Math.round(sx - kw / 2);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(kx - 1, dy - lp - 1, kw + 2, lp + 1);
+      ctx.fillStyle = '#2a2a30';
+      ctx.fillRect(kx, dy - lp, kw, lp);
+      if (on) for (let c = 0; c < kw; c += lp * 2) { ctx.fillStyle = hue(c * 3); ctx.fillRect(kx + c, dy - lp, lp, 1); }
+
+      const scx = mx + lp;
+      const scy = my + lp;
+      const sw = mw - lp * 2;
+      const sh = ph - lp - px;
+      if (!on) {
+        ctx.fillStyle = '#0b0b0e';
         ctx.fillRect(scx, scy, sw, sh);
-        ctx.fillStyle = '#3d4a3e';
-        ctx.fillRect(scx + px, scy + px, px * 2, px);
+        ctx.fillStyle = '#17171c';
+        for (let i = 0; i < 4; i++) ctx.fillRect(scx + sw - px * 6 + i * lp, scy + i * lp, px * 2, lp);
         return;
       }
-      ctx.fillStyle = '#071407';
+      ctx.fillStyle = '#050507';
       ctx.fillRect(scx, scy, sw, sh);
+      const wall = ctx.createLinearGradient(0, scy, 0, scy + sh);
+      wall.addColorStop(0, '#1d2b64');
+      wall.addColorStop(1, '#5b3a94');
       if (t < PC_ON) {
         const u = t / PC_ON;
-        const lh = Math.max(2, Math.round(sh * u * u));
-        ctx.fillStyle = '#c9ffd0';
-        ctx.fillRect(scx, Math.round(scy + sh / 2 - lh / 2), sw, lh);
+        ctx.globalAlpha = u * u;
+        ctx.fillStyle = wall;
+        ctx.fillRect(scx, scy, sw, sh);
+        ctx.globalAlpha = 1 - u;
+        ctx.fillStyle = '#f4f4f6';
+        ctx.fillRect(Math.round(scx + sw / 2 - lp), Math.round(scy + sh / 2 - lp), lp * 2, lp * 2);
+        ctx.globalAlpha = 1;
         return;
       }
       if (t >= PC_FLASH && t < PC_FLASH + 160) {
-        ctx.fillStyle = '#eaffee';
+        ctx.fillStyle = '#f4f6ff';
         ctx.fillRect(scx, scy, sw, sh);
         return;
       }
-      ctx.fillStyle = '#0d2410';
+      ctx.fillStyle = wall;
       ctx.fillRect(scx, scy, sw, sh);
-      const lp = Math.max(1, Math.round(px / 2));
-      const lens = [9, 6, 11, 4, 8];
-      ctx.fillStyle = '#7dff8a';
-      lens.forEach((L, i) => {
+      ctx.fillStyle = 'rgba(10,10,16,0.55)';
+      ctx.fillRect(scx, scy + sh - lp, sw, lp);
+
+      const wx = scx + px;
+      const wy = scy + px;
+      const ww = sw - px * 2;
+      const wh = sh - px * 2 - lp;
+      ctx.fillStyle = '#18181e';
+      ctx.fillRect(wx, wy, ww, wh);
+      ctx.fillStyle = '#2a2a33';
+      ctx.fillRect(wx, wy, ww, px);
+      ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(wx + lp + i * lp * 2, wy + Math.round((px - lp) / 2), lp, lp);
+      });
+
+      const P = '#c792ea';
+      const B = '#82aaff';
+      const G = '#c3e88d';
+      const O = '#f78c6c';
+      const T = '#d6d6dc';
+      const code: [number, [number, string][]][] = [
+        [0, [[3, P], [6, B], [2, T]]],
+        [2, [[4, O], [1, T], [5, G]]],
+        [2, [[3, P], [7, B]]],
+        [4, [[6, T], [3, O]]],
+      ];
+      const cw = lp + Math.max(1, Math.round(lp / 2));
+      const by = wy + wh - lp * 2;
+      let caret: [number, number] | null = null;
+      code.forEach(([ind, toks], i) => {
         const start = PC_ON + i * 70;
         if (t < start) return;
-        const shown = Math.min(L, Math.floor((t - start) / 22));
-        const y = scy + px + i * (px + lp);
-        if (y + lp > scy + sh - px * 2) return;
-        for (let c = 0; c < shown; c++) if ((c + i) % 4 !== 3) ctx.fillRect(scx + px + c * lp * 1.5, y, lp, lp);
+        const y = wy + px + lp + i * lp * 2;
+        if (y + lp > by - 1) return;
+        const total = toks.reduce((a, [n]) => a + n + 1, -1);
+        const shown = Math.min(total, Math.floor((t - start) / 22));
+        let c = 0;
+        let col = ind;
+        for (const [n, color] of toks) {
+          ctx.fillStyle = color;
+          for (let k = 0; k < n && c < shown; k++, c++, col++) ctx.fillRect(wx + lp + col * cw, y, lp, lp);
+          c++;
+          col++;
+        }
+        if (shown < total || i === code.length - 1) caret = [wx + lp + (ind + Math.min(shown, total)) * cw, y];
       });
+      if (caret && Math.floor(t / 260) % 2 === 0 && t < PC_BAR0) {
+        ctx.fillStyle = '#f4f4f6';
+        ctx.fillRect(caret[0], caret[1] - Math.round(lp / 2), 1, lp * 2);
+      }
       if (t >= PC_BAR0) {
         const f = clamp01((t - PC_BAR0) / (PC_BAR1 - PC_BAR0));
-        const by = scy + sh - px * 2;
-        ctx.fillStyle = '#2f6b37';
-        ctx.fillRect(scx + px, by, sw - px * 2, px);
-        ctx.fillStyle = '#7dff8a';
-        ctx.fillRect(scx + px, by, Math.round((sw - px * 2) * f), px);
+        ctx.fillStyle = '#2b2b35';
+        ctx.fillRect(wx + lp, by, ww - lp * 2, lp);
+        ctx.fillStyle = t >= PC_FLASH ? '#4ade80' : '#4f9dff';
+        ctx.fillRect(wx + lp, by, Math.round((ww - lp * 2) * f), lp);
       }
-      if (Math.floor(t / 260) % 2 === 0 && t < PC_BAR0) {
-        ctx.fillStyle = '#7dff8a';
-        ctx.fillRect(scx + sw - px * 2, scy + px, px, px * 2);
-      }
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      for (let y = scy; y < scy + sh; y += lp * 2) ctx.fillRect(scx, y, sw, 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(scx + sw - px * 5, scy, px * 2, sh);
       if (t >= PC_FLASH && t < PC_FLASH + 380 && !reduce) {
         const v = (t - PC_FLASH) / 380;
         ctx.globalAlpha = 1 - v;
         for (let i = 0; i < 8; i++) {
           const a = -Math.PI / 2 + (i - 3.5) * 0.32;
           const d = 10 + v * (mobile ? 40 : 64);
-          ctx.fillStyle = i % 2 ? '#7dff8a' : '#fbfaf7';
+          ctx.fillStyle = i % 2 ? '#82aaff' : '#fbfaf7';
           ctx.fillRect(Math.round(sx + Math.cos(a) * d), Math.round(my + Math.sin(a) * d), px, px);
         }
         ctx.globalAlpha = 1;
