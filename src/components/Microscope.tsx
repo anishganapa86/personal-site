@@ -293,7 +293,7 @@ export default function Microscope() {
           attr(svg, 'viewBox', `${(cx - w / 2).toFixed(3)} ${(cy - h / 2).toFixed(3)} ${w.toFixed(3)} ${h.toFixed(3)}`);
         }
       }
-      const exit = smooth((p - 0.88) / 0.12);
+      const exit = smooth((p - 0.82) / 0.1);
 
       const open = smooth((p - 0.27) / 0.12);
       const r = Math.max(0, lerp(lerp(0, rMax, open), cover, exit));
@@ -308,7 +308,7 @@ export default function Microscope() {
       const discScale = shown ? `scale(${(r / rMax).toFixed(4)})` : 'scale(1)';
       const ringScale = `scale(${((r + 13) / (rMax + 13)).toFixed(4)})`;
       if (cssMode) {
-        const leaving = p > 0.86;
+        const leaving = p > 0.8;
         if (leaving) {
           css(discRef.current, 'transform', discScale);
           css(ringRef.current, 'transform', ringScale);
@@ -335,7 +335,7 @@ export default function Microscope() {
         }
         css(specimenRef.current, 'transform', `scale(${lerp(0.85, 1.12, smooth((p - 0.3) / 0.5)).toFixed(3)}) rotate(${((p - 0.3) * 10).toFixed(2)}deg)`);
 
-        const contentOpacity = smooth((p - 0.32) / 0.12) * (1 - smooth((p - 0.89) / 0.06));
+        const contentOpacity = smooth((p - 0.32) / 0.12) * (1 - smooth((p - 0.82) / 0.05));
         css(contentRef.current, 'opacity', String(contentOpacity));
         if (!touch) {
           const b = Math.round(lerp(14, 0, focus));
@@ -350,7 +350,7 @@ export default function Microscope() {
         });
         css(focusRef.current, 'transform', `scaleX(${focus.toFixed(3)})`);
         css(hudRef.current, 'opacity', String(smooth((p - 0.28) / 0.08) * (1 - exit)));
-        css(whiteRef.current, 'opacity', String(smooth((p - 0.9) / 0.1)));
+        css(whiteRef.current, 'opacity', String(smooth((p - 0.86) / 0.06)));
       }
 
       const oi = Math.min(3, Math.floor(smooth((p - 0.28) / 0.32) * 3.999));

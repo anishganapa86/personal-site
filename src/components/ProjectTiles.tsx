@@ -260,9 +260,10 @@ type SectionProps = {
   blurb: string;
   projects: Project[];
   bordered?: boolean;
+  lead?: boolean;
 };
 
-function TileSection({ id, eyebrow, title, blurb, projects, bordered = true }: SectionProps) {
+function TileSection({ id, eyebrow, title, blurb, projects, bordered = true, lead = false }: SectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const leftRef = useRef<HTMLDivElement>(null);
   const rightRef = useRef<HTMLDivElement>(null);
@@ -288,8 +289,8 @@ function TileSection({ id, eyebrow, title, blurb, projects, bordered = true }: S
   }, []);
 
   return (
-    <section id={id} ref={sectionRef} className={`relative bg-white ${bordered ? 'border-t border-black/10' : ''}`} style={{ minHeight: `calc(var(--vu) * ${100 + rows * 67})`, zIndex: 2 }}>
-      <div className="pointer-events-none sticky top-0 z-10 flex h-[calc(var(--vu)*100)] items-center justify-center">
+    <section id={id} ref={sectionRef} className={`relative bg-white ${bordered ? 'border-t border-black/10' : ''}`} style={{ minHeight: `calc(var(--vu) * ${100 + rows * 67})`, zIndex: 2, marginTop: lead ? 'calc(var(--vu) * -24)' : undefined }}>
+      <div className={`pointer-events-none sticky top-0 z-10 flex h-[calc(var(--vu)*100)] justify-center ${lead ? 'items-start pt-[calc(var(--vu)*20)]' : 'items-center'}`}>
         <div className="px-6 text-center">
           <Reveal y={12} blur={6} scale={1} duration={0.7}>
             <div className="mb-5 flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/38">
@@ -377,7 +378,7 @@ function BuildsBar() {
 export default function ProjectTiles() {
   return (
     <div id="projects">
-      <TileSection id="research" eyebrow="Selected work" title="Research" blurb="Tap any tile for the details." projects={RESEARCH} bordered={false} />
+      <TileSection id="research" eyebrow="Selected work" title="Research" blurb="Tap any tile for the details." projects={RESEARCH} bordered={false} lead />
       <BuildsBar />
     </div>
   );
