@@ -126,21 +126,22 @@ export function lockScroll(locked: boolean) {
   if (lenis) { if (on) lenis.stop(); else lenis.start(); }
 }
 
+const SCROLL_KEYS = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'];
 const swallow = (e: Event) => {
-  if (e instanceof KeyboardEvent && !['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) return;
+  if (e instanceof KeyboardEvent && !SCROLL_KEYS.includes(e.key)) return;
   e.preventDefault();
+  e.stopPropagation();
 };
 
 export function pauseScroll(on: boolean) {
   const opts = { passive: false, capture: true } as const;
   if (on) {
-    lenis?.stop();
+    if (lenis) lenis.scrollTo(lenis.animatedScroll, { immediate: true, force: true });
     window.addEventListener('wheel', swallow, opts);
     window.addEventListener('keydown', swallow, opts);
   } else {
     window.removeEventListener('wheel', swallow, opts);
     window.removeEventListener('keydown', swallow, opts);
-    if (lockCount === 0) lenis?.start();
   }
 }
 

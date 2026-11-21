@@ -52,14 +52,14 @@ const STUN = 190;
 const BOOM = HIT + STUN;
 const SHAKE = 300;
 const DROP0 = BOOM + 30;
-const DROP1 = BOOM + 330;
+const DROP1 = BOOM + 260;
 const BOUNCE = 140;
-const OPEN = BOOM + 560;
-const LOOT_CARD = OPEN + 80;
+const OPEN = BOOM + 420;
+const LOOT_CARD = OPEN + 40;
 const FIGHT_END = OPEN + 420;
 const RET0 = BOOM + 80;
 const RET1 = BOOM + 330;
-const LOCK_MS = 1100;
+const LOCK_MS = OPEN + 220;
 const LEGO = 0;
 const L_STEP = 110;
 const L_FALL = 230;
@@ -1342,7 +1342,7 @@ export default function Interests() {
             lockTimer = window.setTimeout(() => { locked = false; pauseScroll(false); }, LOCK_MS);
           }
         }
-      } else slashT0 = NaN;
+      } else if (charWX < atkX - 30) slashT0 = NaN;
       const sinceAtk = Number.isNaN(slashT0) ? -1 : now - slashT0;
       const fightT = sinceAtk < 0 ? -1 : reduce ? FIGHT_END : sinceAtk;
       const anime = !reduce && sinceAtk >= 0;
