@@ -127,8 +127,8 @@ const CLOUD = [
   '.XXXXXXXXXXXX.',
 ];
 
-export function drawCloud(ctx: CanvasRenderingContext2D, x: number, y: number, px: number) {
-  ctx.fillStyle = '#ffffff';
+export function drawCloud(ctx: CanvasRenderingContext2D, x: number, y: number, px: number, color = '#ffffff') {
+  ctx.fillStyle = color;
   CLOUD.forEach((row, r) => {
     for (let c = 0; c < row.length; c++) if (row[c] === 'X') ctx.fillRect(Math.round(x + c * px), Math.round(y + r * px), px, px);
   });

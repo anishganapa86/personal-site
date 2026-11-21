@@ -145,6 +145,11 @@ export function pauseScroll(on: boolean) {
   }
 }
 
+export function jumpTo(y: number) {
+  if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
+  else window.scrollTo(0, y);
+}
+
 export function sectionProgress(top: number, height: number, y: number) {
   const total = Math.max(1, height - viewport.h);
   return Math.max(0, Math.min(1, (y - top) / total));

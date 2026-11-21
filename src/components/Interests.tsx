@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
-import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame } from '../lib/scroll';
+import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame, jumpTo } from '../lib/scroll';
 import LoadingGate, { type GateHandle } from './LoadingGate';
 
 type Item = {
@@ -48,6 +48,24 @@ const T_LAND = 1550;
 const T_ZOOM = 1750;
 const T_STEP = 2200;
 const T_LOOP = 2650;
+const FW0 = T_LOOP + 150;
+const FW_GAP = 380;
+const FW_RISE = 520;
+const FW_BURST = 1100;
+const FW_CYCLE = 6 * FW_GAP + FW_RISE + FW_BURST + 1600;
+const FW_SPOTS: [number, number][] = [[0.17, 0.42], [0.83, 0.36], [0.27, 0.24], [0.73, 0.2], [0.09, 0.27], [0.91, 0.47]];
+const FW_COLORS = ['#e23b3b', '#f2c230', '#4d8ff0', '#3aa04a', '#ff8ad8', '#fbfaf7'];
+const REPLAY_AT = FW0 + 6 * FW_GAP + FW_RISE;
+
+const hexRgb = (h: string) => {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+const mixHex = (a: string, b: string, t: number) => {
+  const A = hexRgb(a);
+  const B = hexRgb(b);
+  return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
+};
 const HOP = 700;
 const REST = 420;
 const CYCLE = (HOP + REST) * 2;
@@ -242,21 +260,21 @@ function wallStrip(W: number, wallH: number, m: number, bw: number, bh: number) 
   return c;
 }
 
-function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, towerLimit: number) {
+function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, towerLimit: number, dusk = 0) {
   const wallH = Math.round(H * (mobile ? 0.24 : 0.28));
   const wallTop = groundY - wallH;
   const off = cam * 0.5;
   const mod = (a: number, m: number) => ((a % m) + m) % m;
 
   const farOff = cam * 0.15;
-  ctx.fillStyle = '#a8cff0';
+  ctx.fillStyle = dusk > 0 ? mixHex('#a8cff0', '#7a5b93', dusk) : '#a8cff0';
   for (let x = -8; x < W + 8; x += 8) {
     const wx = x + farOff;
     const h = 40 + 30 * Math.sin(wx * 0.006) + 18 * Math.sin(wx * 0.017 + 1.7);
     const sx = x - mod(farOff, 8);
     ctx.fillRect(Math.round(sx), Math.round(wallTop - (mobile ? h * 0.7 : h)), 8, Math.round((mobile ? h * 0.7 : h)) + 4);
   }
-  ctx.fillStyle = '#93c2ec';
+  ctx.fillStyle = dusk > 0 ? mixHex('#93c2ec', '#6a4f86', dusk) : '#93c2ec';
   ctx.fillRect(0, wallTop - 6, W, 6);
 
   const stone = '#9b978f';
@@ -440,6 +458,8 @@ export default function Interests() {
   const hintRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const thanksRef = useRef<HTMLDivElement>(null);
+  const thumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const replayRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<Item | null>(null);
   const close = useCallback(() => setOpen(null), []);
 
@@ -640,7 +660,7 @@ export default function Interests() {
       capOver = mobile ? 14 : 20;
       merlon = mobile ? 18 : 26;
       flagPx = mobile ? 3 : 5;
-      zoomMax = mobile ? 1.5 : 1.7;
+      zoomMax = mobile ? 1.3 : 1.4;
       platY = groundY - Math.round(H * 0.34);
       const foot = section.nextElementSibling;
       footH = foot instanceof HTMLElement && foot.tagName === 'FOOTER' ? foot.offsetHeight : 0;
@@ -1318,6 +1338,54 @@ export default function Interests() {
       }
     };
 
+    const drawFireworks = (t: number) => {
+      const px = mobile ? 3 : 4;
+      FW_SPOTS.forEach(([fx, fy], i) => {
+        const t0 = i * FW_GAP;
+        const u = t - t0;
+        if (u < 0 || u > FW_RISE + FW_BURST) return;
+        const cx = fx * W;
+        const cy = fy * (H - cut - footH) + cut * 0.5;
+        const col = FW_COLORS[i];
+        if (u < FW_RISE) {
+          const r = u / FW_RISE;
+          const e = 1 - (1 - r) * (1 - r);
+          const y0 = H - footH - 20;
+          const y = y0 + (cy - y0) * e;
+          for (let k = 0; k < 5; k++) {
+            ctx.globalAlpha = (1 - k / 5) * 0.9;
+            ctx.fillStyle = k === 0 ? '#fff6d0' : col;
+            ctx.fillRect(Math.round(cx - px / 2 + Math.sin(u / 40 + k) * (k ? 1 : 0)), Math.round(y + k * px * 2), px, px);
+          }
+          ctx.globalAlpha = 1;
+          return;
+        }
+        const b = (u - FW_RISE) / FW_BURST;
+        const e = 1 - Math.pow(1 - b, 3);
+        if (b < 0.08) {
+          const f = Math.round((mobile ? 10 : 16) * (1 - b / 0.08) + px);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(cx - f / 2), Math.round(cy - f / 2), f, f);
+        }
+        const reach = (mobile ? 64 : 104) * (0.85 + (i % 3) * 0.12);
+        for (let k = 0; k < 28; k++) {
+          const a = (k / 28) * Math.PI * 2 + i * 0.4;
+          const sp = reach * (k % 2 ? 1 : 0.72);
+          const x = cx + Math.cos(a) * sp * e;
+          const y = cy + Math.sin(a) * sp * e + 46 * b * b;
+          if (b > 0.6 && (k + Math.floor(u / 70)) % 3 === 0) continue;
+          ctx.globalAlpha = Math.max(0, 1 - b * b);
+          ctx.fillStyle = k % 4 === 0 ? '#fff6d0' : col;
+          ctx.fillRect(Math.round(x), Math.round(y), px, px);
+          if (b < 0.5) {
+            ctx.globalAlpha *= 0.45;
+            ctx.fillRect(Math.round(cx + Math.cos(a) * sp * e * 0.78), Math.round(cy + Math.sin(a) * sp * e * 0.78 + 30 * b * b), px, px);
+          }
+        }
+        ctx.globalAlpha = 1;
+      });
+    };
+
     const drawEndTower = (px: number) => {
       const tx = Math.round(px - towerW / 2);
       const capX = tx - capOver;
@@ -1454,8 +1522,28 @@ export default function Interests() {
       partying = animating;
 
       ctx.setTransform(dpr, 0, 0, dpr, dpr * shakeX, dpr * shakeY);
-      ctx.fillStyle = SKY;
+      const dusk = playing ? smooth((el - T_LEAP) / 1400) : 0;
+      if (dusk > 0) {
+        const grad = ctx.createLinearGradient(0, 0, 0, groundY);
+        grad.addColorStop(0, mixHex(SKY, '#262a5e', dusk));
+        grad.addColorStop(0.55, mixHex(SKY, '#7d5a9a', dusk));
+        grad.addColorStop(1, mixHex(SKY, '#f29a62', dusk));
+        ctx.fillStyle = grad;
+      } else ctx.fillStyle = SKY;
       ctx.fillRect(-20, -20, W + 40, H + 40);
+      if (dusk > 0.35) {
+        const sa = smooth((dusk - 0.35) / 0.5);
+        const sp = mobile ? 2 : 3;
+        ctx.fillStyle = '#fbfaf7';
+        for (let i = 0; i < 34; i++) {
+          const x = (((i * 173) % 997) / 997) * W;
+          const y = (((i * 59) % 389) / 389) * H * 0.42;
+          const tw = reduce ? 1 : 0.55 + 0.45 * Math.sin(now / (380 + (i % 5) * 90) + i * 1.7);
+          ctx.globalAlpha = sa * tw * (i % 4 === 0 ? 1 : 0.7);
+          ctx.fillRect(Math.round(x), Math.round(y), i % 6 === 0 ? sp * 2 : sp, i % 6 === 0 ? sp * 2 : sp);
+        }
+        ctx.globalAlpha = 1;
+      }
 
       const poleX = endX - cam;
       const zc = smooth((el - T_ZOOM) / (T_LOOP - T_ZOOM));
@@ -1463,7 +1551,7 @@ export default function Interests() {
         const z = 1 + (zoomMax - 1) * zc;
         const aimX = Math.max(W * 0.5, W - (W - poleX) * zoomMax);
         const fx = poleX + (aimX - poleX) * zc;
-        const fy = platY + (cut + (H - cut - footH) * 0.86 - platY) * zc;
+        const fy = platY + (cut + (H - cut - footH) * 0.9 - platY) * zc;
         ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (fx - poleX * z), dpr * (fy - platY * z));
       }
 
@@ -1473,11 +1561,16 @@ export default function Interests() {
         const wx = k * 330 + ((k * 137) % 120);
         const sx = ((((wx - cam * 0.3) % span) + span) % span) - 250;
         const sy = H * (0.12 + ((k * 53) % 26) / 100);
-        drawCloud(ctx, sx, sy, cloudPx);
+        drawCloud(ctx, sx, sy, cloudPx, dusk > 0 ? mixHex('#ffffff', '#f3b3a6', dusk) : '#ffffff');
       }
 
-      drawCastle(ctx, W, groundY, H, cam, mobile, camEnd * 0.5 + W * 0.35);
+      drawCastle(ctx, W, groundY, H, cam, mobile, camEnd * 0.5 + W * 0.35, dusk);
       drawTerrain(cam);
+      if (dusk > 0) {
+        const wallTop = groundY - Math.round(H * (mobile ? 0.24 : 0.28)) - (mobile ? 12 : 16) - (mobile ? 56 : 92) - 30;
+        ctx.fillStyle = `rgba(34,20,62,${(0.34 * dusk).toFixed(3)})`;
+        ctx.fillRect(-20, wallTop, W + 40, H - wallTop + 20);
+      }
 
       const path = pathAt(charWX);
       let hits = 0;
@@ -1692,10 +1785,25 @@ export default function Interests() {
         drawImpact(sp.x - cam, sp.top, sinceHit);
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (playing && el >= FW0 && !reduce) drawFireworks((el - FW0) % FW_CYCLE);
 
       const cardFade = 1 - smooth(el / 300);
       css(hudRef.current, 'opacity', String(1 - smooth((el - T_ZOOM) / 400)));
-      css(thanksRef.current, 'opacity', String(smooth((el - T_STEP) / 450)));
+      const thanksK = smooth((el - T_STEP) / 450);
+      css(thanksRef.current, 'opacity', String(thanksK));
+      css(thanksRef.current, 'visibility', thanksK > 0.01 ? 'visible' : 'hidden');
+      thumbRefs.current.forEach((tb, i) => {
+        if (!tb) return;
+        const k = reduce && playing ? 1 : smooth((el - FW0 - i * FW_GAP - FW_RISE + 60) / 240);
+        css(tb, 'opacity', String(k));
+        css(tb, 'transform', `translateY(${((1 - k) * 14).toFixed(1)}px) scale(${(0.6 + 0.4 * k).toFixed(3)})`);
+        css(tb, 'pointer-events', k > 0.6 ? 'auto' : 'none');
+      });
+      if (replayRef.current) {
+        const k = reduce && playing ? 1 : smooth((el - REPLAY_AT) / 300);
+        css(replayRef.current, 'opacity', String(k));
+        css(replayRef.current, 'pointer-events', k > 0.6 ? 'auto' : 'none');
+      }
 
       if (countRef.current) {
         const count = `${hits}/${ITEMS.length}`;
@@ -1779,10 +1887,34 @@ export default function Interests() {
           <p className="animate-pulse text-[10px] text-black/70 sm:text-[12px]" style={pixelFont}>SCROLL TO RUN &gt;&gt;</p>
         </div>
 
-        <div ref={thanksRef} className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center px-5 pt-20 text-center sm:pt-24" style={{ opacity: 0 }}>
-          <p className="text-[9px] text-black/50 sm:text-[10px]" style={pixelFont}>STAGE CLEAR</p>
-          <h2 className="mt-4 text-[20px] text-black sm:text-[30px]" style={pixelFont}>THANK YOU!</h2>
-          <p className="mt-4 text-[12px] text-black/60 sm:text-[14px]">Thanks for making it all the way to the end.</p>
+        <div ref={thanksRef} className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center px-5 pt-20 text-center sm:pt-[72px]" style={{ opacity: 0, visibility: 'hidden' }}>
+          <p className="text-[9px] tracking-[0.2em] text-[#f6d38a] sm:text-[11px]" style={{ ...pixelFont, textShadow: '2px 2px 0 #141414' }}>STAGE CLEAR</p>
+          <h2 className="mt-4 text-[22px] text-white sm:text-[34px]" style={{ ...pixelFont, textShadow: '3px 3px 0 #141414' }}>THANK YOU!</h2>
+          <p className="mt-4 text-[12px] text-white/85 sm:text-[14px]" style={{ textShadow: '0 1px 2px rgba(0,0,0,0.45)' }}>Thanks for making it all the way to the end.</p>
+          <div className="mt-5 flex max-w-[340px] flex-wrap items-center justify-center gap-2 sm:max-w-none sm:gap-3">
+            {ITEMS.map((item, i) => (
+              <button
+                key={item.id}
+                type="button"
+                ref={el => { thumbRefs.current[i] = el; }}
+                onClick={() => setOpen(item)}
+                aria-label={`Open ${item.label} photos`}
+                className="block h-10 w-10 overflow-hidden border-[3px] border-[#141414] bg-white shadow-[3px_3px_0_#141414] transition-[box-shadow] hover:shadow-[4px_4px_0_#f6d38a] sm:h-12 sm:w-12"
+                style={{ opacity: 0, pointerEvents: 'none' }}
+              >
+                <img src={thumbOf(item.img)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              </button>
+            ))}
+            <button
+              ref={replayRef}
+              type="button"
+              onClick={() => { const el = sectionRef.current; if (el) jumpTo(docTop(el)); }}
+              className="ml-1 border-[3px] border-[#141414] bg-[#f6d38a] px-4 py-2.5 text-[10px] text-[#141414] shadow-[3px_3px_0_#141414] transition-transform hover:-translate-y-0.5 sm:text-[11px]"
+              style={{ ...pixelFont, opacity: 0, pointerEvents: 'none' }}
+            >
+              PLAY AGAIN
+            </button>
+          </div>
         </div>
 
         {ITEMS.map((item, i) => (
