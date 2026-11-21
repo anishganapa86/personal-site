@@ -377,6 +377,7 @@ export default function Walkthrough() {
       const pinned = Math.min(Math.max(top, 0), top + sectionH - s.h);
       const off = top - pinned;
       const visible = top < vh + 40 && top + sectionH > -40;
+      css(s.el, 'display', visible ? 'block' : 'none');
       if (!visible || tipY <= 0) {
         if (!cleared) { s.ctx.clearRect(0, 0, L.w, s.h); cleared = true; }
         return;

@@ -60,6 +60,21 @@ const FIGHT_END = OPEN + 420;
 const RET0 = BOOM + 80;
 const RET1 = BOOM + 330;
 const LOCK_MS = 1100;
+const LEGO = 0;
+const L_STEP = 110;
+const L_FALL = 230;
+const L_CARD = 1000;
+const L_END = 1500;
+const BRICKS: [number, number, string][] = [
+  [-8, 0, '#d63a2f'],
+  [0, 0, '#2f6fd6'],
+  [8, 0, '#f2c230'],
+  [-4, 1, '#3aa04a'],
+  [4, 1, '#d63a2f'],
+  [0, 2, '#f2c230'],
+  [0, 3, '#2f6fd6'],
+];
+const L_DONE = (BRICKS.length - 1) * L_STEP + L_FALL;
 const PC = 2;
 const PC_ON = 170;
 const PC_BAR0 = 560;
@@ -413,6 +428,7 @@ export default function Interests() {
     let slashT0 = NaN;
     let photoT0 = NaN;
     let pcT0 = NaN;
+    let legoT0 = NaN;
     let hitWX = 0;
     let lootX = 0;
     let stageT0 = NaN;
@@ -434,6 +450,8 @@ export default function Interests() {
     const tripodH = () => (mobile ? 26 : 40);
     const camTop = () => groundY - tripodH() - CAMERA.length * camPx();
     const deskH = () => 9 * camPx();
+    const legoPx = () => (mobile ? 4 : 6);
+    const legoTop = () => groundY - legoPx() * (2 + 4 * 3 + 1);
     const pcTop = () => groundY - deskH() - 15 * camPx();
     const spkW = () => (mobile ? 30 : 44);
     const spkH = () => (mobile ? 46 : 68);
@@ -468,7 +486,7 @@ export default function Interests() {
       H = h;
       mobile = W < 768;
       if (sizeChanged) {
-        dpr = touch ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+        dpr = 1;
         canvas.width = Math.round(W * dpr);
         canvas.height = Math.round(H * dpr);
         canvas.style.width = `${W}px`;
@@ -514,7 +532,7 @@ export default function Interests() {
       for (let j = 0; j < STEPS - 1; j++) columns.push({ x: down0 + j * step, h: (STEPS - 1 - j) * step });
 
       arcs = [];
-      blocks.slice(0, 2).forEach(bx => arcs.push({ xa: bx - reach, xb: bx + reach, ha: 0, hb: 0, peak: jumpH }));
+      arcs.push({ xa: blocks[1] - reach, xb: blocks[1] + reach, ha: 0, hb: 0, peak: jumpH });
       for (let k = 0; k < STEPS; k++) {
         const L = su + k * step;
         arcs.push({ xa: L - step * 0.5, xb: L + step * 0.5, ha: k * step, hb: (k + 1) * step, peak: step * 0.45 });
@@ -566,7 +584,7 @@ export default function Interests() {
 
       const bTop = blockBottom() - blockSize;
       ITEMS.forEach((item, i) => {
-        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : i === PC ? pcTop() - 10 : i === PHOTO ? camTop() - 10 : i === MUSIC ? groundY - spkH() - 22 : bTop;
+        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : i === LEGO ? legoTop() - 10 : i === PC ? pcTop() - 10 : i === PHOTO ? camTop() - 10 : i === MUSIC ? groundY - spkH() - 22 : bTop;
         const el = cardRefs.current[i];
         if (!el) return;
         const availH = Math.min(anchorTop[i], bTop + (mobile ? 30 : 50)) - 26 - (mobile ? 96 : 116);
@@ -764,17 +782,91 @@ export default function Interests() {
       if (t < 0 || t > ALERT + 200 || reduce) return;
       const px = mobile ? 3 : 4;
       const pop = t < 80 ? t / 80 : 1;
-      const y = kTop - px * 7 - (1 - pop) * 10;
+      const y = Math.round(kTop - px * 13 - (1 - pop) * 10);
+      const x = Math.round(kx - px);
       ctx.globalAlpha = t > ALERT ? 1 - (t - ALERT) / 200 : 1;
       ctx.fillStyle = '#141414';
-      ctx.fillRect(Math.round(kx - px * 2), Math.round(y - px), px * 4, px * 7);
-      ctx.fillStyle = '#fbfaf7';
-      ctx.fillRect(Math.round(kx - px * 1), Math.round(y), px * 2, px * 3);
-      ctx.fillRect(Math.round(kx - px * 1), Math.round(y + px * 4), px * 2, px);
-      ctx.fillStyle = '#b23a3a';
-      ctx.fillRect(Math.round(kx - px * 1), Math.round(y), px * 2, px);
+      ctx.fillRect(x - px, y - px, px * 4, px * 7);
+      ctx.fillRect(x - px, y + px * 7, px * 4, px * 4);
+      ctx.fillStyle = '#e23b3b';
+      ctx.fillRect(x, y, px * 2, px * 5);
+      ctx.fillRect(x, y + px * 8, px * 2, px * 2);
+      ctx.fillStyle = '#ff8a7a';
+      ctx.fillRect(x, y, px, px);
       ctx.globalAlpha = 1;
     };
+
+    const shade = (hex: string, f: number) => {
+      const n = parseInt(hex.slice(1), 16);
+      const c = (v: number) => Math.max(0, Math.min(255, Math.round(v * f)));
+      return `rgb(${c((n >> 16) & 255)},${c((n >> 8) & 255)},${c(n & 255)})`;
+    };
+
+    const drawBrick = (cx: number, top: number, color: string, px: number) => {
+      const w = 8 * px;
+      const h = 3 * px;
+      const x = Math.round(cx - w / 2);
+      const y = Math.round(top);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(x - 1, y - px - 1, w + 2, h + px + 2);
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+      ctx.fillRect(x + px, y - px, px * 2, px);
+      ctx.fillRect(x + px * 5, y - px, px * 2, px);
+      ctx.fillStyle = shade(color, 1.25);
+      ctx.fillRect(x, y, w, Math.max(1, Math.round(px / 2)));
+      ctx.fillRect(x + px, y - px, Math.max(1, Math.round(px / 2)), px);
+      ctx.fillRect(x + px * 5, y - px, Math.max(1, Math.round(px / 2)), px);
+      ctx.fillStyle = shade(color, 0.72);
+      ctx.fillRect(x, y + h - Math.max(1, Math.round(px / 2)), w, Math.max(1, Math.round(px / 2)));
+    };
+
+    const drawLego = (sx: number, t: number) => {
+      const px = legoPx();
+      const plateW = 30 * px;
+      const plateH = 2 * px;
+      const px0 = Math.round(sx - plateW / 2);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(px0 - 1, groundY - plateH - 1, plateW + 2, plateH + 1);
+      ctx.fillStyle = '#3f8f3a';
+      ctx.fillRect(px0, groundY - plateH, plateW, plateH);
+      ctx.fillStyle = '#5fb257';
+      for (let x = px0 + px; x < px0 + plateW - px; x += px * 3) ctx.fillRect(x, groundY - plateH - Math.round(px / 2), px, Math.round(px / 2) + 1);
+      const base = groundY - plateH;
+      BRICKS.forEach(([ox, row, color], i) => {
+        const restTop = base - (row + 1) * 3 * px;
+        let top = restTop;
+        if (t < 0) return;
+        const t0 = i * L_STEP;
+        if (t < t0) return;
+        const u = (t - t0) / L_FALL;
+        if (u < 1) top = -40 + (restTop + 40) * u * u;
+        else if (u < 1.25 && !reduce) top = restTop - Math.sin(((u - 1) / 0.25) * Math.PI) * px;
+        drawBrick(sx + ox * px, top, color, px);
+        if (u >= 1 && u < 1.5 && !reduce) {
+          ctx.globalAlpha = 1 - (u - 1) / 0.5;
+          ctx.fillStyle = '#fbfaf7';
+          ctx.fillRect(Math.round(sx + ox * px - 5 * px), Math.round(restTop + px), px, px);
+          ctx.fillRect(Math.round(sx + ox * px + 4 * px), Math.round(restTop + px), px, px);
+          ctx.globalAlpha = 1;
+        }
+      });
+      if (t >= L_DONE && t < L_DONE + 500 && !reduce) {
+        const v = (t - L_DONE) / 500;
+        const topY = base - 4 * 3 * px - px;
+        ctx.globalAlpha = 1 - v;
+        [[-1, 0.2], [1, 0.5], [-0.5, 0.9], [0.7, 0.05]].forEach(([dx, dy], k) => {
+          const x = sx + dx * 14 * px;
+          const y = topY + dy * 10 * px - v * 18;
+          const r = Math.round((2 + (k % 2)) * px * Math.sin(Math.min(1, v * 2) * Math.PI));
+          ctx.fillStyle = k % 2 ? '#f2c94c' : '#fbfaf7';
+          ctx.fillRect(Math.round(x - px / 2), Math.round(y - r), px, r * 2);
+          ctx.fillRect(Math.round(x - r), Math.round(y - px / 2), r * 2, px);
+        });
+        ctx.globalAlpha = 1;
+      }
+    };
+
 
     const drawPC = (sx: number, t: number) => {
       const px = camPx();
@@ -1218,7 +1310,9 @@ export default function Interests() {
     const draw = (y: number, run: number, g: number) => {
       partying = false;
       const rectTop = top - y;
-      if (rectTop > viewport.h || rectTop + height < 0) return;
+      const onScreen = !(rectTop > viewport.h || rectTop + height < 0);
+      css(canvas, 'display', onScreen ? 'block' : 'none');
+      if (!onScreen) return;
       const e = clamp01((run - runLen) / endLen);
       const holds = [{ c: blocks[MUSIC] - charX, len: stageHold }, { c: camAtk, len: holdLen }];
       let cam = 0;
@@ -1267,6 +1361,8 @@ export default function Interests() {
       }
       const fightAnim = fightT >= 0 && fightT < FIGHT_END;
       if (charWX >= blocks[PC] - camD) { if (Number.isNaN(pcT0)) pcT0 = now; } else pcT0 = NaN;
+      if (charWX >= blocks[LEGO] - camD * 3) { if (Number.isNaN(legoT0)) legoT0 = now; } else legoT0 = NaN;
+      const legoT = Number.isNaN(legoT0) ? -1 : reduce ? L_END : now - legoT0;
       const pcT = Number.isNaN(pcT0) ? -1 : reduce ? PC_END : now - pcT0;
       if (charWX >= blocks[PHOTO] - camD) { if (Number.isNaN(photoT0)) photoT0 = now; } else photoT0 = NaN;
       const photoT = Number.isNaN(photoT0) ? -1 : reduce ? P_END : now - photoT0;
@@ -1275,7 +1371,7 @@ export default function Interests() {
       const fallK = clamp01((g - 0.55) / 0.33);
       if (fallK >= 1) { if (Number.isNaN(landT0)) landT0 = now; } else landT0 = NaN;
       const landT = Number.isNaN(landT0) ? -1 : now - landT0;
-      const sideAnim = (pcT >= 0 && pcT < PC_END) || (photoT >= 0 && photoT < P_END) || (stageT >= 0 && stageT < S_END) || (landT >= 0 && landT < LAND_MS);
+      const sideAnim = (legoT >= 0 && legoT < L_END) || (pcT >= 0 && pcT < PC_END) || (photoT >= 0 && photoT < P_END) || (stageT >= 0 && stageT < S_END) || (landT >= 0 && landT < LAND_MS);
       const animating = !reduce && (playing || fightAnim || sideAnim);
       const key = `${run}|${g}|${moving}|${playing}`;
       if (key === lastKey) {
@@ -1316,8 +1412,11 @@ export default function Interests() {
       let hits = 0;
       let active = -1;
       const bTop = blockBottom() - blockSize;
+      const legoSX = blocks[LEGO] - cam;
+      if (legoSX > -160 && legoSX < W + 160) drawLego(legoSX, legoT);
+      if (legoT >= L_DONE) { hits++; active = LEGO; }
       blocks.forEach((bx, i) => {
-        if (i >= PC) return;
+        if (i >= PC || i === LEGO) return;
         const d = charWX - bx;
         const hit = d >= 0;
         if (hit) { hits++; active = i; }
@@ -1544,6 +1643,7 @@ export default function Interests() {
         const ax = i === LOOT ? lootX : blocks[i];
         let k: number;
         if (i === LOOT) k = smooth((fightT - LOOT_CARD) / 250);
+        else if (i === LEGO) k = smooth((legoT - L_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
         else if (i === PC) k = smooth((pcT - PC_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
         else if (i === PHOTO) k = smooth((photoT - P_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
         else if (i === MUSIC) k = smooth((stageT - S_CARD) / 260) * (1 - smooth((charWX - (atkX - 60)) / 60));

@@ -94,7 +94,7 @@ export default function PixelCursor() {
     let dpr = 1;
 
     const resize = () => {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = 1;
       canvas.width = Math.round(window.innerWidth * dpr);
       canvas.height = Math.round(window.innerHeight * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -201,7 +201,7 @@ export default function PixelCursor() {
       ref={canvasRef}
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 h-full w-full pointer-coarse:hidden"
-      style={{ zIndex: 9999, mixBlendMode: 'difference', visibility: 'hidden' }}
+      style={{ zIndex: 9999, mixBlendMode: 'difference', visibility: 'hidden', imageRendering: 'pixelated' }}
     />
   );
 }
