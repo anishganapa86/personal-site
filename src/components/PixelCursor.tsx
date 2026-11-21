@@ -101,7 +101,7 @@ export default function PixelCursor() {
       ctx.imageSmoothingEnabled = false;
     };
 
-    const spawn = (x: number, y: number, now: number, vx = 0, vy = 0) => {
+    const spawn = (x: number, y: number, now: number, vx = 0, vy = 0, life = 140 + Math.random() * 120) => {
       if (bits.length >= MAX_BITS) bits.shift();
       const jx = (Math.floor(Math.random() * 5) - 2) * GRID;
       const jy = (Math.floor(Math.random() * 5) - 2) * GRID;
@@ -111,7 +111,7 @@ export default function PixelCursor() {
         vx,
         vy,
         born: now,
-        life: 140 + Math.random() * 120,
+        life,
         big: Math.random() < 0.22,
       });
     };
@@ -173,7 +173,7 @@ export default function PixelCursor() {
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
         const sp = 70 + Math.random() * 60;
-        spawn(e.clientX - 4, e.clientY - 8, now, Math.cos(a) * sp, Math.sin(a) * sp);
+        spawn(e.clientX - 4, e.clientY - 8, now, Math.cos(a) * sp, Math.sin(a) * sp, 420 + Math.random() * 520);
       }
       kick();
     };

@@ -36,12 +36,12 @@ const LoadingGate = forwardRef<GateHandle>(function LoadingGate(_, ref) {
         overlay.style.setProperty('mask-image', mask);
         overlay.style.setProperty('-webkit-mask-image', mask);
       }
-      css(overlay, 'visibility', r >= maxR ? 'hidden' : 'visible');
+      css(overlay, 'visibility', open >= 0.999 ? 'hidden' : 'visible');
     },
   }), []);
 
   return (
-    <div ref={overlayRef} aria-hidden="true" className="absolute inset-0 z-30 flex items-center justify-center bg-[#0d0d0d] px-6">
+    <div ref={overlayRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#0d0d0d] px-6">
       <div ref={cardRef} className="flex flex-col items-center text-center">
         <p className="text-[10px] tracking-[0.2em] text-white/45 sm:text-[12px]" style={pixelFont}>STAGE 2</p>
         <h2 className="mt-5 text-[26px] text-white sm:text-[40px]" style={pixelFont}>INTERESTS</h2>
