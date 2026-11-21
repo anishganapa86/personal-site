@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
-import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame, jumpTo } from '../lib/scroll';
+import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame } from '../lib/scroll';
 import LoadingGate, { type GateHandle } from './LoadingGate';
 
 type Item = {
@@ -55,7 +55,6 @@ const FW_BURST = 1100;
 const FW_CYCLE = 6 * FW_GAP + FW_RISE + FW_BURST + 1600;
 const FW_SPOTS: [number, number][] = [[0.17, 0.42], [0.83, 0.36], [0.27, 0.24], [0.73, 0.2], [0.09, 0.27], [0.91, 0.47]];
 const FW_COLORS = ['#e23b3b', '#f2c230', '#4d8ff0', '#3aa04a', '#ff8ad8', '#fbfaf7'];
-const REPLAY_AT = FW0 + 6 * FW_GAP + FW_RISE;
 
 const hexRgb = (h: string) => {
   const n = parseInt(h.slice(1), 16);
@@ -458,8 +457,6 @@ export default function Interests() {
   const hintRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const thanksRef = useRef<HTMLDivElement>(null);
-  const thumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const replayRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState<Item | null>(null);
   const close = useCallback(() => setOpen(null), []);
 
@@ -1792,18 +1789,6 @@ export default function Interests() {
       const thanksK = smooth((el - T_STEP) / 450);
       css(thanksRef.current, 'opacity', String(thanksK));
       css(thanksRef.current, 'visibility', thanksK > 0.01 ? 'visible' : 'hidden');
-      thumbRefs.current.forEach((tb, i) => {
-        if (!tb) return;
-        const k = reduce && playing ? 1 : smooth((el - FW0 - i * FW_GAP - FW_RISE + 60) / 240);
-        css(tb, 'opacity', String(k));
-        css(tb, 'transform', `translateY(${((1 - k) * 14).toFixed(1)}px) scale(${(0.6 + 0.4 * k).toFixed(3)})`);
-        css(tb, 'pointer-events', k > 0.6 ? 'auto' : 'none');
-      });
-      if (replayRef.current) {
-        const k = reduce && playing ? 1 : smooth((el - REPLAY_AT) / 300);
-        css(replayRef.current, 'opacity', String(k));
-        css(replayRef.current, 'pointer-events', k > 0.6 ? 'auto' : 'none');
-      }
 
       if (countRef.current) {
         const count = `${hits}/${ITEMS.length}`;
@@ -1888,33 +1873,8 @@ export default function Interests() {
         </div>
 
         <div ref={thanksRef} className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center px-5 pt-20 text-center sm:pt-[72px]" style={{ opacity: 0, visibility: 'hidden' }}>
-          <p className="text-[9px] tracking-[0.2em] text-[#f6d38a] sm:text-[11px]" style={{ ...pixelFont, textShadow: '2px 2px 0 #141414' }}>STAGE CLEAR</p>
-          <h2 className="mt-4 text-[22px] text-white sm:text-[34px]" style={{ ...pixelFont, textShadow: '3px 3px 0 #141414' }}>THANK YOU!</h2>
+          <h2 className="text-[22px] text-white sm:text-[34px]" style={{ ...pixelFont, textShadow: '3px 3px 0 #141414' }}>THANK YOU!</h2>
           <p className="mt-4 text-[12px] text-white/85 sm:text-[14px]" style={{ textShadow: '0 1px 2px rgba(0,0,0,0.45)' }}>Thanks for making it all the way to the end.</p>
-          <div className="mt-5 flex max-w-[340px] flex-wrap items-center justify-center gap-2 sm:max-w-none sm:gap-3">
-            {ITEMS.map((item, i) => (
-              <button
-                key={item.id}
-                type="button"
-                ref={el => { thumbRefs.current[i] = el; }}
-                onClick={() => setOpen(item)}
-                aria-label={`Open ${item.label} photos`}
-                className="block h-10 w-10 overflow-hidden border-[3px] border-[#141414] bg-white shadow-[3px_3px_0_#141414] transition-[box-shadow] hover:shadow-[4px_4px_0_#f6d38a] sm:h-12 sm:w-12"
-                style={{ opacity: 0, pointerEvents: 'none' }}
-              >
-                <img src={thumbOf(item.img)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-              </button>
-            ))}
-            <button
-              ref={replayRef}
-              type="button"
-              onClick={() => { const el = sectionRef.current; if (el) jumpTo(docTop(el)); }}
-              className="ml-1 border-[3px] border-[#141414] bg-[#f6d38a] px-4 py-2.5 text-[10px] text-[#141414] shadow-[3px_3px_0_#141414] transition-transform hover:-translate-y-0.5 sm:text-[11px]"
-              style={{ ...pixelFont, opacity: 0, pointerEvents: 'none' }}
-            >
-              PLAY AGAIN
-            </button>
-          </div>
         </div>
 
         {ITEMS.map((item, i) => (
