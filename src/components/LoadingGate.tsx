@@ -2,28 +2,31 @@ import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { drawSprite, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
 import { css } from '../lib/scroll';
 
-const SEGMENTS = 16;
-const SCALE = 6;
+const SCALE = 4;
 const pixelFont = { fontFamily: 'var(--font-pixel)' };
 
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
+const smooth = (t: number) => {
+  const c = clamp(t);
+  return c * c * (3 - 2 * c);
+};
 
-export type GateHandle = { update: (g: number, moving: boolean, y: number) => void };
+export type GateHandle = { update: (g: number, moving: boolean, y: number, cx: number, cy: number) => void };
 
 const LoadingGate = forwardRef<GateHandle>(function LoadingGate(_, ref) {
   const overlayRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const labelRef = useRef<HTMLSpanElement>(null);
-  const dotsRef = useRef<HTMLSpanElement>(null);
-  const segRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const state = useRef({ frame: '', filled: -1, label: '', ready: false });
+  const promptRef = useRef<HTMLParagraphElement>(null);
+  const state = useRef({ frame: '', ready: false, mask: '' });
 
   useImperativeHandle(ref, () => ({
-    update: (g, moving, y) => {
+    update: (g, moving, y, cx, cy) => {
       const s = state.current;
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
-      if (!canvas || !ctx) return;
+      const overlay = overlayRef.current;
+      if (!canvas || !ctx || !overlay) return;
       if (!s.ready) {
         canvas.width = SPRITE_W * SCALE;
         canvas.height = SPRITE_H * SCALE;
@@ -31,44 +34,42 @@ const LoadingGate = forwardRef<GateHandle>(function LoadingGate(_, ref) {
         s.ready = true;
       }
 
-      const filled = Math.floor(clamp((g - 0.04) / 0.58) * SEGMENTS);
-      if (filled !== s.filled) {
-        s.filled = filled;
-        segRefs.current.forEach((el, i) => { if (el) el.style.background = i < filled ? '#fbfaf7' : '#262626'; });
-        if (dotsRef.current) dotsRef.current.textContent = filled >= SEGMENTS ? '' : '.'.repeat((filled % 3) + 1);
-      }
-      const label = filled >= SEGMENTS ? 'READY!' : 'LOADING';
-      if (label !== s.label && labelRef.current) {
-        s.label = label;
-        labelRef.current.textContent = label;
-      }
-
-      const frame: FrameName = filled >= SEGMENTS ? 'jump' : moving ? (Math.floor(y / 26) % 2 ? 'run1' : 'run2') : 'idle';
+      const frame: FrameName = g > 0.3 ? 'jump' : moving ? (Math.floor(y / 26) % 2 ? 'run1' : 'run2') : 'idle';
       if (frame !== s.frame) {
         s.frame = frame;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         drawSprite(ctx, frame, 0, 0, SCALE);
       }
 
-      const wipe = Math.floor(clamp((g - 0.74) / 0.24) * 8) / 8;
-      css(overlayRef.current, 'clip-path', `inset(0 0 ${(wipe * 100).toFixed(1)}% 0)`);
-      css(overlayRef.current, 'visibility', wipe >= 1 ? 'hidden' : 'visible');
+      css(cardRef.current, 'opacity', String(1 - smooth((g - 0.34) / 0.14)));
+      css(cardRef.current, 'transform', `scale(${(1 + smooth((g - 0.34) / 0.14) * 0.08).toFixed(3)})`);
+      css(promptRef.current, 'visibility', g > 0.02 ? 'hidden' : 'visible');
+
+      const open = smooth((g - 0.45) / 0.5);
+      const maxR = Math.hypot(overlay.clientWidth, overlay.clientHeight) + 20;
+      const r = Math.round((open * maxR) / 6) * 6;
+      const mask = r <= 0 ? 'none' : `radial-gradient(circle at ${Math.round(cx)}px ${Math.round(cy)}px, transparent ${r}px, #000 ${r + 1}px)`;
+      if (mask !== s.mask) {
+        s.mask = mask;
+        overlay.style.setProperty('mask-image', mask);
+        overlay.style.setProperty('-webkit-mask-image', mask);
+      }
+      css(overlay, 'visibility', r >= maxR ? 'hidden' : 'visible');
     },
   }), []);
 
   return (
-    <div ref={overlayRef} aria-hidden="true" className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#0d0d0d] px-6">
-      <canvas ref={canvasRef} className="mb-8 block" style={{ imageRendering: 'pixelated', width: SPRITE_W * SCALE, height: SPRITE_H * SCALE }} />
-      <p className="mb-5 text-[12px] text-white sm:text-[14px]" style={pixelFont}>
-        <span ref={labelRef}>LOADING</span>
-        <span ref={dotsRef} className="inline-block w-[3ch] text-left">.</span>
-      </p>
-      <div className="flex gap-[4px] border-[3px] border-white p-[4px]">
-        {Array.from({ length: SEGMENTS }, (_, i) => (
-          <span key={i} ref={el => { segRefs.current[i] = el; }} className="block h-[14px] w-[10px] sm:h-[16px] sm:w-[13px]" style={{ background: '#262626' }} />
-        ))}
+    <div ref={overlayRef} aria-hidden="true" className="absolute inset-0 z-30 flex items-center justify-center bg-[#0d0d0d] px-6">
+      <div ref={cardRef} className="flex flex-col items-center text-center">
+        <p className="text-[10px] tracking-[0.2em] text-white/45 sm:text-[12px]" style={pixelFont}>STAGE 2</p>
+        <h2 className="mt-5 text-[26px] text-white sm:text-[40px]" style={pixelFont}>INTERESTS</h2>
+        <div className="mt-9 flex items-center gap-5">
+          <canvas ref={canvasRef} className="block" style={{ imageRendering: 'pixelated', width: SPRITE_W * SCALE, height: SPRITE_H * SCALE }} />
+          <span className="text-[16px] text-white sm:text-[20px]" style={pixelFont}>x 6</span>
+        </div>
+        <p className="mt-8 text-[9px] text-white/45 sm:text-[10px]" style={pixelFont}>FIND ALL SIX</p>
+        <p ref={promptRef} className="mt-3 animate-pulse text-[9px] text-white/70 sm:text-[10px]" style={pixelFont}>SCROLL TO START</p>
       </div>
-      <p className="mt-6 text-[9px] text-white/40 sm:text-[10px]" style={pixelFont}>STAGE 2 - INTERESTS</p>
     </div>
   );
 });

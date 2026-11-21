@@ -123,6 +123,38 @@ function drawGrid(ctx: CanvasRenderingContext2D, grid: string[], pal: Record<str
   }
 }
 
+const PHOTO = 3;
+const MUSIC = 4;
+const P_FLASH = 260;
+const P_CARD = 720;
+const P_END = 1400;
+const M_END = 1700;
+
+const CAMERA = [
+  '...OOOO.........',
+  '.OOOOOOOOOOOOOO.',
+  'OKKKKKKKKKKKKKKO',
+  'OKWWKKKKOOOKKKKO',
+  'OKKKKKKOLLLOKKKO',
+  'OKKKKKOLLWLLOKKO',
+  'OKKKKKOLLLLLOKKO',
+  'OKKKKKKOLLLOKKKO',
+  'OKKKKKKKOOOKKKKO',
+  '.OOOOOOOOOOOOOO.',
+];
+const CAMERA_PAL: Record<string, string> = { O: '#141414', K: '#3d3b38', W: '#fbfaf7', L: '#6aa7d8' };
+
+const NOTE = [
+  '...XXXX',
+  '...X..X',
+  '...X..X',
+  '...X...',
+  '.XXX...',
+  'XXXX...',
+  'XXXX...',
+  '.XX....',
+];
+
 type Arc = { xa: number; xb: number; ha: number; hb: number; peak: number };
 type Column = { x: number; h: number };
 
@@ -331,6 +363,10 @@ export default function Interests() {
     let slimeX = 0;
     let atkX = 0;
     let slashT0 = NaN;
+    let photoT0 = NaN;
+    let musicT0 = NaN;
+    let camD = 60;
+    let landX = 0;
     let locked = false;
     let lockTimer = 0;
     let camAtk = 0;
@@ -341,6 +377,9 @@ export default function Interests() {
 
     const blockBottom = () => groundY - jumpH - (SPRITE_H - HEAD_TOP_ROW) * scale;
     const chestH = () => CHEST_SHUT.length * slimePx;
+    const camPx = () => (mobile ? 3 : 4);
+    const tripodH = () => (mobile ? 26 : 40);
+    const camTop = () => groundY - tripodH() - CAMERA.length * camPx();
 
     const pathAt = (wx: number) => {
       let h = 0;
@@ -357,6 +396,7 @@ export default function Interests() {
 
     const floorAt = (wx: number) => {
       if (wx > pitA && wx < pitB) return -1;
+      if (Math.abs(wx - blocks[MUSIC]) < blockSize / 2) return blockSize;
       for (const c of columns) if (wx >= c.x && wx < c.x + step) return c.h;
       return 0;
     };
@@ -402,7 +442,7 @@ export default function Interests() {
       const descEnd = down0 + (STEPS - 1) * step;
       const b2 = descEnd + spacing * 0.55;
       blocks = [b0, b1, b2, b2 + spacing, b2 + spacing * 2];
-      slimeX = blocks[blocks.length - 1] + spacing * 1.05;
+      slimeX = blocks[blocks.length - 1] + spacing * 1.05 + blockSize * 2;
       const spriteW = SPRITE_W * scale;
       const slimeW = SLIME_IDLE[0].length * slimePx;
       atkX = slimeX - (spriteW / 2 + slimeW / 2 + (mobile ? 8 : 14));
@@ -427,7 +467,12 @@ export default function Interests() {
         const D = down0 + j * step;
         arcs.push({ xa: D - step * 0.5, xb: D + step * 0.5, ha: (STEPS - j) * step, hb: (STEPS - 1 - j) * step, peak: step * 0.35 });
       }
-      blocks.slice(2).forEach(bx => arcs.push({ xa: bx - reach, xb: bx + reach, ha: 0, hb: 0, peak: jumpH }));
+      arcs.push({ xa: blocks[2] - reach, xb: blocks[2] + reach, ha: 0, hb: 0, peak: jumpH });
+      const nx = blocks[MUSIC];
+      landX = nx + blockSize * 3.2;
+      arcs.push({ xa: nx - blockSize * 1.3, xb: nx - blockSize * 0.15, ha: 0, hb: blockSize, peak: blockSize * 0.5 });
+      arcs.push({ xa: nx - blockSize * 0.15, xb: landX, ha: blockSize, hb: 0, peak: jumpH * 1.9 });
+      camD = SPRITE_W * scale * 1.8;
       arcs.sort((a, b) => a.xa - b.xa);
 
       coins = [];
@@ -465,7 +510,7 @@ export default function Interests() {
 
       const bTop = blockBottom() - blockSize;
       ITEMS.forEach((item, i) => {
-        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : bTop;
+        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : i === PHOTO ? camTop() - 10 : i === MUSIC ? groundY - blockSize - 10 : bTop;
         const el = cardRefs.current[i];
         if (!el) return;
         const availH = Math.min(anchorTop[i], bTop + (mobile ? 30 : 50)) - 26 - (mobile ? 96 : 116);
@@ -580,6 +625,113 @@ export default function Interests() {
         }
         ctx.globalAlpha = 1;
       }
+    };
+
+    const drawCamera = (sx: number, t: number) => {
+      const px = camPx();
+      const cw = CAMERA[0].length * px;
+      const top = camTop();
+      const legTop = top + CAMERA.length * px;
+      ctx.fillStyle = '#141414';
+      const legs = [-cw * 0.32, 0, cw * 0.32];
+      legs.forEach(off => {
+        const steps = Math.ceil(tripodH() / px);
+        for (let i = 0; i < steps; i++) {
+          const x = sx + (off * i) / steps;
+          ctx.fillRect(Math.round(x - px / 2), Math.round(legTop + i * px), px, px);
+        }
+      });
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(Math.round(sx - cw * 0.4), groundY - 2, Math.round(cw * 0.8), 4);
+      drawGrid(ctx, CAMERA, CAMERA_PAL, sx - cw / 2, top, px);
+      if (t >= P_FLASH - 20 && t < P_FLASH + 200 && !reduce) {
+        const u = (t - P_FLASH + 20) / 220;
+        const r = Math.round((mobile ? 18 : 30) * Math.sin(u * Math.PI));
+        const lx = sx - cw / 2 + 9.5 * px;
+        const ly = top + 5.5 * px;
+        ctx.fillStyle = '#fff6c9';
+        ctx.fillRect(Math.round(lx - px / 2), Math.round(ly - r), px, r * 2);
+        ctx.fillRect(Math.round(lx - r), Math.round(ly - px / 2), r * 2, px);
+        ctx.fillRect(Math.round(lx - px * 1.5), Math.round(ly - px * 1.5), px * 3, px * 3);
+      }
+      if (t >= P_FLASH + 60 && t < P_CARD + 300) {
+        const u = clamp01((t - P_FLASH - 60) / 420);
+        const pw = 10 * px;
+        const ph = 12 * px;
+        const py = top - u * (mobile ? 46 : 70) - ph * Math.min(1, u * 3) + ph;
+        ctx.globalAlpha = 1 - smooth((t - P_CARD) / 300);
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(Math.round(sx - pw / 2 - 2), Math.round(py - 2), pw + 4, ph + 4);
+        ctx.fillStyle = '#fbfaf7';
+        ctx.fillRect(Math.round(sx - pw / 2), Math.round(py), pw, ph);
+        ctx.fillStyle = '#3d3b38';
+        ctx.fillRect(Math.round(sx - pw / 2 + px), Math.round(py + px), pw - px * 2, ph - px * 4);
+        ctx.fillStyle = '#6aa7d8';
+        ctx.fillRect(Math.round(sx - pw / 2 + px), Math.round(py + px), pw - px * 2, Math.round((ph - px * 4) * 0.45));
+        ctx.globalAlpha = 1;
+      }
+    };
+
+    const drawBrackets = (kx: number, kTop: number, t: number) => {
+      if (t < 0 || t > P_CARD || reduce) return;
+      const spriteW = SPRITE_W * scale;
+      const spriteH = SPRITE_H * scale;
+      const z = 1.15 + 0.9 * (1 - smooth(t / P_FLASH));
+      const w = spriteW * z;
+      const h = spriteH * z;
+      const cx = kx;
+      const cy = kTop + spriteH / 2;
+      const len = Math.round(Math.min(w, h) * 0.28);
+      const th = mobile ? 2 : 3;
+      ctx.globalAlpha = t < P_FLASH ? 1 : 1 - (t - P_FLASH) / (P_CARD - P_FLASH);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
+        const x = Math.round(cx + (sx * w) / 2);
+        const y = Math.round(cy + (sy * h) / 2);
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(x - (sx > 0 ? len : 0) + 1, y - (sy > 0 ? th : 0) + 1, len, th);
+        ctx.fillRect(x - (sx > 0 ? th : 0) + 1, y - (sy > 0 ? len : 0) + 1, th, len);
+        ctx.fillStyle = '#fbfaf7';
+        ctx.fillRect(x - (sx > 0 ? len : 0), y - (sy > 0 ? th : 0), len, th);
+        ctx.fillRect(x - (sx > 0 ? th : 0), y - (sy > 0 ? len : 0), th, len);
+      });
+      if (t < P_FLASH && Math.floor(t / 120) % 2 === 0) {
+        ctx.fillStyle = '#b23a3a';
+        ctx.fillRect(Math.round(cx - w / 2 + th * 3), Math.round(cy - h / 2 + th * 3), th * 2, th * 2);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const drawNoteBlock = (sx: number, squash: number) => {
+      const s0 = blockSize;
+      const sq = Math.round(squash * s0 * 0.28);
+      const w = s0 + sq;
+      const h = s0 - sq;
+      const x = Math.round(sx - w / 2);
+      const y = groundY - h;
+      const b = mobile ? 3 : 4;
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(x - 2, y - 2, w + 4, h + 2);
+      ctx.fillStyle = '#fbfaf7';
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#d8d3c9';
+      ctx.fillRect(x, y + h - b, w, b);
+      ctx.fillRect(x + w - b, y, b, h);
+      const gp = mobile ? 3 : 4;
+      drawGrid(ctx, NOTE, { X: '#141414' }, sx - (NOTE[0].length * gp) / 2, y + h / 2 - (NOTE.length * gp) / 2, gp);
+    };
+
+    const drawNotes = (sx: number, t: number) => {
+      if (t < 0 || t > M_END || reduce) return;
+      const gp = mobile ? 2 : 3;
+      for (let i = 0; i < 6; i++) {
+        const u = (t - i * 110) / 1000;
+        if (u <= 0 || u >= 1) continue;
+        const x = sx + (i - 2.5) * blockSize * 0.32 + Math.sin(u * 7 + i) * 9;
+        const y = groundY - blockSize - 12 - u * (mobile ? 110 : 170);
+        ctx.globalAlpha = 1 - u;
+        drawGrid(ctx, NOTE, { X: i % 2 ? '#141414' : '#fbfaf7' }, x, y, gp);
+      }
+      ctx.globalAlpha = 1;
     };
 
     const drawChest = (sx: number, k: number) => {
@@ -794,7 +946,13 @@ export default function Interests() {
       const knock = sinceHit >= 0 ? (mobile ? 14 : 26) * smooth(sinceHit / 160) : 0;
       const slimeSX = slimeX - cam;
       const slimeAnim = killK < 1 && slimeSX > -100 && slimeSX < W + 100;
-      const animating = !reduce && (playing || slimeAnim);
+      if (charWX >= blocks[PHOTO] - camD) { if (Number.isNaN(photoT0)) photoT0 = now; } else photoT0 = NaN;
+      const photoT = Number.isNaN(photoT0) ? -1 : reduce ? P_END : now - photoT0;
+      const launchX = blocks[MUSIC] - blockSize * 0.15;
+      if (charWX >= launchX) { if (Number.isNaN(musicT0)) musicT0 = now; } else musicT0 = NaN;
+      const musicT = Number.isNaN(musicT0) ? -1 : now - musicT0;
+      const sideAnim = (photoT >= 0 && photoT < P_END) || (musicT >= 0 && musicT < M_END);
+      const animating = !reduce && (playing || slimeAnim || sideAnim);
       const key = `${run}|${moving}|${playing}`;
       if (key === lastKey) {
         if (!animating) return;
@@ -835,6 +993,7 @@ export default function Interests() {
       let active = -1;
       const bTop = blockBottom() - blockSize;
       blocks.forEach((bx, i) => {
+        if (i >= PHOTO) return;
         const d = charWX - bx;
         const hit = d >= 0;
         if (hit) { hits++; active = i; }
@@ -867,6 +1026,17 @@ export default function Interests() {
         }
       });
 
+      const camSX = blocks[PHOTO] - cam;
+      if (camSX > -100 && camSX < W + 100) drawCamera(camSX, photoT);
+      if (photoT >= P_FLASH) { hits++; active = PHOTO; }
+      const noteSX = blocks[MUSIC] - cam;
+      if (noteSX > -100 && noteSX < W + 100) {
+        const n0 = blocks[MUSIC] - blockSize * 0.6;
+        const squash = charWX > n0 && charWX < launchX + blockSize * 0.3 ? Math.sin(((charWX - n0) / (launchX + blockSize * 0.3 - n0)) * Math.PI) : 0;
+        drawNoteBlock(noteSX, squash);
+        drawNotes(noteSX, musicT);
+      }
+      if (charWX >= launchX) { hits++; active = MUSIC; }
       if (slimeSX > -120 && slimeSX < W + 120) {
         drawSlime(slimeSX + knock, now, killK, sinceHit >= 0 && killK <= 0);
         drawChest(slimeSX + knock, killK);
@@ -994,6 +1164,7 @@ export default function Interests() {
         ctx.restore();
         if (slash >= 0 && !reduce) drawSlash(kx, kTop, slash);
         if (glint >= 0) drawGlint(kx + 4.5 * scale, kTop + scale, glint);
+        if (!playing) drawBrackets(kx, kTop, photoT);
         if (sparkle >= 0 && !reduce) {
           ctx.globalAlpha = 1 - sparkle;
           drawDiamond(ctx, kx, kTop - 14 - sparkle * 34, mobile ? 3 : 4, '#141414');
@@ -1006,6 +1177,12 @@ export default function Interests() {
       } else {
         knight();
         if (towerOn) drawFlag(poleX, flagTop, now);
+      }
+      if (photoT >= P_FLASH && photoT < P_FLASH + 260 && !reduce) {
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.7 * (1 - (photoT - P_FLASH) / 260);
+        ctx.fillRect(-20, -20, W + 40, H + 40);
+        ctx.globalAlpha = 1;
       }
       if (sinceHit >= 0 && sinceHit < 300) drawImpact(slimeSX + knock, groundY - SLIME_IDLE.length * slimePx * 0.5, sinceHit);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1029,8 +1206,14 @@ export default function Interests() {
           return;
         }
         const ax = i === LOOT ? slimeX : blocks[i];
-        const d = i === LOOT ? (killK - 0.62) * 220 : charWX - ax;
-        const k = smooth(d / 55) * (i === LOOT ? 1 : 1 - smooth((d - spacing * 0.55) / 90));
+        let k: number;
+        if (i === LOOT) k = smooth(((killK - 0.62) * 220) / 55);
+        else if (i === PHOTO) k = smooth((photoT - P_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
+        else if (i === MUSIC) k = smooth((charWX - landX + 30) / 55) * (1 - smooth((charWX - (atkX - 60)) / 60));
+        else {
+          const d = charWX - ax;
+          k = smooth(d / 55) * (1 - smooth((d - spacing * 0.55) / 90));
+        }
         const imgW = cardW[i] ?? 0;
         const half = imgW / 2 + 6;
         const cx = Math.max(half + 12, Math.min(W - half - 12, ax - cam));
@@ -1055,7 +1238,7 @@ export default function Interests() {
         const p = sectionProgress(top, height, y);
         const travelled = p * (gateLen + runLen + endLen);
         const g = clamp01(travelled / gateLen);
-        gateRef.current?.update(g, performance.now() - lastScroll < 150, y);
+        gateRef.current?.update(g, performance.now() - lastScroll < 150, y, charX, groundY - SPRITE_H * scale * 0.5);
         draw(y, Math.max(0, travelled - gateLen));
         if (partying) requestFrame();
       },
