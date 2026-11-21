@@ -956,30 +956,38 @@ export default function Interests() {
       const baseY = by + 4 * px;
       const tipX = baseX + px;
       const tipY = baseY - lift * px * 14;
+      const span = baseY - tipY;
       if (lift > 0.02) {
-        const strand = (n: number, col: string, grow: number) => {
-          ctx.fillStyle = col;
-          for (let y = tipY; y <= baseY; y += px) {
-            const f = (y - tipY) / Math.max(1, baseY - tipY);
-            const wob = Math.sin(f * 5 + n * 1.3 + (live ? now / 140 : 0)) * px * 0.7 * f;
-            ctx.fillRect(Math.round(tipX + n * px * 0.9 + wob - grow), Math.round(y), px + grow * 2, px);
+        const strands = [-2.2, -1.1, 0, 1.1, 2.2];
+        strands.forEach((spread, n) => {
+          const light = n % 2 ? '#e9cf8e' : '#f6e4b0';
+          for (let y = tipY + px; y <= baseY; y += Math.max(1, px / 2)) {
+            const f = (y - tipY) / Math.max(1, span);
+            const sway = Math.sin(f * 4 + n * 1.7 + (live ? now / 160 : 0)) * px * 0.45 * f;
+            const x = tipX + spread * px * Math.pow(f, 0.8) + sway;
+            const w = Math.max(2, Math.round(px * 0.75));
+            ctx.fillStyle = '#b98f4e';
+            ctx.fillRect(Math.round(x) + w - 1, Math.round(y), 1, Math.ceil(px / 2));
+            ctx.fillStyle = light;
+            ctx.fillRect(Math.round(x), Math.round(y), w - 1, Math.ceil(px / 2));
           }
-        };
-        for (let n = -1; n <= 2; n++) strand(n, '#141414', 1);
-        for (let n = -1; n <= 2; n++) strand(n, n % 2 ? '#d4b06a' : '#f3dba0', 0);
+        });
       }
-      const sticks: [number, string, string][] = [[0, '#c9955a', '#8a5a2e'], [px * 1.6, '#b07a42', '#6e4522']];
+      const sticks: [number, string, string][] = [[-0.6, '#c9955a', '#8a5a2e'], [0.6, '#b07a42', '#6e4522']];
       sticks.forEach(([off, light, dark]) => {
-        const x1 = tipX + px * 2 + off;
-        const y1 = tipY - px * 0.5;
-        const n = 16;
-        for (let i = 0; i < n; i++) {
-          ctx.fillStyle = '#141414';
-          ctx.fillRect(Math.round(x1 + i * px * 0.7 - 1), Math.round(y1 - i * px * 0.85 - 1), px + 2, px + 2);
-        }
-        for (let i = 0; i < n; i++) {
-          ctx.fillStyle = i > n - 4 ? dark : light;
-          ctx.fillRect(Math.round(x1 + i * px * 0.7), Math.round(y1 - i * px * 0.85), px, px);
+        const n = 17;
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 0; i < n; i++) {
+            const x = tipX + px * 0.5 + i * px * 0.72 + off * px * (i / n) * 2;
+            const y = tipY + px * 0.6 - i * px * 0.86 + off * px * 0.4;
+            if (pass === 0) {
+              ctx.fillStyle = '#141414';
+              ctx.fillRect(Math.round(x - 1), Math.round(y - 1), px + 2, px + 2);
+            } else {
+              ctx.fillStyle = i > n - 4 ? dark : light;
+              ctx.fillRect(Math.round(x), Math.round(y), px, px);
+            }
+          }
         }
       });
       if (live && t > N_LIFT - 80 && t < N_LIFT + 420) {
