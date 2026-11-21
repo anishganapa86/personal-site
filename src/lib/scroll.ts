@@ -126,6 +126,24 @@ export function lockScroll(locked: boolean) {
   if (lenis) { if (on) lenis.stop(); else lenis.start(); }
 }
 
+const swallow = (e: Event) => {
+  if (e instanceof KeyboardEvent && !['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+};
+
+export function pauseScroll(on: boolean) {
+  const opts = { passive: false, capture: true } as const;
+  if (on) {
+    lenis?.stop();
+    window.addEventListener('wheel', swallow, opts);
+    window.addEventListener('keydown', swallow, opts);
+  } else {
+    window.removeEventListener('wheel', swallow, opts);
+    window.removeEventListener('keydown', swallow, opts);
+    if (lockCount === 0) lenis?.start();
+  }
+}
+
 export function sectionProgress(top: number, height: number, y: number) {
   const total = Math.max(1, height - viewport.h);
   return Math.max(0, Math.min(1, (y - top) / total));

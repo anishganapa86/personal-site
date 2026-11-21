@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
-import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, requestFrame } from '../lib/scroll';
+import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame } from '../lib/scroll';
 import LoadingGate, { type GateHandle } from './LoadingGate';
 
 type Item = {
@@ -39,11 +39,18 @@ const HOP = 700;
 const REST = 420;
 const CYCLE = (HOP + REST) * 2;
 const STEPS = 3;
-const WIND_MS = 140;
-const SWEEP_MS = 240;
-const FADE_MS = 200;
-const HIT_MS = 300;
-const KILL_MS = 1500;
+const ANTIC = 340;
+const LUNGE = 90;
+const SWEEP_MS = 110;
+const LINGER = 90;
+const FADE_MS = 170;
+const HIT = ANTIC + LUNGE;
+const STUN = 260;
+const SHAKE = 300;
+const RET0 = 640;
+const RET1 = 900;
+const LOCK_MS = 680;
+const KILL_MS = 1300;
 
 const smooth = (t: number) => {
   const c = Math.max(0, Math.min(1, t));
@@ -324,6 +331,10 @@ export default function Interests() {
     let slimeX = 0;
     let atkX = 0;
     let slashT0 = NaN;
+    let locked = false;
+    let lockTimer = 0;
+    let camAtk = 0;
+    let holdLen = 0;
     let slimePx = 4;
     const cardW: number[] = [];
     const anchorTop: number[] = [];
@@ -430,7 +441,9 @@ export default function Interests() {
 
       camEnd = slimeX - charX + spacing * 0.75;
       gateLen = viewport.h * 0.3;
-      runLen = camEnd * 1.1;
+      camAtk = atkX - charX;
+      holdLen = viewport.h * 0.45;
+      runLen = camEnd * 1.1 + holdLen;
       endLen = viewport.h * 0.2;
       endX = camEnd + W * 0.7;
       towerW = mobile ? 140 : 190;
@@ -533,9 +546,13 @@ export default function Interests() {
       });
     };
 
-    const drawSlime = (sx: number, now: number, k: number) => {
+    const drawSlime = (sx: number, now: number, k: number, stunned: boolean) => {
       const gw = SLIME_IDLE[0].length * slimePx;
       const gh = SLIME_IDLE.length * slimePx;
+      if (k <= 0 && stunned) {
+        drawGrid(ctx, Math.floor(now / 50) % 2 ? SLIME_SQUASH : SLIME_IDLE, FLASH_PAL, sx - gw / 2, groundY - gh, slimePx);
+        return;
+      }
       if (k <= 0) {
         const t = reduce ? 0 : now / 340;
         const squash = Math.floor(t) % 2 === 1;
@@ -588,33 +605,34 @@ export default function Interests() {
       const spriteH = SPRITE_H * scale;
       const px = Math.max(3, Math.round(scale * 0.8));
       const snap = (v: number) => Math.round(v / px) * px;
-      const cx = kx + spriteW * 0.3;
+      const cx = kx + spriteW * 0.35;
       const cy = kTop + spriteH * 0.55;
-      const rx = spriteW * 1.2;
-      const ry = spriteH * 0.24;
+      const rx = spriteW * 2.1;
+      const ry = spriteH * 0.34;
       const sw = clamp01(t / SWEEP_MS);
-      const fade = clamp01((t - SWEEP_MS) / FADE_MS);
-      const a0 = -Math.PI * 0.72;
-      const a1 = Math.PI * 0.22;
+      const fade = clamp01((t - SWEEP_MS - LINGER) / FADE_MS);
+      const a0 = -Math.PI * 0.8;
+      const a1 = Math.PI * 0.3;
       const head = a0 + (a1 - a0) * sw;
-      const tail = fade > 0 ? head - 2.3 * (1 - fade) : Math.max(a0, head - 2.3);
-      const n = 34;
-      for (let pass = 0; pass < 2; pass++) {
-        ctx.fillStyle = pass === 0 ? '#141414' : '#fbfaf7';
-        const o = pass === 0 ? px * 0.6 : 0;
+      const tail = fade > 0 ? head - 2.6 * (1 - fade) : Math.max(a0, head - 2.6);
+      const n = 48;
+      const layers: [string, number, number][] = [['#141414', px * 0.7, 0.45], ['#9fd8ff', 0, 0.9], ['#fbfaf7', 0, 1]];
+      layers.forEach(([color, off, alpha], li) => {
+        ctx.fillStyle = color;
         for (let i = 0; i <= n; i++) {
           const w = i / n;
           const a = tail + (head - tail) * w;
           const x = snap(cx + Math.cos(a) * rx);
           const y = snap(cy + Math.sin(a) * ry);
-          const thick = w > 0.75 ? 4 : w > 0.5 ? 3 : w > 0.25 ? 2 : 1;
-          ctx.globalAlpha = (0.15 + 0.85 * w) * (1 - fade * 0.75) * (pass === 0 ? 0.45 : 1);
-          for (let r = 0; r < thick; r++) ctx.fillRect(x + o, y - r * px + o, px, px);
+          const full = w > 0.8 ? 6 : w > 0.6 ? 5 : w > 0.4 ? 4 : w > 0.2 ? 2 : 1;
+          const thick = li === 2 ? Math.max(1, full - 2) : full;
+          ctx.globalAlpha = (0.15 + 0.85 * w) * (1 - fade) * alpha;
+          for (let r = 0; r < thick; r++) ctx.fillRect(x + off, y - r * px + off + (li === 2 ? -px : 0), px, px);
         }
-      }
+      });
       ctx.globalAlpha = 1;
       if (fade < 1) {
-        const len = Math.round(spriteW * 0.55 * (0.4 + 0.6 * sw));
+        const len = Math.round(spriteW * 0.75);
         const bx = Math.round(kx + spriteW * 0.32);
         const by = Math.round(kTop + 10 * scale);
         ctx.fillStyle = '#141414';
@@ -623,6 +641,59 @@ export default function Interests() {
         ctx.fillRect(bx, by, len, scale);
         ctx.fillStyle = '#8b867d';
         ctx.fillRect(bx - scale, by - scale, scale, scale * 3);
+      }
+    };
+
+    const drawGlint = (x: number, y: number, u: number) => {
+      const px = mobile ? 2 : 3;
+      const r = Math.round((mobile ? 6 : 10) * Math.sin(u * Math.PI));
+      ctx.fillStyle = '#fbfaf7';
+      ctx.fillRect(Math.round(x - px / 2), Math.round(y - r), px, r * 2);
+      ctx.fillRect(Math.round(x - r), Math.round(y - px / 2), r * 2, px);
+      ctx.fillRect(Math.round(x - px), Math.round(y - px), px * 2, px * 2);
+    };
+
+    const drawSpeedLines = (kx: number, kTop: number, u: number) => {
+      const spriteH = SPRITE_H * scale;
+      ctx.fillStyle = '#fbfaf7';
+      for (let i = 0; i < 9; i++) {
+        const y = Math.round(kTop + spriteH * (0.1 + (i * 0.37) % 0.85));
+        const len = (mobile ? 50 : 90) * (0.5 + ((i * 0.61) % 0.5));
+        const x = kx - len - 10 - (i % 3) * 14 - u * 40;
+        ctx.globalAlpha = (1 - u) * 0.85;
+        ctx.fillRect(Math.round(x), y, Math.round(len), i % 2 ? 2 : 3);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const drawImpact = (sx: number, cy: number, t: number) => {
+      if (t < 60) {
+        ctx.fillStyle = 'rgba(20,20,20,0.9)';
+        ctx.fillRect(-20, -20, W + 40, H + 40);
+        const gw = SLIME_IDLE[0].length * slimePx;
+        const gh = SLIME_IDLE.length * slimePx;
+        drawGrid(ctx, SLIME_SQUASH, { O: '#fbfaf7', G: '#fbfaf7', H: '#fbfaf7', D: '#fbfaf7', K: '#141414' }, sx - gw / 2, groundY - gh, slimePx);
+        ctx.fillStyle = '#fbfaf7';
+        const span = Math.min(W * 0.45, 520);
+        for (let i = -span; i < span; i += 4) ctx.fillRect(Math.round(sx + i), Math.round(cy - i * 0.12), 4, i > -span * 0.6 && i < span * 0.6 ? 4 : 2);
+      } else if (t < 140) {
+        ctx.fillStyle = '#fbfaf7';
+        ctx.globalAlpha = 0.75 * (1 - (t - 60) / 80);
+        ctx.fillRect(-20, -20, W + 40, H + 40);
+        ctx.globalAlpha = 1;
+      }
+      if (t < 300) {
+        const u = t / 300;
+        ctx.fillStyle = '#fbfaf7';
+        ctx.globalAlpha = 1 - u;
+        const px = mobile ? 3 : 4;
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2 + 0.2;
+          const r0 = (mobile ? 30 : 46) + u * (mobile ? 40 : 70);
+          const r1 = r0 + (mobile ? 30 : 56) * (1 - u) + 8;
+          for (let r = r0; r < r1; r += px) ctx.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * 0.75), px, px);
+        }
+        ctx.globalAlpha = 1;
       }
     };
 
@@ -691,16 +762,36 @@ export default function Interests() {
       const rectTop = top - y;
       if (rectTop > viewport.h || rectTop + height < 0) return;
       const e = clamp01((run - runLen) / endLen);
-      const cam = Math.min(1, run / runLen) * camEnd;
+      const r1 = camAtk * 1.1;
+      const cam = run < r1 ? run / 1.1 : run < r1 + holdLen ? camAtk : Math.min(camEnd, camAtk + (run - r1 - holdLen) / 1.1);
       const charWX = cam + charX;
       const now = performance.now();
       const moving = now - lastScroll < 150;
       if (e > 0) { if (Number.isNaN(t0)) t0 = now; } else t0 = NaN;
       const playing = !Number.isNaN(t0);
       const el = !playing ? -1 : reduce ? T_LOOP + HOP + REST / 2 : now - t0;
-      if (charWX >= atkX) { if (Number.isNaN(slashT0)) slashT0 = now; } else slashT0 = NaN;
+      if (charWX >= atkX - 0.5) {
+        if (Number.isNaN(slashT0)) {
+          slashT0 = now;
+          if (!touch && !reduce && !locked) {
+            locked = true;
+            pauseScroll(true);
+            lockTimer = window.setTimeout(() => { locked = false; pauseScroll(false); }, LOCK_MS);
+          }
+        }
+      } else slashT0 = NaN;
       const sinceAtk = Number.isNaN(slashT0) ? -1 : now - slashT0;
-      const killK = sinceAtk < 0 ? 0 : reduce ? 1 : clamp01((sinceAtk - HIT_MS) / KILL_MS);
+      const killK = sinceAtk < 0 ? 0 : reduce ? 1 : clamp01((sinceAtk - HIT - STUN) / KILL_MS);
+      const anime = !reduce && sinceAtk >= 0;
+      const sinceHit = anime ? sinceAtk - HIT : -1;
+      let shakeX = 0;
+      let shakeY = 0;
+      if (sinceHit >= 0 && sinceHit < SHAKE) {
+        const amp = (1 - sinceHit / SHAKE) * (mobile ? 5 : 9);
+        shakeX = Math.round((Math.random() * 2 - 1) * amp);
+        shakeY = Math.round((Math.random() * 2 - 1) * amp * 0.6);
+      }
+      const knock = sinceHit >= 0 ? (mobile ? 14 : 26) * smooth(sinceHit / 160) : 0;
       const slimeSX = slimeX - cam;
       const slimeAnim = killK < 1 && slimeSX > -100 && slimeSX < W + 100;
       const animating = !reduce && (playing || slimeAnim);
@@ -713,9 +804,9 @@ export default function Interests() {
       lastKey = key;
       partying = animating;
 
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, dpr * shakeX, dpr * shakeY);
       ctx.fillStyle = SKY;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(-20, -20, W + 40, H + 40);
 
       const poleX = endX - cam;
       const zc = smooth((el - T_ZOOM) / (T_LOOP - T_ZOOM));
@@ -777,8 +868,8 @@ export default function Interests() {
       });
 
       if (slimeSX > -120 && slimeSX < W + 120) {
-        drawSlime(slimeSX, now, killK);
-        drawChest(slimeSX, killK);
+        drawSlime(slimeSX + knock, now, killK, sinceHit >= 0 && killK <= 0);
+        drawChest(slimeSX + knock, killK);
       }
       if (killK >= 0.3) { hits++; active = LOOT; }
 
@@ -799,6 +890,8 @@ export default function Interests() {
       let inFront = false;
       let sparkle = -1;
       let slash = -1;
+      let glint = -1;
+      let lunge = -1;
       let frame: FrameName = 'idle';
       if (playing) {
         shadowY = groundY;
@@ -851,12 +944,32 @@ export default function Interests() {
           if (lift > 0) frame = 'jump';
         }
       } else {
-        const swinging = !reduce && sinceAtk >= 0 && sinceAtk < WIND_MS + SWEEP_MS + FADE_MS;
         if (path.air) frame = 'jump';
-        else if (swinging && sinceAtk < WIND_MS) frame = 'jump';
-        else if (swinging) frame = 'idle';
         else if (moving) frame = Math.floor(charWX / 22) % 2 === 0 ? 'run1' : 'run2';
-        if (swinging && sinceAtk >= WIND_MS) slash = sinceAtk - WIND_MS;
+        if (anime && sinceAtk < RET1) {
+          const back = -spriteW * 0.22;
+          const fwd = spriteW * 0.75;
+          if (sinceAtk < ANTIC) {
+            kx += back * smooth(sinceAtk / ANTIC);
+            frame = 'jump';
+            if (sinceAtk > ANTIC - 170) glint = (sinceAtk - (ANTIC - 170)) / 170;
+          } else if (sinceAtk < HIT) {
+            const u = (sinceAtk - ANTIC) / LUNGE;
+            kx += back + (fwd - back) * u * u;
+            frame = 'idle';
+            lunge = u;
+          } else if (sinceAtk < RET0) {
+            kx += fwd;
+            frame = 'idle';
+          } else {
+            const u = smooth((sinceAtk - RET0) / (RET1 - RET0));
+            kx += fwd * (1 - u);
+            frame = Math.floor(sinceAtk / 90) % 2 ? 'run1' : 'run2';
+            dir = u < 1 ? -1 : 1;
+          }
+          if (sinceAtk >= ANTIC) slash = sinceAtk - ANTIC;
+          shadowK = 1;
+        }
       }
 
       const towerOn = poleX < W + towerW * 2;
@@ -866,12 +979,21 @@ export default function Interests() {
           ctx.fillStyle = 'rgba(0,0,0,0.25)';
           ctx.fillRect(Math.round(kx - shadowW / 2), shadowY - 2, Math.round(shadowW), 4);
         }
+        if (lunge >= 0) {
+          drawSpeedLines(kx, kTop, lunge);
+          for (let g = 3; g >= 1; g--) {
+            ctx.globalAlpha = 0.12 * (4 - g);
+            drawSprite(ctx, 'idle', kx - spriteW / 2 - g * spriteW * 0.32, kTop, scale);
+          }
+          ctx.globalAlpha = 1;
+        }
         ctx.save();
         ctx.translate(Math.round(kx), 0);
         ctx.scale(dir, 1);
         drawSprite(ctx, frame, -spriteW / 2, kTop, scale);
         ctx.restore();
         if (slash >= 0 && !reduce) drawSlash(kx, kTop, slash);
+        if (glint >= 0) drawGlint(kx + 4.5 * scale, kTop + scale, glint);
         if (sparkle >= 0 && !reduce) {
           ctx.globalAlpha = 1 - sparkle;
           drawDiamond(ctx, kx, kTop - 14 - sparkle * 34, mobile ? 3 : 4, '#141414');
@@ -885,6 +1007,7 @@ export default function Interests() {
         knight();
         if (towerOn) drawFlag(poleX, flagTop, now);
       }
+      if (sinceHit >= 0 && sinceHit < 300) drawImpact(slimeSX + knock, groundY - SLIME_IDLE.length * slimePx * 0.5, sinceHit);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const cardFade = 1 - smooth(el / 300);
@@ -940,6 +1063,8 @@ export default function Interests() {
     return () => {
       unsub();
       clearTimeout(idleTimer);
+      clearTimeout(lockTimer);
+      if (locked) pauseScroll(false);
     };
   }, []);
 
