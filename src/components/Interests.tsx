@@ -12,15 +12,28 @@ type Item = {
   label: string;
   sublabel: string;
   ratio: number;
+  more?: { src: string; alt: string }[];
 };
 
 const ITEMS: Item[] = [
   { id: 'lego', num: '01', img: '/interest-lego.webp', alt: 'Lego collection', label: 'Lego', sublabel: 'Building & collecting', ratio: 4 / 5 },
-  { id: 'noodles', num: '02', img: '/interest-noodles.webp', alt: 'Hotpot noodle dish', label: 'Noodles', sublabel: 'Trying every dish', ratio: 1 },
-  { id: 'pc', num: '03', img: '/interest-pc.webp', alt: 'PC setup', label: 'Tech / PC', sublabel: 'Where everything gets built', ratio: 1 },
-  { id: 'photo', num: '04', img: '/interest-unlv.webp', alt: 'UNLV campus', label: 'Photography', sublabel: 'Documenting places', ratio: 3 / 4 },
+  { id: 'noodles', num: '02', img: '/interest-noodles.webp', alt: 'Hotpot noodle dish', label: 'Noodles', sublabel: 'Trying every dish', ratio: 1, more: [
+    { src: '/interest-noodles-2.webp', alt: 'Beef noodle soup with zucchini and fish cake' },
+    { src: '/interest-noodles-3.webp', alt: 'Spicy braised beef noodle soup with bok choy' },
+  ] },
+  { id: 'pc', num: '03', img: '/interest-pc.webp', alt: 'PC setup', label: 'Tech / PC', sublabel: 'Where everything gets built', ratio: 1, more: [
+    { src: '/interest-pc-2.webp', alt: 'MacBook on the desk in front of a backlit keyboard' },
+  ] },
+  { id: 'photo', num: '04', img: '/interest-unlv.webp', alt: 'UNLV campus', label: 'Photography', sublabel: 'Documenting places', ratio: 3 / 4, more: [
+    { src: '/interest-photo-2.webp', alt: 'Orange and purple sunset clouds over a building and palm trees' },
+    { src: '/interest-photo-3.webp', alt: 'Narrow city street at night with string lights in the trees' },
+  ] },
   { id: 'music', num: '05', img: '/interest-viola.webp', alt: 'Playing viola', label: 'Music', sublabel: 'Viola', ratio: 3 / 2 },
-  { id: 'games', num: '06', img: '/interest-gaming.webp', alt: 'Elden Ring screenshot', label: 'Video games', sublabel: 'Elden Ring & more', ratio: 4 / 5 },
+  { id: 'games', num: '06', img: '/interest-gaming.webp', alt: 'Elden Ring screenshot', label: 'Video games', sublabel: 'Elden Ring & more', ratio: 4 / 5, more: [
+    { src: '/interest-games-2.webp', alt: 'Expedition 33 scene on a monitor' },
+    { src: '/interest-games-3.webp', alt: 'Sekiro boss fight against Genichiro' },
+    { src: '/interest-games-4.webp', alt: 'Super Nintendo World mountain with question blocks' },
+  ] },
 ];
 
 const LOOT = ITEMS.length - 1;
@@ -318,16 +331,38 @@ function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H
   }
 }
 
+const thumbOf = (src: string) => `/thumbs${src}`;
+
 function Lightbox({ item, onClose }: { item: Item | null; onClose: () => void }) {
+  const [idx, setIdx] = useState(0);
+  const touchX = useRef<number | null>(null);
+  const shots = item ? [{ src: item.img, alt: item.alt }, ...(item.more ?? [])] : [];
+  const n = shots.length;
+  const go = useCallback((d: number) => setIdx(i => (n ? (i + d + n) % n : 0)), [n]);
+
+  useEffect(() => { setIdx(0); }, [item]);
+
   useEffect(() => {
     if (!item) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight') go(1);
+      else if (e.key === 'ArrowLeft') go(-1);
+    };
     document.addEventListener('keydown', onKey);
     lockScroll(true);
     return () => { document.removeEventListener('keydown', onKey); lockScroll(false); };
-  }, [item, onClose]);
+  }, [item, onClose, go]);
+
+  useEffect(() => {
+    if (n < 2) return;
+    const next = new Image();
+    next.src = shots[(idx + 1) % n].src;
+  }, [idx, n]);
 
   if (!item) return null;
+  const cur = shots[Math.min(idx, n - 1)];
+  const arrow = 'flex h-10 w-10 items-center justify-center border-[3px] border-black bg-white text-black shadow-[3px_3px_0_#000] transition-transform hover:-translate-y-0.5';
 
   return createPortal(
     <div
@@ -340,7 +375,28 @@ function Lightbox({ item, onClose }: { item: Item | null; onClose: () => void })
       aria-label={item.label}
     >
       <div className="relative w-full max-w-3xl">
-        <img src={item.img} alt={item.alt} decoding="async" className="block w-full border-4 border-white object-contain" style={{ maxHeight: '78vh', background: '#111', imageRendering: 'auto' }} />
+        <div
+          className="relative"
+          onTouchStart={e => { touchX.current = e.touches[0].clientX; }}
+          onTouchEnd={e => {
+            if (touchX.current === null) return;
+            const dx = e.changedTouches[0].clientX - touchX.current;
+            touchX.current = null;
+            if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
+          }}
+        >
+          <img key={cur.src} src={cur.src} alt={cur.alt} decoding="async" className="block w-full border-4 border-white object-contain" style={{ maxHeight: n > 1 ? '64vh' : '78vh', background: '#111', imageRendering: 'auto', animation: 'fadeUp 0.2s ease both' }} />
+          {n > 1 && (
+            <>
+              <button type="button" onClick={() => go(-1)} aria-label="Previous photo" className={`absolute left-3 top-1/2 -translate-y-1/2 ${arrow}`}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="square"><path d="M15 5 8 12l7 7" /></svg>
+              </button>
+              <button type="button" onClick={() => go(1)} aria-label="Next photo" className={`absolute right-3 top-1/2 -translate-y-1/2 ${arrow}`}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="square"><path d="m9 5 7 7-7 7" /></svg>
+              </button>
+            </>
+          )}
+        </div>
         <button
           type="button"
           onClick={onClose}
@@ -351,8 +407,23 @@ function Lightbox({ item, onClose }: { item: Item | null; onClose: () => void })
         </button>
         <div className="mt-4 flex items-center justify-between gap-4">
           <span className="text-[11px] text-white sm:text-[13px]" style={pixelFont}>{item.num} {item.label.toUpperCase()}</span>
-          <span className="text-[11px] uppercase tracking-[0.14em] text-white/50">{item.sublabel}</span>
+          <span className="text-[11px] uppercase tracking-[0.14em] text-white/50">{n > 1 ? `${idx + 1} / ${n}` : item.sublabel}</span>
         </div>
+        {n > 1 && (
+          <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {shots.map((sh, i) => (
+              <button
+                key={sh.src}
+                type="button"
+                onClick={() => setIdx(i)}
+                aria-label={`Photo ${i + 1}`}
+                className={`h-14 w-14 shrink-0 overflow-hidden border-[3px] transition-[opacity,transform] sm:h-16 sm:w-16 ${i === idx ? 'border-white opacity-100' : 'border-white/25 opacity-55 hover:opacity-90'}`}
+              >
+                <img src={thumbOf(sh.src)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>,
     document.body,
@@ -557,13 +628,13 @@ export default function Interests() {
         coins.push({ x: cx, h: top3 + leap.peak * 4 * u * (1 - u) + spriteH * 0.55 });
       }
 
-      camEnd = slimeX - charX + spacing * 0.75;
+      camEnd = lootX - charX + spacing * 1.2;
       gateLen = viewport.h * 0.3;
       camAtk = atkX - charX;
       holdLen = viewport.h * 0.45;
       stageHold = viewport.h * 0.35;
       runLen = camEnd * 1.1 + holdLen + stageHold;
-      endLen = viewport.h * 0.2;
+      endLen = viewport.h * 0.55;
       endX = camEnd + W * 0.7;
       towerW = mobile ? 140 : 190;
       capOver = mobile ? 14 : 20;
@@ -1642,7 +1713,7 @@ export default function Interests() {
         }
         const ax = i === LOOT ? lootX : blocks[i];
         let k: number;
-        if (i === LOOT) k = smooth((fightT - LOOT_CARD) / 250);
+        if (i === LOOT) k = smooth((fightT - LOOT_CARD) / 250) * (1 - smooth((charWX - lootX - spacing * 0.5) / 100));
         else if (i === LEGO) k = smooth((legoT - L_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
         else if (i === PC) k = smooth((pcT - PC_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
         else if (i === PHOTO) k = smooth((photoT - P_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
@@ -1725,6 +1796,9 @@ export default function Interests() {
             style={{ opacity: 0, visibility: 'hidden', transformOrigin: '50% 100%' }}
           >
             <img src={item.img} alt={item.alt} loading="lazy" decoding="async" className="block w-full object-cover" style={{ aspectRatio: String(item.ratio) }} />
+            {item.more && (
+              <span className="absolute right-2 top-2 border-2 border-[#141414] bg-white px-1.5 py-1 text-[9px] text-black sm:text-[10px]" style={pixelFont}>+{item.more.length}</span>
+            )}
             <div className="flex items-center justify-between gap-2 border-t-[3px] border-[#141414] px-2.5 py-2 sm:px-3 sm:py-2.5">
               <span className="truncate text-[9px] text-black sm:text-[10px]" style={pixelFont}>{item.num} {item.label.toUpperCase()}</span>
               <span className="shrink-0 text-[10px] text-black/45 sm:text-[11px]">{item.sublabel}</span>

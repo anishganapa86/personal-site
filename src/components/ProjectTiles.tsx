@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Reveal from './Reveal';
-import { FibroidNetwork, PharmakonCurve, ScribePlotter } from './projectVisuals';
+import { FibroidNetwork, PharmakonCurve } from './projectVisuals';
 import { ArrowUpRightIcon } from './icons';
 import { subscribe, viewport, docTop, sectionProgress, css, lockScroll } from '../lib/scroll';
 
@@ -21,6 +21,7 @@ type Project = {
   bg?: string;
   visual?: () => ReactNode;
   link?: string;
+  pos?: string;
 };
 
 const RESEARCH: Project[] = [
@@ -115,11 +116,13 @@ const BUILDS: Project[] = [
     tag: 'Hardware + ML',
     title: 'Scribe',
     subtitle: 'A 3D printer that writes in my handwriting',
-    desc: 'Turning a 3D printer into a pen plotter that writes typed text and diagrams in my own handwriting. A model trained on samples of my writing generates the strokes, and those become toolpaths the printer draws with a real pen or pencil. Right now I\'m training the handwriting model. The hardware comes after.',
+    desc: 'Turning a 3D printer into a pen plotter that writes typed text and diagrams in my own handwriting. A model trained on samples of my writing generates the strokes, and those become toolpaths the printer draws with a real pen or pencil. The first prototype mounts a pencil to the print head of a Bambu Lab printer, and the handwriting model is still in training.',
     meta: 'Independent · In progress',
     tags: ['Handwriting synthesis', '3D printing', 'G-code'],
     aspect: '4/5',
-    visual: ScribePlotter,
+    img: '/scribe-prototype.webp',
+    imgAlt: 'Scribe prototype: a pencil mounted to a Bambu Lab print head above lined paper',
+    pos: '45% 28%',
   },
   {
     id: 'hug',
@@ -152,7 +155,7 @@ function Media({ p, large = false }: { p: Project; large?: boolean }) {
           loading="lazy"
           decoding="async"
           className={`h-full w-full ${large ? '' : 'transition-transform duration-700 group-hover:scale-[1.05]'} ${contain ? 'p-3' : ''}`}
-          style={{ objectFit: contain ? 'contain' : 'cover' }}
+          style={{ objectFit: contain ? 'contain' : 'cover', objectPosition: p.pos }}
         />
       )}
     </div>
