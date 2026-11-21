@@ -71,8 +71,12 @@ const CYCLE = (HOP + REST) * 2;
 const STEPS = 3;
 const ALERT = 300;
 const FLY0 = 200;
-const ANTIC0 = 280;
-const ANTIC = 580;
+const LAND = 640;
+const HOP1 = 900;
+const CLASH = 1060;
+const RECOIL = 1320;
+const ANTIC0 = RECOIL;
+const ANTIC = 1500;
 const LUNGE = 70;
 const SWEEP_MS = 110;
 const LINGER = 90;
@@ -790,18 +794,53 @@ export default function Interests() {
 
     const slimeAt = (t: number, cam: number) => {
       const { gh } = slimeDims();
-      const spriteH = SPRITE_H * scale;
-      const hitBottom = spriteH * 0.62 - gh / 2;
-      if (t < HIT) {
-        const u = clamp01((t - FLY0) / (HIT - FLY0));
-        const e = u * u * (1.6 - 0.6 * u);
+      const sw = SPRITE_W * scale;
+      const sh = SPRITE_H * scale;
+      const top0 = groundY - gh;
+      const standX = hitWX + sw * 1.1;
+      const clashX = atkX + sw * 0.95;
+      if (t < LAND) {
+        const u = clamp01((t - FLY0) / (LAND - FLY0));
+        const e = 1 - (1 - u) * (1 - u);
         const startX = cam + W + gh * 2;
-        const x = startX + (hitWX - startX) * e;
-        const h = hitBottom * e + H * 0.2 * 4 * e * (1 - e);
-        return { x, top: groundY - gh - h, u };
+        return { x: startX + (standX - startX) * e, top: top0 - H * 0.22 * 4 * u * (1 - u), squash: false, lines: true, flash: false };
       }
+      if (t < HOP1) {
+        const u = (t - LAND) / (HOP1 - LAND);
+        const hop = Math.abs(Math.sin(u * Math.PI * 2)) * sh * 0.16;
+        return { x: standX, top: top0 - hop, squash: t - LAND < 90 || hop < 2, lines: false, flash: false };
+      }
+      if (t < CLASH) {
+        const u = (t - HOP1) / (CLASH - HOP1);
+        return { x: standX + (clashX - standX) * u * u, top: top0 - sh * 0.35 * 4 * u * (1 - u), squash: false, lines: true, flash: false };
+      }
+      if (t < RECOIL) {
+        const u = (t - CLASH) / (RECOIL - CLASH);
+        const e = 1 - (1 - u) * (1 - u);
+        return { x: clashX + (hitWX - clashX) * e, top: top0 - sh * 0.45 * 4 * u * (1 - u), squash: u > 0.9, lines: false, flash: t - CLASH < 90 };
+      }
+      if (t < HIT) return { x: hitWX, top: top0, squash: Math.floor(t / 110) % 2 === 0, lines: false, flash: false };
       const k = smooth((t - HIT) / STUN);
-      return { x: hitWX + (lootX - hitWX) * k, top: groundY - gh - hitBottom - k * (mobile ? 8 : 14), u: 1 };
+      return { x: hitWX + (lootX - hitWX) * k, top: top0 - k * (mobile ? 8 : 14), squash: false, lines: false, flash: true };
+    };
+
+    const drawClash = (x: number, y: number, t: number) => {
+      if (t < 0 || t > 260 || reduce) return;
+      const u = t / 260;
+      const px = mobile ? 3 : 4;
+      ctx.globalAlpha = 1 - u;
+      if (u < 0.25) {
+        const r = Math.round((mobile ? 10 : 16) * (1 - u * 2));
+        ctx.fillStyle = '#fff6c9';
+        ctx.fillRect(Math.round(x - r / 2), Math.round(y - r / 2), r, r);
+      }
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + 0.3;
+        const d = (mobile ? 10 : 16) + u * (mobile ? 30 : 48);
+        ctx.fillStyle = i % 2 ? '#f2c94c' : '#fbfaf7';
+        ctx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * 0.8), px, px);
+      }
+      ctx.globalAlpha = 1;
     };
 
     const drawSlimeFight = (t: number, cam: number, now: number) => {
@@ -812,20 +851,20 @@ export default function Interests() {
         const sx = sp.x - cam;
         if (t < HIT) {
           ctx.fillStyle = '#fbfaf7';
-          for (let i = 0; i < 5; i++) {
+          for (let i = 0; i < (sp.lines ? 5 : 0); i++) {
             const len = (mobile ? 24 : 40) * (0.6 + (i % 3) * 0.25);
             ctx.globalAlpha = 0.7;
             ctx.fillRect(Math.round(sx + gw / 2 + 6 + (i % 2) * 10), Math.round(sp.top + gh * (0.15 + i * 0.17)), Math.round(len), 2);
           }
           ctx.globalAlpha = 1;
-          drawGrid(ctx, sp.u < 0.12 ? SLIME_SQUASH : SLIME_IDLE, SLIME_PAL, sx - gw / 2, sp.top, slimePx);
+          drawGrid(ctx, sp.squash ? SLIME_SQUASH : SLIME_IDLE, sp.flash ? FLASH_PAL : SLIME_PAL, sx - gw / 2, sp.top, slimePx);
         } else {
           drawGrid(ctx, Math.floor(now / 45) % 2 ? SLIME_SQUASH : SLIME_IDLE, FLASH_PAL, sx - gw / 2, sp.top, slimePx);
         }
         return;
       }
       const bx = lootX - cam;
-      const by = groundY - gh / 2 - (SPRITE_H * scale * 0.62 - gh / 2) - (mobile ? 8 : 14);
+      const by = groundY - gh / 2 - (mobile ? 8 : 14);
       const u = (t - BOOM) / 520;
       if (u < 1) {
         if (u < 0.45) {
@@ -862,7 +901,7 @@ export default function Interests() {
       const ch = chestH();
       const { gh } = slimeDims();
       const sx = lootX - cam;
-      const startTop = groundY - gh / 2 - (SPRITE_H * scale * 0.62 - gh / 2) - (mobile ? 8 : 14) - ch / 2;
+      const startTop = groundY - gh / 2 - (mobile ? 8 : 14) - ch / 2;
       const restTop = groundY - ch;
       let top = restTop;
       if (t < DROP1) {
@@ -1575,6 +1614,12 @@ export default function Interests() {
       const sinceHit = anime ? sinceAtk - HIT : -1;
       let shakeX = 0;
       let shakeY = 0;
+      const sinceClash = anime ? sinceAtk - CLASH : -1;
+      if (sinceClash >= 0 && sinceClash < 180) {
+        const amp = (1 - sinceClash / 180) * (mobile ? 3 : 5);
+        shakeX = Math.round((Math.random() * 2 - 1) * amp);
+        shakeY = Math.round((Math.random() * 2 - 1) * amp * 0.6);
+      }
       if (sinceHit >= 0 && sinceHit < SHAKE) {
         const amp = (1 - sinceHit / SHAKE) * (mobile ? 5 : 9);
         shakeX = Math.round((Math.random() * 2 - 1) * amp);
@@ -1723,6 +1768,7 @@ export default function Interests() {
       let slash = -1;
       let glint = -1;
       let alert = -1;
+      let clash = -1;
       let lunge = -1;
       let frame: FrameName = 'idle';
       if (playing) {
@@ -1783,11 +1829,16 @@ export default function Interests() {
         if (anime && sinceAtk < RET1) {
           const back = -spriteW * 0.22;
           const fwd = spriteW * 0.75;
-          if (sinceAtk < ANTIC0) {
-            frame = 'idle';
+          if (sinceAtk < CLASH) {
+            frame = sinceAtk > HOP1 - 80 ? 'jump' : 'idle';
             alert = sinceAtk;
+          } else if (sinceAtk < ANTIC0) {
+            const u = (sinceAtk - CLASH) / (ANTIC0 - CLASH);
+            kx += back * smooth(u * 1.6);
+            frame = u < 0.35 ? 'jump' : 'idle';
+            clash = sinceAtk - CLASH;
           } else if (sinceAtk < ANTIC) {
-            kx += back * smooth((sinceAtk - ANTIC0) / (ANTIC - ANTIC0));
+            kx += back;
             frame = 'jump';
             alert = sinceAtk;
             if (sinceAtk > ANTIC - 170) glint = (sinceAtk - (ANTIC - 170)) / 170;
@@ -1833,6 +1884,7 @@ export default function Interests() {
         if (slash >= 0 && !reduce) drawSlash(kx, kTop, slash);
         if (glint >= 0) drawGlint(kx + 4.5 * scale, kTop + scale, glint);
         if (alert >= 0) drawAlert(kx, kTop, alert);
+        if (clash >= 0) drawClash(kx + spriteW * 0.6, kTop + spriteH * 0.45, clash);
         if (!playing) drawBrackets(kx, kTop, photoT);
         if (sparkle >= 0 && !reduce) {
           ctx.globalAlpha = 1 - sparkle;
