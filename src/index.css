@@ -39,6 +39,12 @@ body {
   filter: blur(0);
 }
 
+@media (pointer: fine) {
+  .wt-card {
+    will-change: opacity, transform, filter;
+  }
+}
+
 @media (pointer: coarse) {
   .wt-card,
   .wt-card.wt-on {
@@ -290,4 +296,8 @@ body {
 @keyframes mic-probe {
   0% { opacity: 0; }
   100% { opacity: 1; }
+}
+
+.is-scrolling .hover-lock {
+  pointer-events: none;
 }

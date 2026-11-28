@@ -164,10 +164,12 @@ function Media({ p, large = false }: { p: Project; large?: boolean }) {
 
 function Tile({ p, onOpen, aspect, className = 'max-w-[360px]' }: { p: Project; onOpen: (p: Project) => void; aspect?: string; className?: string }) {
   return (
+    <div className={`hover-lock group relative w-full ${className} transition-transform duration-500 will-change-transform hover:-translate-y-1`}>
+    <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl opacity-0 shadow-[0_24px_60px_rgba(0,0,0,0.22)] transition-opacity duration-500 group-hover:opacity-100" />
     <button
       type="button"
       onClick={() => onOpen(p)}
-      className={`group relative flex w-full ${className} flex-col overflow-hidden rounded-2xl border border-black/80 bg-[#0d0d0d] text-left shadow-[0_2px_14px_rgba(0,0,0,0.08)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_24px_60px_rgba(0,0,0,0.22)]`}
+      className="relative flex w-full flex-col overflow-hidden rounded-2xl border border-black/80 bg-[#0d0d0d] text-left shadow-[0_2px_14px_rgba(0,0,0,0.08)]"
     >
       <div className="w-full overflow-hidden" style={{ aspectRatio: aspect ?? p.aspect }}>
         <Media p={p} />
@@ -185,6 +187,7 @@ function Tile({ p, onOpen, aspect, className = 'max-w-[360px]' }: { p: Project; 
       </div>
       <span className="absolute right-3 top-3 text-[10px] tabular-nums text-black/30">{p.num}</span>
     </button>
+    </div>
   );
 }
 

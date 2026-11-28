@@ -126,7 +126,7 @@ export default function Hero() {
               aria-label={label}
               title={label}
               {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-black/15 bg-white/60 text-black backdrop-blur-sm pointer-coarse:bg-white/80 pointer-coarse:backdrop-blur-none transition-all duration-200 hover:-translate-y-0.5 hover:bg-black hover:text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-black/15 bg-white/75 text-black transition-all duration-200 hover:-translate-y-0.5 hover:bg-black hover:text-white"
             >
               <Icon size={17} />
             </a>

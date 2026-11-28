@@ -15,20 +15,29 @@ const LoadingGate = forwardRef<GateHandle>(function LoadingGate(_, ref) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const promptRef = useRef<HTMLParagraphElement>(null);
-  const state = useRef({ mask: '' });
+  const state = useRef({ mask: '', g: -1, cx: -1, cy: -1, w: 0, h: 0 });
 
   useImperativeHandle(ref, () => ({
     update: (g, cx, cy) => {
       const s = state.current;
       const overlay = overlayRef.current;
       if (!overlay) return;
+      if (!s.w) {
+        s.w = overlay.clientWidth;
+        s.h = overlay.clientHeight;
+        new ResizeObserver(() => { s.w = overlay.clientWidth; s.h = overlay.clientHeight; s.g = -1; }).observe(overlay);
+      }
+      if (g === s.g && cx === s.cx && cy === s.cy) return;
+      s.g = g;
+      s.cx = cx;
+      s.cy = cy;
 
       css(cardRef.current, 'opacity', String(1 - smooth((g - 0.34) / 0.14)));
       css(cardRef.current, 'transform', `scale(${(1 + smooth((g - 0.34) / 0.14) * 0.08).toFixed(3)})`);
       css(promptRef.current, 'visibility', g > 0.02 ? 'hidden' : 'visible');
 
       const open = smooth((g - 0.4) / 0.42);
-      const maxR = Math.hypot(overlay.clientWidth, overlay.clientHeight) + 20;
+      const maxR = Math.hypot(s.w, s.h) + 20;
       const r = Math.round((open * maxR) / 6) * 6;
       const mask = r <= 0 ? 'none' : `radial-gradient(circle at ${Math.round(cx)}px ${Math.round(cy)}px, transparent ${r}px, #000 ${r + 1}px)`;
       if (mask !== s.mask) {

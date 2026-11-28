@@ -40,12 +40,12 @@ const smooth = (t: number) => {
 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-function Specimen() {
+function Specimen({ soft = false }: { soft?: boolean }) {
   return (
     <img
-      src="/specimen.webp"
-      srcSet="/specimen-900.webp 900w, /specimen.webp 1600w"
-      sizes="(max-width: 767px) 120vw, 125vmin"
+      src={soft ? '/specimen-soft.webp' : '/specimen.webp'}
+      srcSet={soft ? undefined : '/specimen-900.webp 900w, /specimen.webp 1600w'}
+      sizes={soft ? undefined : '(max-width: 767px) 120vw, 125vmin'}
       alt=""
       decoding="async"
       draggable={false}
@@ -274,7 +274,8 @@ export default function Microscope() {
         css(captionRef.current, 'opacity', String(smooth((p - 0.02) / 0.06) * (1 - smooth((p - 0.11) / 0.04))));
         css(darkRef.current, 'opacity', String(smooth((p - 0.19) / 0.07) * (1 - exit)));
         css(discRef.current, 'transform', discScale);
-        css(clipRef.current, 'clip-path', `circle(${r.toFixed(1)}px at 50% 50%)`);
+        const contentOpacityNow = smooth((p - 0.32) / 0.12) * (1 - smooth((p - 0.82) / 0.05));
+        css(clipRef.current, 'clip-path', r < rMax - 0.5 && contentOpacityNow > 0.001 ? `circle(${r.toFixed(1)}px at 50% 50%)` : 'none');
         css(ringRef.current, 'opacity', String(ringOpacity));
         css(ringRef.current, 'transform', ringScale);
 
@@ -290,10 +291,6 @@ export default function Microscope() {
 
         const contentOpacity = smooth((p - 0.32) / 0.12) * (1 - smooth((p - 0.82) / 0.05));
         css(contentRef.current, 'opacity', String(contentOpacity));
-        if (!touch) {
-          const b = Math.round(lerp(14, 0, focus));
-          css(contentRef.current, 'filter', b > 0 ? `blur(${b}px)` : 'none');
-        }
         css(contentRef.current, 'transform', `scale(${lerp(1.25, 1, focus).toFixed(3)})`);
 
         chipRefs.current.forEach((c, i) => {
@@ -320,7 +317,7 @@ export default function Microscope() {
 
   let chip = 0;
   const chipCls = 'mic-chip inline-block rounded-full border px-3 py-1';
-  const chipStyle = (i: number) => ({ opacity: 0, '--i': i }) as CSSProperties;
+  const chipStyle = (i: number) => ({ opacity: 0, '--i': i, willChange: 'transform, opacity' }) as CSSProperties;
 
   return (
     <section id="what-i-do" ref={sectionRef} className="relative" style={{ height: 'calc(var(--vu) * 400)', zIndex: 2 }}>
@@ -334,7 +331,7 @@ export default function Microscope() {
           </div>
         </div>
 
-        <div ref={darkRef} className="mic-dark absolute inset-0 bg-[#0a0a0a]" style={{ opacity: 0 }} />
+        <div ref={darkRef} className="mic-dark absolute inset-0 bg-[#0a0a0a]" style={{ opacity: 0, willChange: 'opacity' }} />
 
         <div
           ref={ringRef}
@@ -367,8 +364,8 @@ export default function Microscope() {
                   <Specimen />
                 ) : (
                   <>
-                    <div ref={softRef} className="absolute inset-0" style={{ filter: 'blur(12px)', willChange: 'opacity' }}>
-                      <Specimen />
+                    <div ref={softRef} className="absolute inset-0" style={{ willChange: 'opacity' }}>
+                      <Specimen soft />
                     </div>
                     <div ref={sharpRef} className="absolute inset-0" style={{ opacity: 0, willChange: 'opacity' }}>
                       <Specimen />
@@ -385,7 +382,7 @@ export default function Microscope() {
           </div>
 
           <div ref={clipRef} className="mic-clip absolute inset-0 flex items-center justify-center px-6" style={{ clipPath: 'circle(0px at 50% 50%)' }}>
-            <div ref={contentRef} className="mic-content w-full max-w-[min(560px,calc(100vw-64px))] -translate-y-[4%] text-center" style={{ opacity: 0, willChange: touch ? 'transform, opacity' : 'transform, filter, opacity' }}>
+            <div ref={contentRef} className="mic-content w-full max-w-[min(560px,calc(100vw-64px))] -translate-y-[4%] text-center" style={{ opacity: 0, willChange: 'transform, opacity' }}>
               <h2 className="text-black" style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(38px, 6vw, 64px)', lineHeight: 0.95, letterSpacing: '-0.03em' }}>
                 What I do
               </h2>
@@ -417,7 +414,7 @@ export default function Microscope() {
           </div>
         </div>
 
-        <div ref={whiteRef} className="mic-white pointer-events-none absolute inset-0 bg-white" style={{ opacity: 0 }} />
+        <div ref={whiteRef} className="mic-white pointer-events-none absolute inset-0 bg-white" style={{ opacity: 0, willChange: 'opacity' }} />
 
         <div ref={hudRef} className="mic-hud pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between px-5 pb-6 font-mono text-[10px] uppercase tracking-[0.18em] text-white/65 sm:px-8 sm:pb-8" style={{ opacity: 0 }}>
           <div className="flex flex-col gap-2">
@@ -425,7 +422,7 @@ export default function Microscope() {
             <span className="flex items-center gap-2">
               Fine focus
               <span className="relative block h-[3px] w-16 overflow-hidden rounded-full bg-white/20">
-                <span ref={focusRef} className="mic-focus absolute inset-0 block origin-left bg-white" style={{ transform: 'scaleX(0)' }} />
+                <span ref={focusRef} className="mic-focus absolute inset-0 block origin-left bg-white" style={{ transform: 'scaleX(0)', willChange: 'transform' }} />
               </span>
             </span>
           </div>

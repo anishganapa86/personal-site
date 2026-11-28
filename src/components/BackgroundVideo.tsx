@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { subscribe } from '../lib/scroll';
 
 export const NOISE = `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E")`;
 const SPOT = 620;
@@ -22,11 +23,14 @@ export default function BackgroundVideo() {
     let raf = 0;
     let running = false;
 
-    const heroFade = () => Math.max(0, 1 - window.scrollY / (window.innerHeight * 0.8));
+    let vh = window.innerHeight;
+    let vw = window.innerWidth;
+    let sy = window.scrollY;
+    const heroFade = () => Math.max(0, 1 - sy / (vh * 0.8));
 
     const apply = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const w = vw;
+      const h = vh;
       const px = ((cur.x / w) - 0.5) * DRIFT;
       const py = ((cur.y / h) - 0.5) * DRIFT;
       const sx = cur.x - SPOT / 2;
@@ -66,18 +70,27 @@ export default function BackgroundVideo() {
       target.a = heroFade();
       kick();
     };
-    const onScroll = () => { target.a = heroFade(); kick(); };
+    const onScroll = (y: number) => {
+      sy = y;
+      const a = heroFade();
+      if (a === target.a && !running) return;
+      target.a = a;
+      kick();
+    };
+    const onResize = () => { vh = window.innerHeight; vw = window.innerWidth; };
     const onLeave = () => { target.a = 0; kick(); };
 
     window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const unsub = subscribe({ update: onScroll });
+    window.addEventListener('resize', onResize);
     document.documentElement.addEventListener('pointerleave', onLeave);
     apply();
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('scroll', onScroll);
+      unsub();
+      window.removeEventListener('resize', onResize);
       document.documentElement.removeEventListener('pointerleave', onLeave);
     };
   }, []);

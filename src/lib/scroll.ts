@@ -85,10 +85,25 @@ export function invalidate() {
   requestFrame();
 }
 
+let scrollingTimer = 0;
+let scrolling = false;
+function markScrolling() {
+  if (!scrolling) {
+    scrolling = true;
+    root.classList.add('is-scrolling');
+  }
+  clearTimeout(scrollingTimer);
+  scrollingTimer = window.setTimeout(() => {
+    scrolling = false;
+    root.classList.remove('is-scrolling');
+  }, 180);
+}
+
 function start() {
   if (started) return;
   started = true;
   window.addEventListener('scroll', requestFrame, { passive: true });
+  window.addEventListener('scroll', markScrolling, { passive: true });
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', invalidate);
   new ResizeObserver(invalidate).observe(document.body);
