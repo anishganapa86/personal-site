@@ -222,37 +222,6 @@ body {
   }
 }
 
-.pulse-dot {
-  position: relative;
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 9999px;
-  background: #48e39d;
-  box-shadow: 0 0 8px rgba(72, 227, 157, 0.8);
-}
-
-.pulse-dot::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: inherit;
-  border: 1px solid rgba(72, 227, 157, 0.7);
-  animation: pulseRing 2.2s ease-out infinite;
-}
-
-@keyframes pulseRing {
-  0% {
-    opacity: 0.9;
-    transform: scale(0.5);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-
-
 .mic-css :is(.mic-spec-rot, .mic-content, .mic-hud, .mic-clip) {
   will-change: transform, opacity;
 }

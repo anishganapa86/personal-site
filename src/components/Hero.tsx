@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GithubIcon, LinkedinIcon, InstagramIcon, MailIcon, ArrowUpRightIcon } from './icons';
+import { GithubIcon, LinkedinIcon, InstagramIcon, MailIcon, ResumeIcon } from './icons';
 import { GITHUB, LINKEDIN, INSTAGRAM, EMAIL, RESUME } from '../links';
 import HeroKnight from './HeroKnight';
 import PixelScene from './PixelScene';
@@ -68,6 +68,7 @@ const LINKS = [
   { label: 'LinkedIn', href: LINKEDIN, Icon: LinkedinIcon, external: true },
   { label: 'Instagram', href: INSTAGRAM, Icon: InstagramIcon, external: true },
   { label: 'Email', href: `mailto:${EMAIL}`, Icon: MailIcon, external: false },
+  { label: 'Resume', href: RESUME, Icon: ResumeIcon, external: true },
 ];
 
 export default function Hero() {
@@ -77,6 +78,8 @@ export default function Hero() {
   const cardRef = useRef<HTMLDivElement>(null);
   const letterRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const baselineRef = useRef<HTMLSpanElement>(null);
+  const sizerRef = useRef<HTMLSpanElement>(null);
+  const [nameWidth, setNameWidth] = useState<number>();
   const onLanded = useCallback(() => setLandedCount(n => n + 1), []);
 
   useEffect(() => {
@@ -84,29 +87,42 @@ export default function Hero() {
     return () => clearTimeout(fallback);
   }, []);
 
+  // Reserve the final name's width so the glass panel doesn't resize while the letters spin.
+  useEffect(() => {
+    const el = sizerRef.current;
+    if (!el) return;
+    const measure = () => setNameWidth(Math.ceil(el.getBoundingClientRect().width));
+    measure();
+    document.fonts?.ready.then(measure);
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   let letterIndex = 0;
 
   return (
     <section
-      className="relative flex min-h-[calc(var(--vu-min)*100)] flex-col px-3 pb-[92px] pt-[72px] sm:px-6 sm:pt-[80px]"
+      className="relative flex min-h-[calc(var(--vu-min)*100)] flex-col px-3 pb-[92px] pt-[72px] sm:px-6 sm:pt-[80px] lg:px-8"
       style={{ zIndex: 1 }}
     >
-      <div className="mx-auto w-full max-w-[1240px]">
+      <div className="mx-auto w-full max-w-[1240px] 2xl:max-w-none">
         <div
           ref={cardRef}
           className="hero-in relative isolate w-full overflow-hidden rounded-[22px] bg-[#2d2d69] shadow-[0_40px_90px_-40px_rgba(0,0,0,0.55)] ring-1 ring-black/10 sm:rounded-[28px]"
-          style={{ height: 'clamp(440px, calc(var(--vu-min) * 100 - 172px), 860px)' }}
+          style={{ height: 'clamp(440px, calc(var(--vu-min) * 100 - 172px), 1000px)' }}
         >
           <PixelScene className="absolute inset-0" />
 
           <div
-            className="glass hero-in absolute inset-x-3 bottom-3 z-[1] rounded-[18px] p-5 sm:inset-x-auto sm:bottom-6 sm:left-6 sm:w-[min(560px,calc(100%-48px))] sm:rounded-[22px] sm:p-7"
+            className="glass hero-in absolute inset-x-3 bottom-3 z-[1] rounded-[18px] p-5 sm:inset-x-auto sm:bottom-6 sm:left-6 sm:max-w-[calc(100%-48px)] sm:rounded-[22px] sm:p-7"
             style={{ ['--d' as string]: '0.25s' }}
           >
             <h1
               aria-label={NAME.join(' ')}
-              className="whitespace-nowrap text-white"
+              className="relative whitespace-nowrap text-white"
               style={{
+                width: nameWidth,
                 fontFamily: 'var(--font-heading)',
                 fontSize: 'clamp(36px, 5.2vw, 74px)',
                 fontWeight: 500,
@@ -132,36 +148,24 @@ export default function Hero() {
                 </span>
               ))}
               <span ref={baselineRef} aria-hidden="true" style={{ display: 'inline-block', width: 0, height: 0 }} />
+              <span ref={sizerRef} aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0">
+                {NAME.join(' ')}
+              </span>
             </h1>
 
-            <div className="hero-in mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 sm:mt-6" style={{ ['--d' as string]: '1.05s' }}>
-              <p className="flex items-center gap-2.5 text-[13px] text-white/70">
-                <span className="pulse-dot" aria-hidden="true" />
-                Researching at USC and UC Merced
-              </p>
-              <div className="flex items-center gap-1.5">
-                {LINKS.map(({ label, href, Icon, external }) => (
-                  <a
-                    key={label}
-                    href={href}
-                    aria-label={label}
-                    title={label}
-                    {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                    className="glass-chip flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-black"
-                  >
-                    <Icon size={15} />
-                  </a>
-                ))}
+            <div className="hero-in mt-5 flex flex-wrap items-center gap-2 sm:mt-6" style={{ ['--d' as string]: '1.05s' }}>
+              {LINKS.map(({ label, href, Icon, external }) => (
                 <a
-                  href={RESUME}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ml-1 flex h-9 items-center gap-1 rounded-full bg-white px-3.5 text-[13px] text-black transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/85"
+                  key={label}
+                  href={href}
+                  aria-label={label}
+                  title={label}
+                  {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                  className="glass-chip flex h-10 w-10 items-center justify-center rounded-full text-white/85 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-black"
                 >
-                  Resume
-                  <ArrowUpRightIcon size={13} />
+                  <Icon size={16} />
                 </a>
-              </div>
+              ))}
             </div>
           </div>
 
