@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { subscribe, viewport, css } from '../lib/scroll';
 import { GRAIN, NOISE, PAD, WALL } from './BackgroundVideo';
 
-type Stop = { place: string; title: string; body: string; tags?: string[] };
+type Stop = { place: string; title?: string; body: string; tags?: string[] };
 
 const STOPS: Stop[] = [
   {
@@ -12,13 +12,11 @@ const STOPS: Stop[] = [
   },
   {
     place: 'Genomics',
-    title: 'UC Merced',
     body: "So far I've benchmarked peak callers on CUT&RUN chromatin data in Candida albicans, and it became a first-author paper at IEEE BIBM. I'm also clearing up multi-mapped reads in Coccidioides RNA-seq.",
     tags: ['CUT&RUN', 'RNA-seq', 'Pipelines'],
   },
   {
     place: 'Modeling',
-    title: 'USC',
     body: "This is something I really want to get into, especially with machine learning. Building your own model has no limits! I've only just started, though, with an evidence-attributed knowledge graph of the signaling behind uterine fibroids that feeds a mechanistic model of fibrosis.",
     tags: ['Knowledge graphs', 'LLM extraction'],
   },
@@ -437,8 +435,12 @@ export default function Walkthrough() {
                 />
                 <div className={`mb-3 flex items-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/45 ${left ? 'md:justify-end' : ''}`}>
                   <span className="tabular-nums">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="h-px w-8 bg-black/20" />
-                  <span>{stop.title}</span>
+                  {stop.title && (
+                    <>
+                      <span className="h-px w-8 bg-black/20" />
+                      <span>{stop.title}</span>
+                    </>
+                  )}
                 </div>
                 <h3
                   className="text-black"
