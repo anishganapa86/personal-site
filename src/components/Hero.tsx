@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GithubIcon, LinkedinIcon, InstagramIcon, MailIcon } from './icons';
-import { GITHUB, LINKEDIN, INSTAGRAM, EMAIL } from '../links';
+import { GithubIcon, LinkedinIcon, InstagramIcon, MailIcon, ArrowUpRightIcon } from './icons';
+import { GITHUB, LINKEDIN, INSTAGRAM, EMAIL, RESUME } from '../links';
 import HeroKnight from './HeroKnight';
+import PixelScene from './PixelScene';
 
-const NAME = 'Anish';
+const NAME = ['Anish', 'Ganapa'];
+const LETTER_COUNT = NAME.join('').length;
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$&';
 
 type SlotProps = { final: string; delay: number; elRef?: (el: HTMLSpanElement | null) => void; onLanded?: () => void };
@@ -48,9 +50,10 @@ function SlotLetter({ final, delay, elRef, onLanded }: SlotProps) {
   return (
     <span
       ref={elRef}
+      aria-hidden="true"
       style={{
         display: 'inline-block',
-        color: landed ? 'black' : 'rgba(0,0,0,0.38)',
+        color: landed ? '#fff' : 'rgba(255,255,255,0.4)',
         transition: 'color 0.2s ease',
         fontVariantNumeric: 'tabular-nums',
       }}
@@ -68,69 +71,107 @@ const LINKS = [
 ];
 
 export default function Hero() {
-  const [showSub, setShowSub] = useState(false);
   const [showScroll, setShowScroll] = useState(false);
   const onKnightLanded = useCallback(() => setShowScroll(true), []);
   const [landedCount, setLandedCount] = useState(0);
-  const sectionRef = useRef<HTMLElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const letterRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const baselineRef = useRef<HTMLSpanElement>(null);
   const onLanded = useCallback(() => setLandedCount(n => n + 1), []);
 
   useEffect(() => {
-    const t = setTimeout(() => setShowSub(true), 1200);
-    const fallback = setTimeout(() => setShowScroll(true), 4000);
-    return () => { clearTimeout(t); clearTimeout(fallback); };
+    const fallback = setTimeout(() => setShowScroll(true), 4500);
+    return () => clearTimeout(fallback);
   }, []);
+
+  let letterIndex = 0;
 
   return (
     <section
-      ref={sectionRef}
-      className="relative flex h-[calc(var(--vu-min)*100)] flex-col items-center justify-center overflow-hidden px-5 text-center sm:px-8"
+      className="relative flex min-h-[calc(var(--vu-min)*100)] flex-col px-3 pb-[92px] pt-[72px] sm:px-6 sm:pt-[80px]"
       style={{ zIndex: 1 }}
     >
-      <h1
-        className="leading-none"
-        style={{
-          fontFamily: 'var(--font-heading)',
-          fontSize: 'clamp(84px, 15vw, 190px)',
-          fontWeight: 500,
-          letterSpacing: '-0.03em',
-          lineHeight: 0.9,
-        }}
-      >
-        {NAME.split('').map((char, i) => (
-          <SlotLetter
-            key={i}
-            final={char}
-            delay={40 + i * 90}
-            elRef={el => { letterRefs.current[i] = el; }}
-            onLanded={onLanded}
-          />
-        ))}
-        <span ref={baselineRef} aria-hidden="true" style={{ display: 'inline-block', width: 0, height: 0 }} />
-      </h1>
+      <div className="mx-auto w-full max-w-[1240px]">
+        <div
+          ref={cardRef}
+          className="hero-in relative isolate w-full overflow-hidden rounded-[22px] bg-[#2d2d69] shadow-[0_40px_90px_-40px_rgba(0,0,0,0.55)] ring-1 ring-black/10 sm:rounded-[28px]"
+          style={{ height: 'clamp(440px, calc(var(--vu-min) * 100 - 172px), 860px)' }}
+        >
+          <PixelScene className="absolute inset-0" />
 
-      <div
-        style={{
-          opacity: showSub ? 1 : 0,
-          transform: showSub ? 'translateY(0)' : 'translateY(12px)',
-          transition: 'opacity 0.65s ease, transform 0.65s cubic-bezier(0.22,1,0.36,1)',
-        }}
-      >
-        <div className="mt-8 flex items-center justify-center gap-2">
-          {LINKS.map(({ label, href, Icon, external }) => (
-            <a
-              key={label}
-              href={href}
-              aria-label={label}
-              title={label}
-              {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-black/15 bg-white/75 text-black transition-all duration-200 hover:-translate-y-0.5 hover:bg-black hover:text-white"
+          <div
+            className="glass hero-in absolute inset-x-3 bottom-3 z-[1] rounded-[18px] p-5 sm:inset-x-auto sm:bottom-6 sm:left-6 sm:w-[min(560px,calc(100%-48px))] sm:rounded-[22px] sm:p-7"
+            style={{ ['--d' as string]: '0.25s' }}
+          >
+            <h1
+              aria-label={NAME.join(' ')}
+              className="whitespace-nowrap text-white"
+              style={{
+                fontFamily: 'var(--font-heading)',
+                fontSize: 'clamp(36px, 5.2vw, 74px)',
+                fontWeight: 500,
+                letterSpacing: '-0.035em',
+                lineHeight: 0.95,
+              }}
             >
-              <Icon size={17} />
-            </a>
-          ))}
+              {NAME.map((word, w) => (
+                <span key={word}>
+                  {w > 0 && ' '}
+                  {word.split('').map(char => {
+                    const i = letterIndex++;
+                    return (
+                      <SlotLetter
+                        key={i}
+                        final={char}
+                        delay={420 + i * 70}
+                        elRef={el => { letterRefs.current[i] = el; }}
+                        onLanded={onLanded}
+                      />
+                    );
+                  })}
+                </span>
+              ))}
+              <span ref={baselineRef} aria-hidden="true" style={{ display: 'inline-block', width: 0, height: 0 }} />
+            </h1>
+
+            <div className="hero-in mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 sm:mt-6" style={{ ['--d' as string]: '1.05s' }}>
+              <p className="flex items-center gap-2.5 text-[13px] text-white/70">
+                <span className="pulse-dot" aria-hidden="true" />
+                Researching at USC and UC Merced
+              </p>
+              <div className="flex items-center gap-1.5">
+                {LINKS.map(({ label, href, Icon, external }) => (
+                  <a
+                    key={label}
+                    href={href}
+                    aria-label={label}
+                    title={label}
+                    {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    className="glass-chip flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-black"
+                  >
+                    <Icon size={15} />
+                  </a>
+                ))}
+                <a
+                  href={RESUME}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ml-1 flex h-9 items-center gap-1 rounded-full bg-white px-3.5 text-[13px] text-black transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/85"
+                >
+                  Resume
+                  <ArrowUpRightIcon size={13} />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <HeroKnight
+            sectionRef={cardRef}
+            letterRefs={letterRefs}
+            baselineRef={baselineRef}
+            ready={landedCount >= LETTER_COUNT}
+            onTouchdown={onKnightLanded}
+          />
         </div>
       </div>
 
@@ -140,12 +181,10 @@ export default function Hero() {
       >
         <span className="mb-3 text-[10px] uppercase tracking-[0.3em] text-black/40">Scroll</span>
         <span className="block h-[3px] w-[3px] rounded-full bg-black" />
-        <span className="relative block h-16 w-[1.5px] overflow-hidden bg-black/25">
+        <span className="relative block h-12 w-[1.5px] overflow-hidden bg-black/25">
           <span className="absolute left-0 top-0 block h-1/2 w-full bg-black" style={{ animation: 'scrollDown 1.8s ease-in-out infinite' }} />
         </span>
       </div>
-
-      <HeroKnight sectionRef={sectionRef} letterRefs={letterRefs} baselineRef={baselineRef} ready={landedCount >= NAME.length} onTouchdown={onKnightLanded} />
     </section>
   );
 }
