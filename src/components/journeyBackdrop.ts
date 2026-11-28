@@ -653,7 +653,7 @@ function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H
   const ww = mobile ? 12 : 18;
   ctx.fillStyle = dark;
   ctx.fillRect(Math.round(gx + gw / 2 - ww / 2), gy + (mobile ? 18 : 28), ww, mobile ? 18 : 26);
-  flag(gx + gw / 2, gy - tm - (mobile ? 46 : 70), gy - tm);
+  flag(gx + gw / 2, gy - tm - (mobile ? 46 : 70), gy);
 }
 
 
