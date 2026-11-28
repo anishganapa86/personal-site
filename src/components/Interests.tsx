@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
 import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame } from '../lib/scroll';
 import LoadingGate, { type GateHandle } from './LoadingGate';
-import { drawDesert } from './desertBackdrop';
+import { drawJourney } from './journeyBackdrop';
 
 type Item = {
   id: string;
@@ -101,44 +101,25 @@ const N_LIFT = 520;
 const N_CARD = 760;
 const N_END = 1500;
 const BOWL = [
-  '............................OGgGGGGO..........',
-  '............................OGGGgGGO..........',
-  '............................OgGGGGgO..........',
-  '.................OOOOOOOOOOOOGGgGGGO..........',
-  '.........OOOOOOOOLLLLLLLLLLLLGGGGgGOO.........',
-  '.....OOOOLLLLLLRRRRRRRRRRRRRRGgGGGGLLOOOO.....',
-  '...OOLLLRRRRRRRRRRRRRRRRRRRRRGGGgGGRRRLLLOO...',
-  '.OOLLRRRRRRBBBBBBBBBBBBBBBBBBgGGGGgRRRRRRLLOO.',
-  'OLLRRREEEEEEBVvBBVvBBBVvBBBBBGGgGGGBBBBBRRRLLO',
-  'OLRBBEVvYYYEEbNnNbbNNBNNBBBBPppppppPPPPPBBBRLO',
-  'OLRBBEEYYoYEENbNbnNbVvbbNBBPpfpppPpfffppPBBRLO',
-  'OjjLMMEEEoEEbbNbnNbnbbWWWKWWPppppPppppppPBLzzO',
-  'OjjjjLMBBBBBVvBBNBnyNnWWKWKWVvPPPVvPPPPMMzzzzO',
-  '.OjjjjjjjLLLBBBBBBBBBBBBBBBBBBBBBBLLLzMzzzzzO.',
-  '.OjjjjjjjjkkkkkkkLLLLLLLLLLLLkkkkkzzzzzzzzzzO.',
-  '..OjjjjjjjkkqqkkkkkkkkkkkkkkkkkkkkzzzzzzzzzO..',
-  '..OjjjjjjjjkkqqkkkkkkkkkkkkkkkkkkkzzzzzzzzzO..',
-  '...OrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrO...',
-  '....OwrrrwrrrwrrrwrrrwrrrwrrrwrrrwrrrwrrrO....',
-  '.....OrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrO.....',
-  '......OjjjjjjkkqkkkkkkkkkkkkkkkkzzzzzzzO......',
-  '.......OjjjjjjkqqkkkkkkkkkkkkkkzzzzzzzO.......',
-  '........OOjjjjjkkkkkkkkkkkkkkkzzzzzzOO........',
-  '..........OjjjjjkkkkkkkkkkkkkzzzzzzO..........',
-  '...........OOOjjjkkkkkkkkkkkzzzzOOO...........',
-  '.............OkkkkkkkkkkkkkzzzzzO.............',
-  '.............OkkkkkkkkkkkkkzzzzzO.............',
-  '.............OkkkkkkkkkkkkkzzzzzO.............',
-  '.............OkkkkkkkkkkkkkzzzzzO.............',
-  '..............OOOOOOOOOOOOOOOOOO..............',
+  '.....OOOOOOLLLLLLLLOOOOOO.....',
+  '...OOLLLLLLLBBBBBBLLLLLLLOO...',
+  '.OOLLLBBBBBSBBBBMmBMMmBBLLLOO.',
+  'OLLBBBBBBNNNNBBBBSBmMMBBBBBLLO',
+  'OLLbBGGgNnNNnNNBBBBBBBEEEBbLLO',
+  'OllbGGgWBNNnNNnBBBSBBEYYEbbllO',
+  '.OhlllWSbbbbbnNPPWbbbbEEllldO.',
+  '.OhhDlllllllbbbbbblllllllDddO.',
+  '..OhhDDDDDDllllllllDDDDDDddO..',
+  '...OhhDDDDDDDDDDDDDDDDDDddO...',
+  '....OhhssssssssssssssssddO....',
+  '.....OhhDDDDDDDDDDDDDDddO.....',
+  '......OODDDDDDDDDDDDddOO......',
+  '........OODDDDDDDDddOO........',
+  '.........OKKKKKKKKKKO.........',
+  '.........OKKKKKKKKKKO.........',
+  '..........OOOOOOOOOO..........',
 ];
-const BOWL_PAL: Record<string, string> = {
-  O: '#141414', L: '#e9e4da', R: '#2a2624', B: '#c9883c', b: '#dba455', y: '#f3c86a',
-  k: '#2f2b29', j: '#1f1c1b', z: '#191716', q: '#5d5753', r: '#a32d22', w: '#f2ebdd',
-  N: '#f4dc94', n: '#d8b86a', P: '#8a4630', p: '#c47a5c', f: '#f0d3bd',
-  E: '#fbf6ea', e: '#e6dccb', Y: '#f2a227', o: '#e0781a', W: '#fbf7f2', K: '#e0708e',
-  G: '#1d2a1e', g: '#2e3f2c', V: '#7cc35a', v: '#4f8f35', M: '#c9a35a',
-};
+const BOWL_PAL: Record<string, string> = { O: '#141414', L: '#6b655d', l: '#57524b', D: '#2e2b28', d: '#1f1d1b', h: '#4a4540', s: '#3a3632', K: '#3b3936', B: '#a8461f', b: '#6e2a12', r: '#cf6a34', N: '#f3dba0', n: '#d4b06a', M: '#5a2e1c', m: '#8a4a2a', G: '#8fd06a', g: '#4f9a3a', W: '#e8f3d0', E: '#fbfaf7', Y: '#f2a93a', P: '#e88a9a', S: '#b8e07a' };
 const L_STEP = 110;
 const L_FALL = 230;
 const L_CARD = 1000;
@@ -225,34 +206,6 @@ const BAT_DOWN = [
 const BAT_PAL: Record<string, string> = { O: '#141414', W: '#5d4a82', B: '#3b2f56', E: '#ff5a5a', F: '#fbfaf7' };
 const BAT_FLASH: Record<string, string> = { O: '#141414', W: '#fbfaf7', B: '#fbfaf7', E: '#141414', F: '#141414' };
 
-const VIOLA = [
-  '....OOO....',
-  '...OSSSO...',
-  '....OSO....',
-  '...OOSOO...',
-  '....OSO....',
-  '...OOSOO...',
-  '....ONO....',
-  '....ONO....',
-  '....ONO....',
-  '....ONO....',
-  '....ONO....',
-  '..OOBNBOO..',
-  '.OBBBNBBBO.',
-  '.OHBBNBBBO.',
-  '.OHBBNBBBO.',
-  '..OBBNBBO..',
-  '..OBFNFBO..',
-  '..OBFNFBO..',
-  '.OHBBNBBBO.',
-  '.OHBBYBBBO.',
-  'OHBBBTBBBBO',
-  'OHBBBTBBBBO',
-  '.OBBBTBBBO.',
-  '..OBBBBBO..',
-  '...OOOOO...',
-];
-const VIOLA_PAL: Record<string, string> = { O: '#141414', S: '#6b3a1c', N: '#1c1a19', B: '#a8561f', H: '#d1843f', F: '#141414', Y: '#e8d9b5', T: '#1c1a19' };
 
 const CHEST_SHUT = [
   '.OOOOOOOOOO.',
@@ -468,7 +421,7 @@ export default function Interests() {
     let lastH = -1;
     let height = 0;
     let lastKey = '';
-    let groundCache: { key: string; c: HTMLCanvasElement } | null = null;
+    const groundCache: Record<string, { key: string; c: HTMLCanvasElement } | undefined> = {};
     let dpr = 1;
     let gateLen = 1;
     let runLen = 1;
@@ -513,7 +466,8 @@ export default function Interests() {
     let camAtk = 0;
     let holdLen = 0;
     let slimePx = 4;
-    let skyX = 0;
+    let castleX = 0;
+    let desertX = 0;
     const cardW: number[] = [];
     const anchorTop: number[] = [];
 
@@ -524,11 +478,12 @@ export default function Interests() {
     const camTop = () => groundY - tripodH() - CAMERA.length * camPx();
     const deskH = () => 9 * camPx();
     const legoPx = () => (mobile ? 1 : 2);
-    const bowlPx = () => (mobile ? 2 : 3);
+    const bowlPx = () => (mobile ? 3 : 4);
     const noodTop = () => groundY - bowlPx() * (BOWL.length + 20);
     const legoTop = () => groundY - Math.round(3.2 * legoPx()) - 4 * Math.round(9.6 * legoPx()) - 2 * legoPx();
     const pcTop = () => groundY - deskH() - 15 * camPx();
-    const stH = () => Math.round(LH * (mobile ? 0.3 : 0.34));
+    const standPx = () => (mobile ? 3 : 4);
+    const standH = () => standPx() * 36;
     const batPx = () => (mobile ? 3 : 5);
 
     const pathAt = (wx: number) => {
@@ -624,7 +579,7 @@ export default function Interests() {
         const D = down0 + j * step;
         arcs.push({ xa: D - step * 0.5, xb: D + step * 0.5, ha: (STEPS - j) * step, hb: (STEPS - 1 - j) * step, peak: step * 0.35 });
       }
-      stW = mobile ? 230 : 380;
+      stW = mobile ? 120 : 180;
       camD = SPRITE_W * scale * 1.8;
       arcs.sort((a, b) => a.xa - b.xa);
 
@@ -638,7 +593,8 @@ export default function Interests() {
       }
 
       camEnd = lootX - charX + spacing * 1.2;
-      skyX = camEnd * 0.12 + W * 0.3;
+      castleX = b1 + spacing * 0.42;
+      desertX = blocks[PHOTO] + spacing * 0.5;
       gateLen = viewport.h * 0.3;
       camAtk = atkX - charX;
       holdLen = viewport.h * 0.45;
@@ -665,7 +621,7 @@ export default function Interests() {
 
       const bTop = blockBottom() - blockSize;
       ITEMS.forEach((item, i) => {
-        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : i === LEGO ? legoTop() - 10 : i === NOODLES ? noodTop() - 10 : i === PC ? pcTop() - 10 : i === PHOTO ? camTop() - 10 : i === MUSIC ? groundY - stH() - 22 : bTop;
+        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : i === LEGO ? legoTop() - 10 : i === NOODLES ? noodTop() - 10 : i === PC ? pcTop() - 10 : i === PHOTO ? camTop() - 10 : i === MUSIC ? groundY - standH() - 22 : bTop;
         const el = cardRefs.current[i];
         if (!el) return;
         const short = LH < 560;
@@ -682,81 +638,118 @@ export default function Interests() {
       const b = mobile ? 3 : 4;
       ctx.fillStyle = '#141414';
       ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
-      ctx.fillStyle = '#c98a5e';
+      ctx.fillStyle = '#9b978f';
       ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
-      ctx.fillStyle = '#e2aa7c';
+      ctx.fillStyle = '#c2beb5';
       ctx.fillRect(x + 1, y + 1, s - 2, b);
       ctx.fillRect(x + 1, y + 1, b, s - 2);
-      ctx.fillStyle = '#9c623e';
+      ctx.fillStyle = '#6c6861';
       ctx.fillRect(x + 1, y + s - 1 - b, s - 2, b);
       ctx.fillRect(x + s - 1 - b, y + 1, b, s - 2);
-      ctx.fillStyle = '#b5764c';
-      ctx.fillRect(x + 1 + b, y + Math.round(s * 0.42), s - 2 - b * 2, 2);
-      ctx.fillRect(x + 1 + b + Math.round(s * 0.28), y + Math.round(s * 0.7), Math.round(s * 0.34), 2);
+      ctx.fillStyle = '#86827b';
+      const r = Math.round(s / 2 - b / 2);
+      ctx.fillRect(x + r, y + r, b, b);
     };
 
-    const drawTerrain = (cam: number) => {
-      const TP = mobile ? 192 : 288;
+    const groundTile = (kind: 'stone' | 'grass' | 'sand') => {
+      const TP = kind === 'stone' ? (mobile ? 28 : 36) : mobile ? 192 : 288;
       const gh = H - groundY;
-      const gkey = `${W}|${gh}|${TP}|${dpr}`;
-      if (groundCache?.key !== gkey) {
-        const gw = W + TP * 2;
-        const c = document.createElement('canvas');
-        c.width = Math.ceil(gw * dpr);
-        c.height = Math.ceil(gh * dpr);
-        const g = c.getContext('2d');
-        if (g) {
-          g.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const sand = mobile ? 10 : 14;
-          const strata = ['#b97a4e', '#a86b43', '#c4865a', '#9a5e3a'];
-          let y = sand;
+      const key = `${W}|${gh}|${TP}|${dpr}|${mobile}`;
+      const hit = groundCache[kind];
+      if (hit?.key === key) return { c: hit.c, TP };
+      const gw = W + TP * 2;
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(gw * dpr);
+      c.height = Math.ceil(gh * dpr);
+      const g = c.getContext('2d');
+      if (g) {
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (kind === 'stone') {
+          const brickW = TP;
+          const brickH = mobile ? 14 : 18;
+          g.fillStyle = '#5f5b55';
+          g.fillRect(0, 0, gw, gh);
+          g.fillStyle = '#827e77';
+          g.fillRect(0, 0, gw, 4);
+          g.fillStyle = '#4b4843';
+          for (let r = 0; 6 + r * brickH < gh; r++) {
+            const y = 6 + r * brickH;
+            g.fillRect(0, y + brickH - 2, gw, 2);
+            const off = r % 2 ? brickW / 2 : 0;
+            for (let x = -off; x < gw; x += brickW) if (x >= 0) g.fillRect(x, y, 2, brickH - 2);
+          }
+        } else {
+          const grass = kind === 'grass';
+          const top = mobile ? 10 : 14;
+          const strata = grass ? ['#8a5f3c', '#7d5535', '#94683f', '#74502f'] : ['#b97a4e', '#a86b43', '#c4865a', '#9a5e3a'];
+          let y = top;
           let i = 0;
           while (y < gh) {
             const th = (mobile ? 12 : 16) + ((i * 7) % 3) * (mobile ? 3 : 4);
             g.fillStyle = strata[i % strata.length];
             g.fillRect(0, y, gw, th + 6);
             g.fillStyle = 'rgba(0,0,0,0.12)';
-            for (let x = 0; x < gw; x += 4) {
-              const wob = Math.round(2 * Math.sin((Math.PI * 2 * (i + 2) * x) / TP + i));
-              g.fillRect(x, y + wob, 4, 2);
-            }
+            for (let x = 0; x < gw; x += 4) g.fillRect(x, y + Math.round(2 * Math.sin((Math.PI * 2 * (i + 2) * x) / TP + i)), 4, 2);
             y += th;
             i++;
           }
-          g.fillStyle = '#d9b37d';
-          g.fillRect(0, 0, gw, sand);
-          g.fillStyle = '#ecd3a4';
+          g.fillStyle = grass ? '#6fb04a' : '#d9b37d';
+          g.fillRect(0, 0, gw, top);
+          g.fillStyle = grass ? '#92cf66' : '#ecd3a4';
           g.fillRect(0, 0, gw, 3);
-          g.fillStyle = '#b98e5c';
-          g.fillRect(0, sand - 2, gw, 2);
-          for (let x = 0; x < gw; x += 9) {
+          g.fillStyle = grass ? '#4f8f35' : '#b98e5c';
+          g.fillRect(0, top - 2, gw, 2);
+          for (let x = 0; x < gw; x += grass ? 6 : 9) {
             const k = (x * 7919) % 97;
-            if (k % 3) continue;
-            g.fillStyle = k % 2 ? '#c49a66' : '#efdcb6';
-            g.fillRect(x + (k % 5), 4 + (k % (sand - 7)), k % 4 ? 2 : 3, 2);
+            if (grass) {
+              g.fillStyle = k % 2 ? '#4f8f35' : '#5c9e3e';
+              g.fillRect(x, top - 2, 2, 2 + (k % 4));
+            } else if (k % 3 === 0) {
+              g.fillStyle = k % 2 ? '#c49a66' : '#efdcb6';
+              g.fillRect(x + (k % 5), 4 + (k % (top - 7)), k % 4 ? 2 : 3, 2);
+            }
           }
           for (let x = 0; x < gw; x += 23) {
             const k = (x * 104729) % 89;
             if (k % 4) continue;
-            g.fillStyle = '#8f5a38';
-            g.fillRect(x, sand + 8 + (k % 40), mobile ? 4 : 6, mobile ? 3 : 4);
-            g.fillStyle = '#c99366';
-            g.fillRect(x, sand + 8 + (k % 40), mobile ? 4 : 6, 1);
+            g.fillStyle = grass ? '#6a6a64' : '#8f5a38';
+            g.fillRect(x, top + 8 + (k % 40), mobile ? 4 : 6, mobile ? 3 : 4);
+            g.fillStyle = grass ? '#9a9a92' : '#c99366';
+            g.fillRect(x, top + 8 + (k % 40), mobile ? 4 : 6, 1);
           }
         }
-        groundCache = { key: gkey, c };
       }
-      const gc = groundCache.c;
-      ctx.drawImage(gc, -Math.round(((cam % TP) + TP) % TP), groundY, gc.width / dpr, gc.height / dpr);
+      groundCache[kind] = { key, c };
+      return { c, TP };
+    };
+
+    const drawTerrain = (cam: number) => {
+      const zones: ['stone' | 'grass' | 'sand', number, number][] = [
+        ['stone', -1e9, castleX],
+        ['grass', castleX, desertX],
+        ['sand', desertX, 1e9],
+      ];
+      zones.forEach(([kind, za, zb]) => {
+        const sa = Math.max(-20, Math.round(za - cam));
+        const sb = Math.min(W + 20, Math.round(zb - cam));
+        if (sb <= sa) return;
+        const { c, TP } = groundTile(kind);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(sa, groundY, sb - sa, H - groundY);
+        ctx.clip();
+        ctx.drawImage(c, -Math.round(((cam % TP) + TP) % TP), groundY, c.width / dpr, c.height / dpr);
+        ctx.restore();
+      });
 
       const pa = Math.round(pitA - cam);
       const pb = Math.round(pitB - cam);
       if (pb > 0 && pa < W) {
-        ctx.fillStyle = '#3a2418';
+        ctx.fillStyle = '#2e1f14';
         ctx.fillRect(pa, groundY, pb - pa, H - groundY);
-        ctx.fillStyle = '#4a2e1e';
+        ctx.fillStyle = '#3d2a1b';
         for (let y = groundY + 12; y < H; y += 18) ctx.fillRect(pa, y, pb - pa, 3);
-        ctx.fillStyle = '#26170f';
+        ctx.fillStyle = '#1e140c';
         ctx.fillRect(pa, groundY, pb - pa, 8);
         ctx.fillStyle = '#141414';
         ctx.fillRect(pa - 3, groundY, 3, H - groundY);
@@ -1059,30 +1052,30 @@ export default function Interests() {
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.fillRect(Math.round(sx - bw * 0.36), groundY - 2, Math.round(bw * 0.72), 4);
       drawGrid(ctx, BOWL, BOWL_PAL, bx, by, px);
-      const baseX = bx + 17 * px;
-      const baseY = by + 10 * px;
+      const baseX = bx + 11 * px;
+      const baseY = by + 4 * px;
       const tipX = baseX + px;
       const tipY = baseY - lift * px * 14;
       const span = baseY - tipY;
       if (lift > 0.02) {
         const strands = [-2.2, -1.1, 0, 1.1, 2.2];
         strands.forEach((spread, n) => {
-          const light = n % 2 ? '#ead08a' : '#f6e2a2';
+          const light = n % 2 ? '#e9cf8e' : '#f6e4b0';
           for (let y = tipY + px; y <= baseY; y += Math.max(1, px / 2)) {
             const f = (y - tipY) / Math.max(1, span);
             const sway = Math.sin(f * 4 + n * 1.7 + (live ? now / 160 : 0)) * px * 0.45 * f;
             const x = tipX + spread * px * Math.pow(f, 0.8) + sway;
             const w = Math.max(2, Math.round(px * 0.75));
-            ctx.fillStyle = '#c29a55';
+            ctx.fillStyle = '#b98f4e';
             ctx.fillRect(Math.round(x) + w - 1, Math.round(y), 1, Math.ceil(px / 2));
             ctx.fillStyle = light;
             ctx.fillRect(Math.round(x), Math.round(y), w - 1, Math.ceil(px / 2));
           }
         });
       }
-      const sticks: [number, string, string][] = [[-0.6, '#a83a2c', '#e0b85c'], [0.6, '#8e2f24', '#c9a24a']];
+      const sticks: [number, string, string][] = [[-0.6, '#c9955a', '#8a5a2e'], [0.6, '#b07a42', '#6e4522']];
       sticks.forEach(([off, light, dark]) => {
-        const n = 23;
+        const n = 17;
         for (let pass = 0; pass < 2; pass++) {
           for (let i = 0; i < n; i++) {
             const x = tipX + px * 0.5 + i * px * 0.72 + off * px * (i / n) * 2;
@@ -1091,7 +1084,7 @@ export default function Interests() {
               ctx.fillStyle = '#141414';
               ctx.fillRect(Math.round(x - 1), Math.round(y - 1), px + 2, px + 2);
             } else {
-              ctx.fillStyle = i < 6 ? '#e8d8b8' : i > n - 4 ? dark : light;
+              ctx.fillStyle = i > n - 4 ? dark : light;
               ctx.fillRect(Math.round(x), Math.round(y), px, px);
             }
           }
@@ -1425,207 +1418,73 @@ export default function Interests() {
 
     const stageLight = (t: number) => (t < 0 ? 0 : smooth(t / S_ON) * (1 - smooth((t - S_OFF) / (S_END - S_OFF))));
 
-    const drawChair = (cx: number, q: number, wood: string) => {
-      const x = Math.round(cx - q * 4);
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(x - 1, groundY - q * 18 - 1, q * 2 + 2, q * 18 + 1);
-      ctx.fillRect(x - 1, groundY - q * 9 - 1, q * 8 + 2, q * 2 + 2);
-      ctx.fillRect(x + q * 6 - 1, groundY - q * 7, q + 2, q * 7);
-      ctx.fillStyle = wood;
-      ctx.fillRect(x, groundY - q * 18, q * 2, q * 18);
-      ctx.fillRect(x, groundY - q * 9, q * 8, q * 2);
-      ctx.fillRect(x + q * 6, groundY - q * 7, q, q * 7);
-      ctx.fillStyle = shade(wood, 1.3);
-      ctx.fillRect(x, groundY - q * 9, q * 8, Math.max(1, Math.round(q / 2)));
-    };
-
-    const drawMusicStand = (cx: number, q: number, lit: number) => {
-      const x = Math.round(cx);
-      ctx.fillStyle = '#1b1b1b';
-      ctx.fillRect(x - Math.floor(q / 2), groundY - q * 20, q, q * 20);
-      ctx.fillRect(x - q * 4, groundY - q, q * 8, q);
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(x - q * 6 - 1, groundY - q * 26 - 1, q * 12 + 2, q * 7 + 2);
-      ctx.fillStyle = mixHex('#c9bfa8', '#fff8e6', lit);
-      ctx.fillRect(x - q * 6, groundY - q * 26, q * 6 - 1, q * 7);
-      ctx.fillRect(x + 1, groundY - q * 26, q * 6 - 1, q * 7);
-      ctx.fillStyle = '#6b6457';
-      for (let r = 1; r < 6; r++) {
-        ctx.fillRect(x - q * 5, groundY - q * 26 + r * q, q * 4, 1);
-        ctx.fillRect(x + q, groundY - q * 26 + r * q, q * 4, 1);
-      }
-    };
-
-    const drawTimpani = (cx: number, q: number) => {
-      const r = q * 7;
-      const top = groundY - q * 13;
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(Math.round(cx - q * 4), top + q * 6, q, q * 7);
-      ctx.fillRect(Math.round(cx + q * 3), top + q * 6, q, q * 7);
-      for (let y = 0; y <= q * 7; y += Math.max(1, Math.round(q / 2))) {
-        const half = Math.round(r * Math.sqrt(Math.max(0, 1 - (y / (q * 7.5)) ** 2)));
-        ctx.fillStyle = '#141414';
-        ctx.fillRect(Math.round(cx - half - 1), top + y, half * 2 + 2, Math.max(1, Math.round(q / 2)) + 1);
-        ctx.fillStyle = '#b8733a';
-        ctx.fillRect(Math.round(cx - half), top + y, half * 2, Math.max(1, Math.round(q / 2)));
-        ctx.fillStyle = '#e0a060';
-        ctx.fillRect(Math.round(cx - half * 0.55), top + y, Math.max(1, Math.round(half * 0.25)), Math.max(1, Math.round(q / 2)));
-        ctx.fillStyle = '#86502a';
-        ctx.fillRect(Math.round(cx + half * 0.55), top + y, Math.round(half * 0.45), Math.max(1, Math.round(q / 2)));
-      }
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(Math.round(cx - r - q), top - q - 1, r * 2 + q * 2, q * 2 + 2);
-      ctx.fillStyle = '#efe6d2';
-      ctx.fillRect(Math.round(cx - r - q + 1), top - q, r * 2 + q * 2 - 2, q);
-      ctx.fillStyle = '#9a9288';
-      ctx.fillRect(Math.round(cx - r - q + 1), top, r * 2 + q * 2 - 2, q);
-    };
-
-    const drawViolaOnStand = (cx: number, q: number) => {
-      const vw = VIOLA[0].length * q;
-      const vh = VIOLA.length * q;
-      const top = groundY - vh - q * 3;
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(Math.round(cx - q * 4), groundY - q * 4, q, q * 4);
-      ctx.fillRect(Math.round(cx + q * 3), groundY - q * 4, q, q * 4);
-      ctx.fillRect(Math.round(cx - q * 4), groundY - q * 4, q * 8, q);
-      drawGrid(ctx, VIOLA, VIOLA_PAL, cx - vw / 2, top, q);
-      ctx.fillStyle = 'rgba(255,240,210,0.55)';
-      for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(cx - q * 0.5 + (i - 1.5) * 1.2), top + q * 6, 1, q * 15);
-    };
-
-    const drawCello = (cx: number, q: number) => {
-      const p = Math.round(q * 1.7);
-      const vw = VIOLA[0].length * p;
-      const vh = VIOLA.length * p;
-      const top = groundY - vh - p * 2;
-      ctx.fillStyle = '#6b6660';
-      ctx.fillRect(Math.round(cx - 1), groundY - p * 2, 2, p * 2);
-      drawGrid(ctx, VIOLA, VIOLA_PAL, cx - vw / 2, top, p);
-    };
-
     const drawStage = (sx: number, t: number) => {
       const L = stageLight(t);
-      const x0 = Math.round(sx - stW / 2);
-      const top = groundY - stH();
-      const fr = mobile ? 8 : 12;
-      const q = mobile ? 2 : 3;
+      const q = standPx();
+      const x = Math.round(sx);
+      const deskTop = groundY - standH();
+      const deskH = q * 12;
+      const deskW = q * 20;
+      const poleTop = deskTop + deskH;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(x - q * 8, groundY - 2, q * 16, 4);
       ctx.fillStyle = '#141414';
-      ctx.fillRect(x0 - 2, top - 2, stW + 4, groundY - top + 2);
-      const wall = ctx.createLinearGradient(0, top, 0, groundY);
-      wall.addColorStop(0, mixHex('#24160f', '#3a2418', L));
-      wall.addColorStop(1, mixHex('#3c251b', '#6a4230', L));
-      ctx.fillStyle = wall;
-      ctx.fillRect(x0, top, stW, groundY - top);
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      for (let x = x0 + fr + 14; x < x0 + stW - fr; x += mobile ? 16 : 22) ctx.fillRect(x, top + fr, 2, groundY - top - fr);
-
-      const row = (f: number) => x0 + stW * f;
-      [0.4, 0.5, 0.6].forEach(f => {
-        drawChair(row(f) - q * 6, Math.max(1, q - 1), '#4a2e1e');
-        drawMusicStand(row(f) + q * 2, Math.max(1, q - 1), L * 0.6);
-      });
-      drawChair(row(0.21), q, '#6a4026');
-      drawCello(row(0.21) + q * 9, q);
-      drawMusicStand(row(0.33), q, L);
-      drawViolaOnStand(row(0.68), q);
-      drawTimpani(row(0.8), q);
-
-      const cw = Math.round(stW * 0.17);
-      const cp = mobile ? 3 : 4;
-      const folds = ['#6d1219', '#9a1f29', '#c22f39', '#9a1f29'];
-      const ch = groundY - top - fr;
-      [-1, 1].forEach(side => {
-        for (let y = 0; y < ch; y += cp) {
-          const k = y / ch;
-          const wk = k < 0.62 ? 1 - 0.55 * Math.pow(k / 0.62, 1.3) : 0.45 + 0.4 * Math.pow((k - 0.62) / 0.38, 0.8);
-          const w = Math.max(cp * 2, Math.round((cw * wk) / cp) * cp);
-          const xs = side < 0 ? x0 + fr : x0 + stW - fr - w;
-          for (let x = 0; x < w; x += cp) {
-            const f = Math.floor((x / w) * 7);
-            ctx.fillStyle = L > 0 ? mixHex(folds[f % 4], '#e04a52', L * 0.18) : folds[f % 4];
-            ctx.fillRect(xs + x, top + fr + y, cp, cp);
-          }
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(x - q * (2 + i * 2), groundY - q * (4 - i), q * 2, q);
+        ctx.fillRect(x + q * i * 2, groundY - q * (4 - i), q * 2, q);
+      }
+      ctx.fillRect(x - Math.ceil(q / 2) - 1, poleTop, q + 2, groundY - poleTop - q * 3);
+      ctx.fillStyle = '#4a4a4f';
+      ctx.fillRect(x - Math.ceil(q / 2), poleTop, q, groundY - poleTop - q * 3);
+      ctx.fillStyle = '#7a7a80';
+      ctx.fillRect(x - Math.ceil(q / 2), poleTop, Math.max(1, Math.round(q / 3)), groundY - poleTop - q * 3);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(x - q, poleTop + q * 6, q * 2, q * 2);
+      const dx = x - deskW / 2;
+      ctx.fillRect(dx - 2, deskTop - 2, deskW + 4, deskH + 4);
+      ctx.fillStyle = '#2a2a2e';
+      ctx.fillRect(dx, deskTop, deskW, deskH);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(dx - q, deskTop + deskH - q, deskW + q * 2, q + 2);
+      const paper = L > 0 ? mixHex('#e9e1cc', '#fffaea', L) : '#e9e1cc';
+      const pw = deskW / 2 - q * 1.5;
+      [dx + q, x + q * 0.5].forEach((px0, page) => {
+        ctx.fillStyle = paper;
+        ctx.fillRect(Math.round(px0), deskTop + q, Math.round(pw), deskH - q * 2.5);
+        ctx.fillStyle = '#8b8577';
+        for (let st = 0; st < 2; st++) {
+          const sy = deskTop + q * 2 + st * q * 4;
+          for (let l = 0; l < 4; l++) ctx.fillRect(Math.round(px0 + q * 0.5), Math.round(sy + l * Math.max(2, q * 0.7)), Math.round(pw - q), 1);
           ctx.fillStyle = '#141414';
-          ctx.fillRect(side < 0 ? xs + w : xs - 2, top + fr + y, 2, cp);
+          for (let n = 0; n < 4; n++) {
+            const nx = Math.round(px0 + q * (1 + n * 1.6 + page * 0.4));
+            const ny = Math.round(sy + ((n * 3 + st + page) % 4) * Math.max(2, q * 0.7) - 1);
+            ctx.fillRect(nx, ny, Math.max(2, q), Math.max(2, Math.round(q * 0.8)));
+          }
+          ctx.fillStyle = '#8b8577';
         }
-        const tieY = top + fr + Math.round(ch * 0.62);
-        const tieW = Math.round(cw * 0.45);
-        const tx = side < 0 ? x0 + fr : x0 + stW - fr - tieW;
-        ctx.fillStyle = '#141414';
-        ctx.fillRect(tx, tieY - 1, tieW + 2, cp + 2);
-        ctx.fillStyle = '#e0bd5c';
-        ctx.fillRect(tx, tieY, tieW, cp);
-        ctx.fillRect(side < 0 ? tx + tieW : tx - cp, tieY, cp, cp * 3);
       });
-
-      const vh = mobile ? 14 : 22;
-      for (let x = x0 + fr; x < x0 + stW - fr; x += cp) {
-        const k = (x - x0 - fr) / (stW - fr * 2);
-        const sc = Math.round((Math.abs(Math.sin(k * Math.PI * 5)) * vh * 0.35) / cp) * cp;
-        const f = Math.floor(k * 30);
-        ctx.fillStyle = folds[f % 4];
-        ctx.fillRect(x, top + fr, cp, vh - sc);
-        ctx.fillStyle = '#e0bd5c';
-        ctx.fillRect(x, top + fr + vh - sc, cp, Math.max(2, Math.round(cp / 2)));
-      }
-
-      ctx.fillStyle = '#c9a248';
-      ctx.fillRect(x0, top, stW, fr);
-      ctx.fillRect(x0, top, fr, groundY - top);
-      ctx.fillRect(x0 + stW - fr, top, fr, groundY - top);
-      ctx.fillStyle = '#f0d27e';
-      ctx.fillRect(x0, top, stW, 2);
-      ctx.fillRect(x0, top, 2, groundY - top);
-      ctx.fillRect(x0 + stW - fr, top, 2, groundY - top);
-      ctx.fillStyle = '#8a6a24';
-      ctx.fillRect(x0 + fr - 2, top + fr, 2, groundY - top - fr);
-      ctx.fillRect(x0 + stW - 2, top, 2, groundY - top);
-      ctx.fillRect(x0 + fr, top + fr - 2, stW - fr * 2, 2);
-      const crest = mobile ? 10 : 16;
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(Math.round(sx - crest * 1.5) - 2, top - crest - 2, crest * 3 + 4, crest + 2);
-      ctx.fillStyle = '#c9a248';
-      ctx.fillRect(Math.round(sx - crest * 1.5), top - crest, crest * 3, crest);
-      ctx.fillStyle = '#f0d27e';
-      ctx.fillRect(Math.round(sx - crest * 1.5), top - crest, crest * 3, 2);
-      drawGrid(ctx, NOTE, { X: '#5a4418' }, Math.round(sx - 3.5 * (mobile ? 1 : 2)), top - crest + (mobile ? 1 : 0), mobile ? 1 : 2);
-
-      const ph = mobile ? 6 : 9;
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(x0 - 2, groundY - 2, stW + 4, ph + 4);
-      ctx.fillStyle = '#7a4f2a';
-      ctx.fillRect(x0, groundY, stW, ph);
-      ctx.fillStyle = '#b88250';
-      ctx.fillRect(x0, groundY, stW, 2);
-      ctx.fillStyle = '#5a3a1e';
-      for (let x = x0 + 22; x < x0 + stW; x += 28) ctx.fillRect(x, groundY + 2, 2, ph - 2);
-      for (let x = x0 + fr + 10; x < x0 + stW - fr - 6; x += mobile ? 22 : 30) {
-        ctx.fillStyle = L > 0 ? mixHex('#5a4a30', '#ffe7a8', L) : '#5a4a30';
-        ctx.fillRect(x, groundY - 2, mobile ? 4 : 6, 2);
-      }
     };
 
     const drawSpotlight = (sx: number, t: number, away: number) => {
       const L = stageLight(t) * (1 - smooth(away / 140));
       if (L <= 0) return;
       const topW = mobile ? 14 : 22;
-      const botW = stW * 0.3;
-      const beamTop = groundY - stH();
+      const botW = stW * 0.5;
       ctx.beginPath();
       ctx.rect(-20, -20, W + 40, H + 40);
-      ctx.moveTo(sx - topW, beamTop);
+      ctx.moveTo(sx - topW, -20);
       ctx.lineTo(sx - botW, groundY + 4);
       ctx.lineTo(sx + botW, groundY + 4);
-      ctx.lineTo(sx + topW, beamTop);
+      ctx.lineTo(sx + topW, -20);
       ctx.closePath();
       ctx.fillStyle = `rgba(8,10,24,${(0.58 * L).toFixed(3)})`;
       ctx.fill('evenodd');
       ctx.beginPath();
-      ctx.moveTo(sx - topW, beamTop);
+      ctx.moveTo(sx - topW, -20);
       ctx.lineTo(sx - botW, groundY + 4);
       ctx.lineTo(sx + botW, groundY + 4);
-      ctx.lineTo(sx + topW, beamTop);
+      ctx.lineTo(sx + topW, -20);
       ctx.closePath();
       ctx.fillStyle = `rgba(255,236,190,${(0.16 * L).toFixed(3)})`;
       ctx.fill();
@@ -1633,14 +1492,13 @@ export default function Interests() {
       ctx.fillRect(Math.round(sx - botW), groundY, Math.round(botW * 2), 3);
 
       const gp = mobile ? 2 : 3;
-      const srcs = [sx + stW * 0.18, sx - stW * 0.29 + (mobile ? 18 : 27), sx + stW * 0.3];
-      for (let i = 0; i < 9; i++) {
-        const u = ((t - i * 150) % 1300) / 1300;
-        if (t - i * 150 < 0 || u <= 0) continue;
-        const ox = srcs[i % 3];
+      const deskTop = groundY - standH();
+      for (let i = 0; i < 8; i++) {
+        const u = ((t - i * 160) % 1200) / 1200;
+        if (t - i * 160 < 0 || u <= 0) continue;
         const side = i % 2 ? 1 : -1;
-        const x = ox + side * u * (mobile ? 18 : 30) + Math.sin(u * 7 + i) * 6;
-        const y = groundY - stH() * 0.45 - u * stH() * 0.55;
+        const x = sx + side * (standPx() * 4 + u * (mobile ? 30 : 50)) + Math.sin(u * 7 + i) * 6;
+        const y = deskTop - u * (mobile ? 80 : 130);
         ctx.globalAlpha = (1 - u) * L;
         drawGrid(ctx, NOTE, { X: i % 3 === 0 ? '#f2c94c' : '#fbfaf7' }, x, y, gp);
       }
@@ -2013,7 +1871,7 @@ export default function Interests() {
         drawCloud(ctx, sx, sy, cloudPx, dusk > 0 ? mixHex('#ffffff', '#f3b3a6', dusk) : '#ffffff');
       }
 
-      drawDesert(ctx, W, groundY, LH, cam, mobile, dusk, dpr, skyX);
+      drawJourney(ctx, W, groundY, LH, cam, mobile, dusk, dpr, { castleX, desertX, camEnd });
       drawTerrain(cam);
       camNow = cam;
       if (dusk > 0) {

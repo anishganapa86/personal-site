@@ -1,0 +1,513 @@
+type Strip = { key: string; c: HTMLCanvasElement; night?: HTMLCanvasElement; top: number; x0: number };
+
+const strips: Record<string, Strip | undefined> = {};
+
+const mod = (a: number, m: number) => ((a % m) + m) % m;
+const smooth = (t: number) => {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+};
+
+const rng = (seed: number) => {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+};
+
+const hex = (h: string) => {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+const mix = (a: string, b: string, t: number) => {
+  const A = hex(a);
+  const B = hex(b);
+  return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
+};
+
+function surface(w: number, h: number, dpr: number) {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(w * dpr);
+  c.height = Math.ceil(h * dpr);
+  const g = c.getContext('2d')!;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.imageSmoothingEnabled = false;
+  return { c, g };
+}
+
+function cached(name: string, key: string, build: () => Omit<Strip, 'key'>) {
+  const hit = strips[name];
+  if (hit && hit.key === key) return hit;
+  const made = { key, ...build() };
+  strips[name] = made;
+  return made;
+}
+
+function nightOf(S: Strip) {
+  if (!S.night) {
+    const n = document.createElement('canvas');
+    n.width = S.c.width;
+    n.height = S.c.height;
+    const g = n.getContext('2d')!;
+    g.drawImage(S.c, 0, 0);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = 'rgba(52,28,88,0.42)';
+    g.fillRect(0, 0, n.width, n.height);
+    S.night = n;
+  }
+  return S.night;
+}
+
+function mountains(P: number, bandH: number, mobile: boolean, dpr: number) {
+  const { c, g } = surface(P, bandH, dpr);
+  const col = mobile ? 3 : 4;
+  const tau = Math.PI * 2;
+  const hAt = (x: number) =>
+    bandH *
+    (0.3 +
+      0.13 * Math.sin((tau * 2 * x) / P + 0.7) +
+      0.07 * Math.sin((tau * 5 * x) / P + 2.1) +
+      0.26 * Math.pow(1 - Math.abs(Math.sin((Math.PI * 7 * x) / P + 0.4)), 2.4) +
+      0.05 * Math.sin((tau * 13 * x) / P + 1.3));
+  for (let x = 0; x < P; x += col) {
+    const h = Math.round(hAt(x) / col) * col;
+    const shadow = hAt(x + col * 3) > h;
+    g.fillStyle = shadow ? '#a7bfe3' : '#93aed8';
+    g.fillRect(x, bandH - h, col, h);
+    g.fillStyle = shadow ? '#bed1ec' : '#a3bbe0';
+    g.fillRect(x, bandH - h, col, col);
+  }
+  return c;
+}
+
+function roundTree(g: CanvasRenderingContext2D, x: number, base: number, u: number, size: number, dark: string, mid: string, light: string, trunkH: number) {
+  g.fillStyle = '#6b4a2e';
+  g.fillRect(x - u, base - trunkH, u * 2, trunkH);
+  const cy = base - trunkH - size * u * 0.6;
+  const blob = (bx: number, by: number, r: number, col: string) => {
+    g.fillStyle = col;
+    for (let yy = -r; yy <= r; yy++) {
+      const half = Math.round(Math.sqrt(Math.max(0, r * r - yy * yy)));
+      g.fillRect(Math.round(bx - half * u), Math.round(by + yy * u), half * u * 2, u);
+    }
+  };
+  blob(x, cy, size, dark);
+  blob(x - size * u * 0.35, cy - size * u * 0.3, Math.round(size * 0.7), mid);
+  blob(x - size * u * 0.5, cy - size * u * 0.5, Math.max(1, Math.round(size * 0.35)), light);
+}
+
+function redMesa(g: CanvasRenderingContext2D, x: number, w: number, h: number, bandH: number, u: number, lean: number) {
+  const strata = ['#c58052', '#bb774b', '#cb875a', '#b37049', '#c88457', '#b9744a'];
+  const thick = [2, 3, 1, 4, 2, 1, 3, 2];
+  const top = bandH - h;
+  for (let y = top; y < bandH; y += u) {
+    const k = (y - top) / h;
+    const flare = Math.round((k * k * lean * 2.2) / u) * u;
+    const x0 = Math.round(x + lean - flare);
+    const x1 = Math.round(x + w - lean + flare);
+    const row = Math.round((y - top) / u);
+    let acc = 0;
+    let band = 0;
+    while (acc + thick[band % thick.length] <= row) acc += thick[band++ % thick.length];
+    g.fillStyle = strata[band % strata.length];
+    g.fillRect(x0, y, x1 - x0, u);
+    g.fillStyle = '#9a5a39';
+    g.fillRect(x1 - Math.round((x1 - x0) * 0.22), y, Math.round((x1 - x0) * 0.22), u);
+    g.fillStyle = '#d99a6c';
+    g.fillRect(x0, y, u, u);
+  }
+  g.fillStyle = '#e3a87b';
+  g.fillRect(Math.round(x + lean), top, Math.round(w - lean * 2), u);
+  g.fillStyle = '#8f5233';
+  g.fillRect(Math.round(x + lean), top + u, Math.round(w - lean * 2), u);
+}
+
+function midStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr: number, splitL: number) {
+  const { c, g } = surface(len, bandH, dpr);
+  const r = rng(37);
+  const u = mobile ? 3 : 4;
+  const desertAt = (lx: number) => smooth((lx - (splitL - 180)) / 360);
+
+  for (let i = 0; i < len; i += u) {
+    const lx = i + x0;
+    const k = desertAt(lx);
+    const h = Math.round((bandH * (0.44 + 0.12 * Math.sin(lx * 0.0031 + 0.5) + 0.07 * Math.sin(lx * 0.0093 + 2))) / u) * u;
+    g.fillStyle = mix('#a9d18a', '#d9bf9f', k);
+    g.fillRect(i, bandH - h, u, h);
+    g.fillStyle = mix('#bfdea2', '#e6cfb2', k);
+    g.fillRect(i, bandH - h, u, u);
+  }
+
+  let mx = splitL + 40 + r() * 120;
+  while (mx - x0 < len - 40) {
+    const w = Math.round((mobile ? 90 : 140) + r() * (mobile ? 140 : 240));
+    const h = Math.round((bandH * (0.5 + r() * 0.45)) / u) * u;
+    const lean = Math.round((mobile ? 6 : 10) + r() * (mobile ? 10 : 18));
+    redMesa(g, mx - x0, w, h, bandH, u, lean);
+    mx += w + 80 + r() * (mobile ? 160 : 320);
+  }
+
+  let tx = x0 + 40;
+  while (tx < splitL - 120) {
+    const i = tx - x0;
+    if (i > 0) {
+      const lx = tx;
+      const hh = bandH * (0.24 + 0.08 * Math.sin(lx * 0.0047 + 1.2) + 0.05 * Math.sin(lx * 0.013));
+      roundTree(g, i, bandH - hh + u * 2, u, 3 + Math.floor(r() * 3), '#4f8a3c', '#64a24a', '#80bb5e', u * 2);
+    }
+    tx += 60 + r() * 140;
+  }
+
+  for (let i = 0; i < len; i += u) {
+    const lx = i + x0;
+    const k = desertAt(lx);
+    const h = Math.round((bandH * (0.24 + 0.08 * Math.sin(lx * 0.0047 + 1.2) + 0.05 * Math.sin(lx * 0.013))) / u) * u;
+    g.fillStyle = mix('#76b354', '#d4a47a', k);
+    g.fillRect(i, bandH - h, u, h);
+    g.fillStyle = mix('#95cb6c', '#e2b88f', k);
+    g.fillRect(i, bandH - h, u, u);
+  }
+  return c;
+}
+
+function joshua(g: CanvasRenderingContext2D, x: number, base: number, u: number, r: () => number) {
+  const trunk = '#6e5c47';
+  const h = Math.round(16 + r() * 10) * u;
+  const tw = u * (r() < 0.5 ? 2 : 3);
+  g.fillStyle = trunk;
+  g.fillRect(x, base - h, tw, h);
+  g.fillStyle = '#57483a';
+  for (let y = base - h; y < base; y += u * 2) g.fillRect(x + (Math.round(y / u) % 4 ? 0 : tw - u), y, u, u);
+  const tuft = (cx: number, cy: number) => {
+    const spikes: [number, number][] = [[0, -1], [1, -1], [-1, -1], [1, 0], [-1, 0], [2, -1], [-2, -1], [1, 1], [-1, 1], [2, 0], [-2, 0], [0, -2], [1, -2], [-1, -2]];
+    g.fillStyle = '#3e5a2c';
+    g.fillRect(cx - u, cy - u, u * 3, u * 2);
+    spikes.forEach(([dx, dy], i) => {
+      g.fillStyle = i % 3 ? '#5f7f3d' : '#86a556';
+      g.fillRect(cx + dx * u, cy + dy * u, u, u);
+    });
+  };
+  const arms = 2 + Math.floor(r() * 2);
+  for (let a = 0; a < arms; a++) {
+    const side = a % 2 ? 1 : -1;
+    const len = Math.round(4 + r() * 6);
+    let ax = x + (side > 0 ? tw - u : 0);
+    let ay = base - h + Math.round(r() * 4) * u;
+    g.fillStyle = trunk;
+    for (let s = 0; s < len; s++) {
+      ax += side * u;
+      if (s % 2 === 0) ay -= u;
+      g.fillRect(ax, ay, u * 2, u * 2);
+    }
+    for (let s = 0; s < 3; s++) {
+      ay -= u;
+      g.fillRect(ax, ay, u * 2, u);
+    }
+    tuft(ax + u / 2, ay - u);
+  }
+  tuft(x + Math.floor(tw / 2), base - h - u);
+}
+
+function oak(g: CanvasRenderingContext2D, x: number, base: number, u: number, r: () => number) {
+  const trunkH = Math.round(8 + r() * 6) * u;
+  g.fillStyle = '#5e3f26';
+  g.fillRect(x - u, base - trunkH, u * 3, trunkH);
+  g.fillStyle = '#7a5434';
+  g.fillRect(x - u, base - trunkH, u, trunkH);
+  const size = 6 + Math.floor(r() * 4);
+  const cx = x;
+  const cy = base - trunkH - size * u * 0.5;
+  const blob = (bx: number, by: number, rr: number, col: string) => {
+    g.fillStyle = col;
+    for (let yy = -rr; yy <= rr; yy++) {
+      const half = Math.round(Math.sqrt(Math.max(0, rr * rr - yy * yy)) * 1.15);
+      g.fillRect(Math.round(bx - half * u), Math.round(by + yy * u), half * u * 2, u);
+    }
+  };
+  blob(cx - size * u * 0.45, cy + u * 2, Math.round(size * 0.7), '#3f7a32');
+  blob(cx + size * u * 0.45, cy + u * 2, Math.round(size * 0.7), '#3f7a32');
+  blob(cx, cy, size, '#4c8c3a');
+  blob(cx - u * 2, cy - u * 2, Math.round(size * 0.65), '#62a548');
+  blob(cx - u * 3, cy - u * 3, Math.round(size * 0.3), '#86c262');
+}
+
+function nearStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr: number, castleL: number, splitL: number) {
+  const { c, g } = surface(len, bandH, dpr);
+  const r = rng(5);
+  const u = mobile ? 2 : 3;
+  const plain = mobile ? 14 : 22;
+  const a = Math.max(0, castleL - x0);
+  const b = Math.max(a, splitL - x0);
+
+  g.fillStyle = '#7fbd57';
+  g.fillRect(a, bandH - plain, b - a, plain);
+  g.fillStyle = '#9fd271';
+  g.fillRect(a, bandH - plain, b - a, u);
+  for (let i = a; i < b; i += u * 3) {
+    if (r() < 0.5) continue;
+    g.fillStyle = r() < 0.5 ? '#5f9a45' : '#6cab4d';
+    g.fillRect(i, bandH - plain - u, u, u * 2);
+  }
+  for (let i = 0; i < (b - a) / 14; i++) {
+    const fx = a + Math.round(r() * (b - a));
+    g.fillStyle = ['#f4f1e6', '#f2c94c', '#e86a6a', '#c7a0f0'][Math.floor(r() * 4)];
+    g.fillRect(fx, Math.round(bandH - plain + u + r() * (plain - u * 2)), u, u);
+  }
+
+  g.fillStyle = '#e1c08d';
+  g.fillRect(b, bandH - plain, len - b, plain);
+  g.fillStyle = '#ead0a5';
+  g.fillRect(b, bandH - plain, len - b, u);
+  for (let i = 0; i < (len - b) / 6; i++) {
+    g.fillStyle = r() < 0.5 ? '#cfab78' : '#d8b886';
+    g.fillRect(b + Math.round(r() * (len - b)), Math.round(bandH - plain + u + r() * (plain - u)), u, u);
+  }
+
+  let x = a + 80 + r() * 120;
+  while (x < b - 60) {
+    const base = bandH - Math.round(r() * (plain * 0.5));
+    const k = r();
+    if (k < 0.45) oak(g, Math.round(x), base, u, r);
+    else if (k < 0.75) {
+      const bw = Math.round(6 + r() * 6);
+      for (let yy = 0; yy < bw * 0.6; yy++) {
+        const half = Math.round(Math.sqrt(Math.max(0, (bw * 0.6) ** 2 - yy * yy)) * 1.4);
+        g.fillStyle = yy > bw * 0.35 ? '#6cab4d' : '#4f8f3a';
+        g.fillRect(Math.round(x - half * u), base - (yy + 1) * u, half * u * 2, u);
+      }
+    } else {
+      const posts = 3 + Math.floor(r() * 3);
+      for (let p = 0; p < posts; p++) {
+        g.fillStyle = '#7a5434';
+        g.fillRect(Math.round(x + p * u * 8), base - u * 7, u * 2, u * 7);
+        g.fillStyle = '#9a7048';
+        g.fillRect(Math.round(x + p * u * 8), base - u * 7, u * 2, u);
+      }
+      g.fillStyle = '#8a6240';
+      g.fillRect(Math.round(x), base - u * 5, (posts - 1) * u * 8 + u * 2, u);
+      g.fillRect(Math.round(x), base - u * 3, (posts - 1) * u * 8 + u * 2, u);
+    }
+    x += (mobile ? 70 : 110) + r() * (mobile ? 160 : 260);
+  }
+
+  x = b + 60 + r() * 120;
+  while (x < len - 60) {
+    const kind = r();
+    const base = bandH - Math.round(r() * (plain * 0.5));
+    if (kind < 0.42) joshua(g, Math.round(x), base, u, r);
+    else if (kind < 0.82) {
+      const bw = Math.round(8 + r() * 8);
+      for (let i = 0; i < bw * 3; i++) {
+        const dx = (r() - 0.5) * bw;
+        const dy = -Math.abs(r() * (bw * 0.6 - Math.abs(dx) * 0.6));
+        g.fillStyle = r() < 0.5 ? '#76854a' : '#5e6c3a';
+        g.fillRect(Math.round(x + dx * u), Math.round(base + dy * u - u), u, u);
+      }
+    } else {
+      const rw = Math.round(5 + r() * 6) * u;
+      const rh = Math.round(rw * 0.5);
+      g.fillStyle = '#9c8670';
+      g.fillRect(Math.round(x), base - rh, rw, rh);
+      g.fillRect(Math.round(x + u), base - rh - u, rw - u * 2, u);
+      g.fillStyle = '#b8a28a';
+      g.fillRect(Math.round(x + u), base - rh, Math.round(rw * 0.45), u);
+      g.fillStyle = '#7f6b57';
+      g.fillRect(Math.round(x + rw * 0.65), base - rh, Math.round(rw * 0.35), rh);
+    }
+    x += (mobile ? 70 : 110) + r() * (mobile ? 200 : 320);
+  }
+  return c;
+}
+
+let wallCache: { key: string; c: HTMLCanvasElement } | null = null;
+
+function wallStrip(W: number, wallH: number, m: number, bw: number, bh: number, dpr: number) {
+  const key = `${W}|${wallH}|${m}|${bw}|${bh}|${dpr}`;
+  if (wallCache?.key === key) return wallCache.c;
+  const w = W + bw * 2;
+  const { c, g } = surface(w, wallH + m, dpr);
+  for (let x = 0; x < w; x += m * 2) {
+    g.fillStyle = '#9b978f';
+    g.fillRect(x, 0, m, m);
+    g.fillStyle = '#b4b0a8';
+    g.fillRect(x, 0, m, 3);
+  }
+  g.fillStyle = '#9b978f';
+  g.fillRect(0, m, w, wallH);
+  g.fillStyle = '#86827b';
+  for (let r = 0; r * bh < wallH; r++) {
+    const y = m + r * bh;
+    g.fillRect(0, y, w, 2);
+    const shift = r % 2 ? bw / 2 : 0;
+    for (let x = -shift; x < w; x += bw) if (x >= 0) g.fillRect(x, y, 2, Math.min(bh, wallH - r * bh));
+  }
+  g.fillStyle = '#b4b0a8';
+  g.fillRect(0, m, w, 3);
+  wallCache = { key, c };
+  return c;
+}
+
+function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, dpr: number, endL: number) {
+  const off = cam * 0.5;
+  const endS = Math.round(endL - off);
+  if (endS < -200) return;
+  const wallH = Math.round(H * (mobile ? 0.24 : 0.28));
+  const wallTop = groundY - wallH;
+  const stone = '#9b978f';
+  const mortar = '#86827b';
+  const edge = '#6c6861';
+  const dark = '#3b3936';
+  const bw = mobile ? 24 : 32;
+  const bh = mobile ? 12 : 16;
+  const m = mobile ? 12 : 16;
+
+  const bricks = (x0: number, y0: number, w: number, h: number) => {
+    ctx.fillStyle = mortar;
+    for (let r = 0; r * bh < h; r++) {
+      const y = y0 + r * bh;
+      ctx.fillRect(x0, y, w, 2);
+      const shift = r % 2 ? bw / 2 : 0;
+      for (let x = x0 - mod(off + shift, bw); x < x0 + w; x += bw) {
+        if (x >= x0) ctx.fillRect(Math.round(x), y, 2, Math.min(bh, y0 + h - y));
+      }
+    }
+  };
+
+  const flag = (pole: number, poleTop: number, bottom: number) => {
+    ctx.fillStyle = '#2b2a28';
+    ctx.fillRect(Math.round(pole - 1), Math.round(poleTop), 3, bottom - poleTop);
+    ctx.fillStyle = '#b23a3a';
+    const fp = mobile ? 3 : 4;
+    for (let r = 0; r < 6; r++) {
+      const len = (6 - Math.abs(r - 2.5) * 2) * fp * 1.6;
+      ctx.fillRect(Math.round(pole + 2), Math.round(poleTop + r * fp), Math.round(len), fp);
+    }
+  };
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-20, -20, endS + 20, H + 40);
+  ctx.clip();
+  const strip = wallStrip(W, wallH, m, bw, bh, dpr);
+  ctx.drawImage(strip, -Math.round(mod(off, bw)), wallTop - m, strip.width / dpr, strip.height / dpr);
+  const slitGap = mobile ? 120 : 170;
+  ctx.fillStyle = dark;
+  for (let x = -mod(off, slitGap) + slitGap / 2; x < W; x += slitGap) {
+    ctx.fillRect(Math.round(x), Math.round(wallTop + wallH * 0.3), mobile ? 4 : 6, mobile ? 16 : 24);
+  }
+  const towerW = mobile ? 70 : 108;
+  const towerUp = mobile ? 56 : 92;
+  const towerGap = mobile ? 620 : 880;
+  for (let k = -1; k < Math.ceil((W + off) / towerGap) + 1; k++) {
+    const lx = k * towerGap + towerGap * 0.6;
+    if (lx > endL - towerGap * 0.5) continue;
+    const tx = Math.round(lx - off);
+    if (tx > W + towerW || tx < -towerW * 2) continue;
+    const ty = wallTop - towerUp;
+    ctx.fillStyle = edge;
+    ctx.fillRect(tx - 2, ty, towerW + 4, groundY - ty);
+    ctx.fillStyle = stone;
+    ctx.fillRect(tx, ty, towerW, groundY - ty);
+    bricks(tx, ty, towerW, groundY - ty);
+    const tm = Math.round(towerW / 5);
+    for (let j = 0; j < 3; j++) {
+      const mx = tx + j * tm * 2;
+      ctx.fillStyle = edge;
+      ctx.fillRect(mx - 2, ty - tm - 2, tm + 4, tm + 2);
+      ctx.fillStyle = stone;
+      ctx.fillRect(mx, ty - tm, tm, tm);
+      ctx.fillStyle = '#b4b0a8';
+      ctx.fillRect(mx, ty - tm, tm, 3);
+    }
+    const ww = mobile ? 14 : 20;
+    const wh = mobile ? 22 : 32;
+    const wx = tx + towerW / 2 - ww / 2;
+    const wy = ty + (mobile ? 20 : 30);
+    ctx.fillStyle = dark;
+    ctx.fillRect(Math.round(wx), Math.round(wy + 4), ww, wh - 4);
+    ctx.fillRect(Math.round(wx + 3), Math.round(wy), ww - 6, 4);
+    flag(tx + towerW / 2, ty - tm - (mobile ? 40 : 58), ty - tm);
+  }
+  ctx.restore();
+
+  const gw = mobile ? 96 : 150;
+  const gUp = mobile ? 84 : 140;
+  const gx = endS - gw;
+  if (gx > W + 20) return;
+  const gy = wallTop - gUp;
+  ctx.fillStyle = '#141414';
+  ctx.fillRect(gx - 2, gy - 2, gw + 4, groundY - gy + 2);
+  ctx.fillStyle = stone;
+  ctx.fillRect(gx, gy, gw, groundY - gy);
+  bricks(gx, gy, gw, groundY - gy);
+  ctx.fillStyle = '#7a766f';
+  ctx.fillRect(gx + gw - Math.round(gw * 0.22), gy, Math.round(gw * 0.22), groundY - gy);
+  const tm = Math.round(gw / 7);
+  for (let j = 0; j < 4; j++) {
+    const mx = gx + j * tm * 2;
+    ctx.fillStyle = '#141414';
+    ctx.fillRect(mx - 2, gy - tm - 2, tm + 4, tm + 2);
+    ctx.fillStyle = stone;
+    ctx.fillRect(mx, gy - tm, tm, tm);
+    ctx.fillStyle = '#b4b0a8';
+    ctx.fillRect(mx, gy - tm, tm, 3);
+  }
+  const aw = Math.round(gw * 0.5);
+  const ah = Math.round((groundY - gy) * 0.42);
+  const ax = Math.round(gx + gw / 2 - aw / 2);
+  ctx.fillStyle = '#141414';
+  for (let y = 0; y < ah; y += 2) {
+    const k = y < aw / 2 ? Math.sqrt(1 - ((aw / 2 - y) / (aw / 2)) ** 2) : 1;
+    const half = Math.round((aw / 2) * k);
+    ctx.fillRect(Math.round(gx + gw / 2 - half), groundY - ah + y, half * 2, 2);
+  }
+  ctx.fillStyle = '#5a4a3a';
+  for (let x = ax + 4; x < ax + aw - 2; x += mobile ? 8 : 12) ctx.fillRect(x, groundY - ah + aw / 2, 2, ah - aw / 2);
+  ctx.fillRect(ax + 2, groundY - ah * 0.55, aw - 4, 2);
+  ctx.fillRect(ax + 2, groundY - ah * 0.25, aw - 4, 2);
+  const ww = mobile ? 12 : 18;
+  ctx.fillStyle = dark;
+  ctx.fillRect(Math.round(gx + gw / 2 - ww / 2), gy + (mobile ? 18 : 28), ww, mobile ? 18 : 26);
+  flag(gx + gw / 2, gy - tm - (mobile ? 46 : 70), gy - tm);
+}
+
+export type Zones = { castleX: number; desertX: number; camEnd: number };
+
+export function drawJourney(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, dusk: number, dpr: number, z: Zones) {
+  const at = (X: number, f: number) => W / 2 + (X - W / 2) * f;
+  const P = Math.max(1600, Math.ceil(W / 256) * 256);
+  const mtnH = Math.round(H * (mobile ? 0.36 : 0.44));
+  const midH = Math.round(H * (mobile ? 0.22 : 0.26));
+  const nearH = Math.round(H * (mobile ? 0.2 : 0.24));
+  const base = `${W}|${H}|${groundY}|${mobile}|${dpr}`;
+  const fM = 0.26;
+  const fN = 0.55;
+  const x0 = -60;
+  const midLen = Math.ceil(W * 2 + z.camEnd * fM + 120);
+  const nearLen = Math.ceil(W * 2 + z.camEnd * fN + 120);
+  const castleN = at(z.castleX, fN);
+  const desertM = at(z.desertX, fM);
+  const desertN = at(z.desertX, fN);
+  const zkey = `${base}|${Math.round(z.castleX)}|${Math.round(z.desertX)}|${Math.round(z.camEnd)}`;
+
+  const mtn = cached('mtn', `${base}|${P}`, () => ({ c: mountains(P, mtnH, mobile, dpr), top: groundY - mtnH, x0: 0 }));
+  const mid = cached('mid', zkey, () => ({ c: midStrip(midLen, x0, midH, mobile, dpr, desertM), top: groundY - midH, x0 }));
+  const near = cached('near', zkey, () => ({ c: nearStrip(nearLen, x0, nearH, mobile, dpr, castleN, desertN), top: groundY - nearH, x0 }));
+
+  const draw = (S: Strip, src: HTMLCanvasElement, x: number) => ctx.drawImage(src, Math.round(x), S.top, src.width / dpr, src.height / dpr);
+  const layer = (S: Strip, x: number) => {
+    draw(S, S.c, x);
+    if (dusk > 0) {
+      ctx.globalAlpha = dusk;
+      draw(S, nightOf(S), x);
+      ctx.globalAlpha = 1;
+    }
+  };
+
+  const mo = -mod(cam * 0.06, P);
+  for (let x = mo; x < W; x += P) layer(mtn, x);
+  layer(mid, x0 - cam * fM);
+  drawCastle(ctx, W, groundY, H, cam, mobile, dpr, at(z.castleX, 0.5));
+  layer(near, x0 - cam * fN);
+}
