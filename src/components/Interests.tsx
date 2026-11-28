@@ -4,12 +4,11 @@ import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, t
 import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame } from '../lib/scroll';
 import LoadingGate, { type GateHandle } from './LoadingGate';
 import { drawJourney, prewarmJourney } from './journeyBackdrop';
-import { GithubIcon, LinkedinIcon, MailIcon } from './icons';
-import { EMAIL, GITHUB, LINKEDIN, RESUME } from '../links';
+import { LinkedinIcon, MailIcon } from './icons';
+import { EMAIL, LINKEDIN, RESUME } from '../links';
 
 const CONTACT = [
   { label: 'EMAIL', href: `mailto:${EMAIL}`, external: false, Icon: MailIcon },
-  { label: 'GITHUB', href: GITHUB, external: true, Icon: GithubIcon },
   { label: 'LINKEDIN', href: LINKEDIN, external: true, Icon: LinkedinIcon },
   { label: 'RESUME', href: RESUME, external: true, Icon: ResumeIcon },
 ];
@@ -2241,7 +2240,7 @@ export default function Interests() {
 
         <div ref={thanksRef} className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center px-5 pt-20 text-center sm:pt-[72px]" style={{ opacity: 0, visibility: 'hidden' }}>
           <h2 className="text-[22px] text-white sm:text-[34px]" style={{ ...pixelFont, textShadow: '3px 3px 0 #141414' }}>LET&apos;S TALK</h2>
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-4">
+          <div className="mt-6 flex max-w-[300px] flex-wrap justify-center gap-3 sm:mt-8 sm:max-w-none sm:gap-4">
             {CONTACT.map(({ label, href, external, Icon }) => (
               <a
                 key={label}
