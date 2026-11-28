@@ -152,6 +152,10 @@ body {
 }
 
 
+.mic-css :is(.mic-spec-rot, .mic-content, .mic-hud, .mic-clip) {
+  will-change: transform, opacity;
+}
+
 .mic-css :is(.mic-svg, .mic-caption, .mic-dark, .mic-ring, .mic-disc, .mic-clip, .mic-spec, .mic-spec-rot, .mic-content, .mic-hud, .mic-focus, .mic-chip, .mic-white) {
   animation-timing-function: linear;
   animation-fill-mode: both;
@@ -230,11 +234,10 @@ body {
 }
 
 @keyframes mic-clip {
-  0% { clip-path: circle(0px at 50% 50%); }
-  27% { clip-path: circle(0px at 50% 50%); animation-timing-function: cubic-bezier(0.3333, 0, 0.6667, 1); }
+  0%, 30.9% { clip-path: none; }
+  31% { clip-path: circle(calc(var(--mic-r) * 0.29) at 50% 50%); animation-timing-function: cubic-bezier(0.3333, 0, 0.6667, 1); }
   39% { clip-path: circle(var(--mic-r) at 50% 50%); }
-  82% { clip-path: circle(var(--mic-r) at 50% 50%); animation-timing-function: cubic-bezier(0.3333, 0, 0.6667, 1); }
-  92%, 100% { clip-path: circle(var(--mic-cover-r) at 50% 50%); }
+  39.1%, 100% { clip-path: none; }
 }
 
 @keyframes mic-spec-o {

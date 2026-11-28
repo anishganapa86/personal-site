@@ -77,7 +77,7 @@ function LineMicroscope({ drawRef, svgRef }: { drawRef: RefObject<SVGGElement>; 
   const common = { fill: 'none', stroke: 'black', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, pathLength: 1 };
   const solid = { ...common, fill: '#c9c5bd' };
   return (
-    <svg ref={svgRef} viewBox="-200 -100 820 820" preserveAspectRatio="xMidYMid meet" className="mic-svg absolute inset-0 h-full w-full" aria-hidden="true">
+    <svg ref={svgRef} viewBox="-200 -100 820 820" preserveAspectRatio="xMidYMid meet" className="mic-svg absolute inset-0 h-full w-full" style={{ transformOrigin: '0 0', willChange: 'transform' }} aria-hidden="true">
       <g ref={drawRef}>
         <path {...solid} d="M268 498 C292 430 300 360 288 300 C280 262 262 238 238 226 L222 258 C240 268 254 286 258 312 C266 362 258 432 238 498 Z" />
         <rect {...solid} x={78} y={498} width={262} height={34} rx={10} />
@@ -107,6 +107,7 @@ function LineMicroscope({ drawRef, svgRef }: { drawRef: RefObject<SVGGElement>; 
 }
 
 const touch = window.matchMedia('(pointer: coarse)').matches;
+const ZOOM_STEP = 1.25;
 const scrollCss =
   touch &&
   !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
@@ -158,12 +159,24 @@ export default function Microscope() {
     let exiting = false;
     if (cssMode) section.classList.add('mic-css');
 
+    let svgW = 1;
+    let svgH = 1;
+    let baseZ = -1;
+    let baseW0 = -1;
+    let baseCx = 0;
+    let baseCy = 0;
     const measure = () => {
       top = docTop(section);
       height = section.offsetHeight;
       vw = viewport.w;
       vh = viewport.h;
       mobile = vw < 768;
+      const sr = svgRef.current?.getBoundingClientRect();
+      if (sr && sr.width > 0 && sr.height > 0) {
+        svgW = sr.width;
+        svgH = sr.height;
+      }
+      baseZ = -1;
       rMax = Math.max(1, mobile ? Math.max(vw * 0.6, vh * 0.36) : Math.min(vw, vh) * 0.45);
       cover = Math.hypot(vw, vh) / 2 + 30;
       const d = `${(rMax * 2).toFixed(1)}px`;
@@ -234,16 +247,29 @@ export default function Microscope() {
         if (!cssMode) css(svg, 'opacity', String(svgOpacity));
         css(svg, 'visibility', svgOpacity <= 0 ? 'hidden' : 'visible');
         if (svgOpacity > 0) {
-          const aspect = vw / vh;
+          const aspect = svgW / svgH;
           let h0 = 560 / (mobile ? 0.62 : 0.7);
           let w0 = h0 * aspect;
           if (w0 < 400) { w0 = 400; h0 = w0 / aspect; }
           const z = Math.exp(Math.log(80) * zoom * zoom);
           const cx = lerp(209, 196, zoom);
           const cy = lerp(mobile ? 330 : 320, 80, zoom);
+          const zb = z < 1.0001 ? 1 : Math.pow(ZOOM_STEP, Math.floor(Math.log(z) / Math.log(ZOOM_STEP)));
+          if (zb !== baseZ || w0 !== baseW0) {
+            baseZ = zb;
+            baseW0 = w0;
+            baseCx = cx;
+            baseCy = cy;
+            const bw = w0 / zb;
+            const bh = h0 / zb;
+            attr(svg, 'viewBox', `${(cx - bw / 2).toFixed(3)} ${(cy - bh / 2).toFixed(3)} ${bw.toFixed(3)} ${bh.toFixed(3)}`);
+          }
           const w = w0 / z;
           const h = h0 / z;
-          attr(svg, 'viewBox', `${(cx - w / 2).toFixed(3)} ${(cy - h / 2).toFixed(3)} ${w.toFixed(3)} ${h.toFixed(3)}`);
+          const k = svgW / w;
+          const tx = (baseCx - w0 / baseZ / 2 - (cx - w / 2)) * k;
+          const ty = (baseCy - h0 / baseZ / 2 - (cy - h / 2)) * k;
+          css(svg, 'transform', `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${(z / baseZ).toFixed(5)})`);
         }
       }
       const exit = smooth((p - 0.82) / 0.1);
