@@ -28,7 +28,7 @@ const RESEARCH: Project[] = [
   {
     id: 'fibroid',
     num: '01',
-    tag: 'Computational Biology',
+    tag: 'USC',
     title: 'Fibroid Knowledge Graph',
     subtitle: 'Evidence-attributed signaling network for uterine fibrosis',
     desc: 'An interaction network of the signaling loop between macrophages, fibroblasts, and smooth muscle cells that drives uterine fibroid formation. Every edge is directed and signed, and tied to a citation and the sentence that supports it. Built to feed a mechanistic model of fibrosis.',
@@ -40,7 +40,7 @@ const RESEARCH: Project[] = [
   {
     id: 'peakspectra',
     num: '02',
-    tag: 'Genomics',
+    tag: 'UC Merced',
     title: 'PeakSPECTRA',
     subtitle: 'Benchmarking peak callers on chromatin data',
     desc: 'A pipeline for benchmarking normalization methods and differential peak callers, including MACS3, SEACR, and WonderPeaks, on CUT&RUN data in Candida albicans. Accepted as a first-author paper at IEEE BIBM 2026.',
@@ -55,7 +55,7 @@ const RESEARCH: Project[] = [
   {
     id: 'cocci',
     num: '03',
-    tag: 'Genomics',
+    tag: 'UC Merced',
     title: 'Coccidioides Multi-mapping',
     subtitle: 'Resolving multi-mapped reads in fungal RNA-seq',
     desc: 'Diagnosing multi-mapped reads in Coccidioides posadasii RNA-seq across arthroconidia, mycelia, and spherules, to improve differential expression for repeat-rich genes. Read-length profiling, STAR mapping, and per-sample multi-mapping rates.',

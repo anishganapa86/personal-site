@@ -40,70 +40,18 @@ const smooth = (t: number) => {
 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-const rand = (() => {
-  let s = 7;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-})();
-
-type Yeast = { x: number; y: number; rx: number; ry: number; rot: number; bud?: { dx: number; dy: number; r: number } };
-type Rod = { x: number; y: number; rot: number; len: number };
-
-const YEAST: Yeast[] = [];
-const RODS: Rod[] = [];
-const SPECKS: { x: number; y: number; r: number }[] = [];
-
-for (let i = 0; i < 26; i++) {
-  const a = rand() * Math.PI * 2;
-  const d = 270 + rand() * 230;
-  const rx = 20 + rand() * 18;
-  const y: Yeast = { x: 500 + Math.cos(a) * d, y: 500 + Math.sin(a) * d, rx, ry: rx * (0.72 + rand() * 0.16), rot: rand() * 180 };
-  if (rand() > 0.55) {
-    const ba = rand() * Math.PI * 2;
-    y.bud = { dx: Math.cos(ba) * rx * 1.25, dy: Math.sin(ba) * rx * 1.05, r: rx * (0.38 + rand() * 0.2) };
-  }
-  YEAST.push(y);
-}
-for (let i = 0; i < 40; i++) {
-  const a = rand() * Math.PI * 2;
-  const d = 220 + rand() * 300;
-  RODS.push({ x: 500 + Math.cos(a) * d, y: 500 + Math.sin(a) * d, rot: rand() * 180, len: 10 + rand() * 9 });
-}
-for (let i = 0; i < 18; i++) SPECKS.push({ x: rand() * 1000, y: rand() * 1000, r: 1 + rand() * 2.5 });
-
-const HYPHA = [
-  { x: 118, y: 640, rot: 28 },
-  { x: 150, y: 662, rot: 36 },
-  { x: 178, y: 690, rot: 48 },
-  { x: 200, y: 724, rot: 60 },
-];
-
 function Specimen() {
   return (
-    <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
-      {SPECKS.map((s, i) => (
-        <circle key={`s${i}`} cx={s.x} cy={s.y} r={s.r} fill="black" fillOpacity={0.18} />
-      ))}
-      {RODS.map((r, i) => (
-        <rect key={`r${i}`} x={r.x - r.len / 2} y={r.y - 3.5} width={r.len} height={7} rx={3.5} transform={`rotate(${r.rot} ${r.x} ${r.y})`} fill="black" fillOpacity={0.16} stroke="black" strokeOpacity={0.4} strokeWidth={1.2} />
-      ))}
-      {HYPHA.map((h, i) => (
-        <ellipse key={`h${i}`} cx={h.x} cy={h.y} rx={24} ry={10} transform={`rotate(${h.rot} ${h.x} ${h.y})`} fill="black" fillOpacity={0.07} stroke="black" strokeOpacity={0.5} strokeWidth={1.6} />
-      ))}
-      {YEAST.map((y, i) => (
-        <g key={`y${i}`} transform={`rotate(${y.rot} ${y.x} ${y.y})`}>
-          <ellipse cx={y.x} cy={y.y} rx={y.rx + 3} ry={y.ry + 3} fill="white" fillOpacity={0.45} />
-          <ellipse cx={y.x} cy={y.y} rx={y.rx} ry={y.ry} fill="black" fillOpacity={0.07} stroke="black" strokeOpacity={0.55} strokeWidth={1.8} />
-          <circle cx={y.x - y.rx * 0.2} cy={y.y + y.ry * 0.1} r={y.rx * 0.32} fill="black" fillOpacity={0.14} />
-          <circle cx={y.x + y.rx * 0.35} cy={y.y - y.ry * 0.25} r={y.rx * 0.14} fill="black" fillOpacity={0.22} />
-          {y.bud && (
-            <ellipse cx={y.x + y.bud.dx} cy={y.y + y.bud.dy} rx={y.bud.r} ry={y.bud.r * 0.85} fill="black" fillOpacity={0.06} stroke="black" strokeOpacity={0.5} strokeWidth={1.5} />
-          )}
-        </g>
-      ))}
-    </svg>
+    <img
+      src="/specimen.webp"
+      srcSet="/specimen-900.webp 900w, /specimen.webp 1600w"
+      sizes="(max-width: 767px) 120vw, 125vmin"
+      alt=""
+      decoding="async"
+      draggable={false}
+      className="absolute max-w-none select-none"
+      style={{ inset: '-18%', width: '136%', height: '136%' }}
+    />
   );
 }
 
@@ -125,34 +73,166 @@ function Reticle() {
   );
 }
 
+function knurl(cx: number, cy: number, r0: number, r1: number, n: number) {
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    d += `M${(cx + c * r0).toFixed(2)} ${(cy + s * r0).toFixed(2)}L${(cx + c * r1).toFixed(2)} ${(cy + s * r1).toFixed(2)}`;
+  }
+  return d;
+}
+
+function ribs(x0: number, x1: number, y0: number, y1: number, n: number) {
+  let d = '';
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const x = x0 + (x1 - x0) * (0.5 - 0.5 * Math.cos(t * Math.PI));
+    d += `M${x.toFixed(2)} ${y0}L${x.toFixed(2)} ${y1}`;
+  }
+  return d;
+}
+
+function Objective({ angle, len, band, s }: { angle: number; len: number; band: string; s: Record<string, unknown> }) {
+  const t = `rotate(${angle} 196 304)`;
+  return (
+    <>
+      <path {...s} transform={t} fill="url(#mic-metal)" d={`M185 304 L207 304 L206 ${304 + len * 0.62} L186 ${304 + len * 0.62} Z`} />
+      <path {...s} transform={t} fill={band} d={`M185.6 ${304 + len * 0.34} L206.4 ${304 + len * 0.34} L206.3 ${304 + len * 0.42} L185.7 ${304 + len * 0.42} Z`} />
+      <path {...s} transform={t} fill="url(#mic-metal)" d={`M189 ${304 + len * 0.62} L203 ${304 + len * 0.62} L201 ${304 + len} Q196 ${304 + len + 3} 191 ${304 + len} Z`} />
+    </>
+  );
+}
+
 function LineMicroscope({ drawRef, svgRef }: { drawRef: RefObject<SVGGElement>; svgRef: RefObject<SVGSVGElement> }) {
-  const common = { fill: 'none', stroke: 'black', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, pathLength: 1 };
-  const solid = { ...common, fill: '#c9c5bd' };
+  const s = { stroke: '#141414', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, pathLength: 1 };
+  const line = { ...s, fill: 'none' };
+  const fine = { ...line, strokeWidth: 0.9 };
   return (
     <svg ref={svgRef} viewBox="-200 -100 820 820" preserveAspectRatio="xMidYMid meet" className="mic-svg absolute inset-0 h-full w-full" aria-hidden="true">
+      <defs>
+        <linearGradient id="mic-metal" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#5c5954" />
+          <stop offset="0.16" stopColor="#bdb9b2" />
+          <stop offset="0.34" stopColor="#f5f3ef" />
+          <stop offset="0.52" stopColor="#c9c5be" />
+          <stop offset="0.8" stopColor="#8a8680" />
+          <stop offset="1" stopColor="#4e4b47" />
+        </linearGradient>
+        <linearGradient id="mic-body" x1="0" x2="1" y1="0" y2="0.25">
+          <stop offset="0" stopColor="#f1efea" />
+          <stop offset="0.45" stopColor="#e2dfd8" />
+          <stop offset="1" stopColor="#b9b5ad" />
+        </linearGradient>
+        <linearGradient id="mic-arm" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#c4c0b8" />
+          <stop offset="0.3" stopColor="#ece9e3" />
+          <stop offset="0.75" stopColor="#d4d0c8" />
+          <stop offset="1" stopColor="#a9a59d" />
+        </linearGradient>
+        <linearGradient id="mic-dark" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#4a4844" />
+          <stop offset="0.18" stopColor="#2c2b29" />
+          <stop offset="1" stopColor="#151514" />
+        </linearGradient>
+        <linearGradient id="mic-darkside" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#1a1918" />
+          <stop offset="0.3" stopColor="#4a4844" />
+          <stop offset="0.55" stopColor="#2a2927" />
+          <stop offset="1" stopColor="#121211" />
+        </linearGradient>
+        <radialGradient id="mic-knob" cx="0.38" cy="0.34" r="0.75">
+          <stop offset="0" stopColor="#5a5853" />
+          <stop offset="0.6" stopColor="#242322" />
+          <stop offset="1" stopColor="#0e0e0d" />
+        </radialGradient>
+        <radialGradient id="mic-knob-light" cx="0.38" cy="0.34" r="0.75">
+          <stop offset="0" stopColor="#f6f4f0" />
+          <stop offset="0.7" stopColor="#b6b2ab" />
+          <stop offset="1" stopColor="#77736d" />
+        </radialGradient>
+        <radialGradient id="mic-shadow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#000" stopOpacity="0.34" />
+          <stop offset="0.7" stopColor="#000" stopOpacity="0.1" />
+          <stop offset="1" stopColor="#000" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="mic-glow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#fffdf3" stopOpacity="0.95" />
+          <stop offset="0.45" stopColor="#fffbe6" stopOpacity="0.35" />
+          <stop offset="1" stopColor="#fffbe6" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="mic-beam" x1="0" x2="0" y1="1" y2="0">
+          <stop offset="0" stopColor="#fffdf0" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#fffdf0" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id="mic-glass" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#dfe3e2" stopOpacity="0.9" />
+          <stop offset="0.3" stopColor="#ffffff" stopOpacity="0.95" />
+          <stop offset="1" stopColor="#c8cdcc" stopOpacity="0.9" />
+        </linearGradient>
+        <radialGradient id="mic-lens" cx="0.4" cy="0.35" r="0.7">
+          <stop offset="0" stopColor="#4b4f55" />
+          <stop offset="0.5" stopColor="#16181b" />
+          <stop offset="1" stopColor="#050506" />
+        </radialGradient>
+      </defs>
       <g ref={drawRef}>
-        <path {...solid} d="M268 498 C292 430 300 360 288 300 C280 262 262 238 238 226 L222 258 C240 268 254 286 258 312 C266 362 258 432 238 498 Z" />
-        <rect {...solid} x={78} y={498} width={262} height={34} rx={10} />
-        <path {...common} d="M96 532 L96 540 M322 532 L322 540" />
-        <circle {...solid} cx={196} cy={478} r={12} />
-        <path {...common} d="M196 466 L196 412" strokeOpacity={0.35} />
-        <rect {...solid} x={180} y={392} width={32} height={20} rx={3} />
-        <rect {...solid} x={100} y={378} width={200} height={14} rx={3} />
-        <rect {...solid} x={148} y={370} width={96} height={8} rx={1.5} />
-        <path {...common} d="M128 378 L128 366 L160 362 M268 378 L268 366 L236 362" />
-        <circle {...solid} cx={272} cy={336} r={26} />
-        <circle {...solid} cx={272} cy={336} r={14} />
-        <circle {...common} cx={272} cy={336} r={4} />
-        <path {...solid} d="M150 232 L248 232 L256 296 L142 296 Z" />
-        <path {...solid} d="M160 296 L232 296 L222 316 L170 316 Z" />
-        <path {...solid} d="M172 316 L184 316 L180 356 L168 354 Z" />
-        <path {...solid} d="M189 316 L203 316 L202 362 L190 362 Z" />
-        <path {...solid} d="M208 316 L220 316 L226 354 L214 356 Z" />
-        <rect {...solid} x={178} y={150} width={36} height={82} rx={3} />
-        <rect {...solid} x={184} y={92} width={24} height={58} rx={2} />
-        <rect {...solid} x={180} y={80} width={32} height={14} rx={3} />
-        <ellipse cx={196} cy={80} rx={16} ry={5} fill="#111" stroke="black" strokeWidth={2} pathLength={1} />
-        <ellipse cx={192} cy={79} rx={4} ry={1.4} fill="white" fillOpacity={0.6} />
+        <ellipse cx={214} cy={541} rx={176} ry={9} fill="url(#mic-shadow)" stroke="none" />
+        <path {...s} fill="url(#mic-dark)" d="M80 536 C72 536 70 532 72 526 L80 508 C82 503 86 501 92 501 L336 501 C342 501 346 503 348 508 L356 526 C358 532 356 536 348 536 Z" />
+        <path {...fine} stroke="#ffffff" strokeOpacity={0.22} d="M86 505 L342 505" />
+        <path {...fine} stroke="#000" strokeOpacity={0.5} d="M76 522 L352 522" />
+        <path {...s} fill="url(#mic-darkside)" d="M90 536 L96 541 L112 541 L116 536 Z M312 536 L316 541 L332 541 L338 536 Z" />
+        <circle {...s} cx={110} cy={519} r={8} fill="url(#mic-knob-light)" />
+        <path {...fine} stroke="#141414" d={knurl(110, 519, 6.2, 8, 22)} />
+        <path {...s} fill="url(#mic-metal)" d="M174 501 L178 490 L214 490 L218 501 Z" />
+        <ellipse {...s} cx={196} cy={490} rx={18} ry={3.6} fill="#fffaea" />
+        <ellipse cx={196} cy={488} rx={34} ry={14} fill="url(#mic-glow)" stroke="none" />
+        <path fill="url(#mic-beam)" stroke="none" pathLength={1} d="M182 488 L210 488 L206 420 L186 420 Z" />
+        <path {...s} fill="url(#mic-arm)" d="M262 501 C276 452 282 404 280 356 C278 306 266 272 246 252 L232 236 C226 230 228 216 240 212 C268 204 304 222 322 262 C340 302 346 372 338 432 C335 456 330 480 324 501 Z" />
+        <path {...fine} stroke="#ffffff" strokeOpacity={0.75} d="M312 258 C328 292 336 350 332 410 C330 440 326 468 320 494" />
+        <path {...fine} stroke="#000" strokeOpacity={0.28} d="M272 494 C284 446 288 402 286 356 C284 316 274 284 258 262" />
+        <path {...s} fill="url(#mic-dark)" d="M244 404 L276 404 L276 426 L244 426 Z" />
+        <path {...s} fill="url(#mic-dark)" d="M212 412 L246 412 L246 422 L212 422 Z" />
+        <path {...s} fill="url(#mic-metal)" d="M178 392 L214 392 L214 412 L211 420 L181 420 L178 412 Z" />
+        <path {...fine} d="M178 404 L214 404" />
+        <ellipse {...s} cx={196} cy={420} rx={15} ry={3} fill="#2a2928" />
+        <path {...line} strokeWidth={2.2} stroke="#1c1b1a" d="M180 412 L158 418" />
+        <circle {...s} cx={156} cy={418.5} r={3.4} fill="url(#mic-knob-light)" />
+        <circle {...s} cx={262} cy={432} r={8} fill="url(#mic-knob)" />
+        <path {...s} fill="url(#mic-dark)" d="M98 380 L304 380 L304 392 C304 395 302 396 299 396 L103 396 C100 396 98 395 98 392 Z" />
+        <path {...s} fill="#5b5955" d="M104 374 L298 374 L304 380 L98 380 Z" />
+        <path {...fine} stroke="#ffffff" strokeOpacity={0.3} d="M102 383 L300 383" />
+        <path {...s} fill="url(#mic-glass)" d="M132 369 L262 369 L262 374 L132 374 Z" />
+        <path {...s} fill="#f7f8f7" d="M178 367.4 L216 367.4 L216 369 L178 369 Z" />
+        <path {...s} fill="url(#mic-darkside)" d="M110 366 L136 366 L136 374 L110 374 Z" />
+        <path {...line} strokeWidth={1.8} d="M136 368 L146 368" />
+        <path {...line} strokeWidth={1.4} stroke="#2a2928" d="M276 374 L276 366 C276 364 274 363 272 363 L248 366" />
+        <path {...s} fill="url(#mic-metal)" d="M268 396 L276 396 L276 410 L268 410 Z" />
+        <circle {...s} cx={302} cy={352} r={31} fill="url(#mic-knob)" />
+        <path {...fine} stroke="#8d8a85" d={knurl(302, 352, 26.5, 30.5, 64)} />
+        <circle {...s} cx={302} cy={352} r={16} fill="url(#mic-knob-light)" />
+        <path {...fine} stroke="#3a3936" d={knurl(302, 352, 13, 16, 40)} />
+        <circle {...s} cx={302} cy={352} r={5.5} fill="url(#mic-metal)" />
+        <path {...s} fill="url(#mic-body)" d="M152 220 C152 214 156 210 162 210 L246 210 C258 210 266 218 266 230 L266 274 C266 282 260 288 252 288 L160 288 C155 288 152 285 152 280 Z" />
+        <path {...fine} stroke="#ffffff" strokeOpacity={0.85} d="M158 216 L244 216" />
+        <path {...fine} stroke="#000" strokeOpacity={0.22} d="M164 228 L236 228 C240 228 242 230 242 234 L242 266 C242 270 240 272 236 272 L164 272 C160 272 158 270 158 266 L158 234 C158 230 160 228 164 228 Z" />
+        <circle {...s} cx={256} cy={246} r={5} fill="url(#mic-knob-light)" />
+        <path {...s} fill="url(#mic-metal)" d="M156 288 L236 288 L231 300 C222 306 170 306 161 300 Z" />
+        <path {...fine} stroke="#3d3b38" d={ribs(158, 234, 290, 298, 26)} />
+        <Objective angle={22} len={44} band="#8a8781" s={s} />
+        <Objective angle={-22} len={50} band="#5f5c57" s={s} />
+        <Objective angle={0} len={58} band="#2f2e2c" s={s} />
+        <path {...s} fill="url(#mic-metal)" d="M181 150 L211 150 L211 210 L181 210 Z" />
+        <path {...s} fill="url(#mic-darkside)" d="M176 196 L216 196 L216 210 L176 210 Z" />
+        <path {...fine} stroke="#8d8a85" d={ribs(177, 215, 198, 208, 18)} />
+        <path {...s} fill="url(#mic-metal)" d="M186 104 L206 104 L206 150 L186 150 Z" />
+        <path {...s} fill="url(#mic-metal)" d="M183 112 L209 112 L209 120 L183 120 Z" />
+        <path {...s} fill="url(#mic-darkside)" d="M178 84 L214 84 L213 108 C213 110 211 112 209 112 L183 112 C181 112 179 110 179 108 Z" />
+        <path {...fine} stroke="#6b6965" d={ribs(179, 213, 88, 106, 16)} />
+        <ellipse {...s} cx={196} cy={82} rx={18} ry={4.6} fill="#1c1c1b" />
+        <ellipse cx={196} cy={80} rx={13} ry={3.2} fill="url(#mic-lens)" stroke="#000" strokeWidth={1} pathLength={1} />
+        <ellipse cx={192} cy={79.2} rx={4} ry={1.1} fill="#ffffff" fillOpacity={0.7} stroke="none" />
       </g>
     </svg>
   );

@@ -11,15 +11,15 @@ const STOPS: Stop[] = [
     body: `I'd like to think of myself as an avid gamer, and I've always liked learning about tech. As I learned more about AI and got deeper into coding, biology started to look like a forever unsolved mystery. There's still so much we don't understand about things like the brain and cancer (not that we have tech all figured out either). So I wanted to combine the two. I'm still starting out, but I definitely want to try to solve some of those mysteries, especially with DNA and infections. Maybe it'll even lead to superpowers of some sort, who knows! Seems pretty "dope."`,
   },
   {
-    place: 'UC Merced',
-    title: 'Genomics',
-    body: 'Benchmarking peak callers on CUT&RUN chromatin data in Candida albicans, which became a first-author paper at IEEE BIBM 2026. Now also untangling multi-mapped reads in Coccidioides RNA-seq.',
+    place: 'Genomics',
+    title: 'UC Merced',
+    body: "So far I've benchmarked peak callers on CUT&RUN chromatin data in Candida albicans, and it became a first-author paper at IEEE BIBM. I'm also clearing up multi-mapped reads in Coccidioides RNA-seq.",
     tags: ['CUT&RUN', 'RNA-seq', 'Pipelines'],
   },
   {
-    place: 'USC',
-    title: 'Mapping a disease',
-    body: 'Building an evidence-attributed knowledge graph of the signaling behind uterine fibroids, which feeds a mechanistic model of fibrosis.',
+    place: 'Modeling',
+    title: 'USC',
+    body: "This is something I really want to get into, especially with machine learning. Building your own model has no limits! I've only just started, though, with an evidence-attributed knowledge graph of the signaling behind uterine fibroids that feeds a mechanistic model of fibrosis.",
     tags: ['Knowledge graphs', 'LLM extraction'],
   },
 ];

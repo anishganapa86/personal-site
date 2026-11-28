@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
 import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame } from '../lib/scroll';
 import LoadingGate, { type GateHandle } from './LoadingGate';
+import { drawDesert } from './desertBackdrop';
 
 type Item = {
   id: string;
@@ -100,37 +101,56 @@ const N_LIFT = 520;
 const N_CARD = 760;
 const N_END = 1500;
 const BOWL = [
-  '.....OOOOOOLLLLLLLLOOOOOO.....',
-  '...OOLLLLLLLBBBBBBLLLLLLLOO...',
-  '.OOLLLBBBBBSBBBBMmBMMmBBLLLOO.',
-  'OLLBBBBBBNNNNBBBBSBmMMBBBBBLLO',
-  'OLLbBGGgNnNNnNNBBBBBBBEEEBbLLO',
-  'OllbGGgWBNNnNNnBBBSBBEYYEbbllO',
-  '.OhlllWSbbbbbnNPPWbbbbEEllldO.',
-  '.OhhDlllllllbbbbbblllllllDddO.',
-  '..OhhDDDDDDllllllllDDDDDDddO..',
-  '...OhhDDDDDDDDDDDDDDDDDDddO...',
-  '....OhhssssssssssssssssddO....',
-  '.....OhhDDDDDDDDDDDDDDddO.....',
-  '......OODDDDDDDDDDDDddOO......',
-  '........OODDDDDDDDddOO........',
-  '.........OKKKKKKKKKKO.........',
-  '.........OKKKKKKKKKKO.........',
-  '..........OOOOOOOOOO..........',
+  '............................OGgGGGGO..........',
+  '............................OGGGgGGO..........',
+  '............................OgGGGGgO..........',
+  '.................OOOOOOOOOOOOGGgGGGO..........',
+  '.........OOOOOOOOLLLLLLLLLLLLGGGGgGOO.........',
+  '.....OOOOLLLLLLRRRRRRRRRRRRRRGgGGGGLLOOOO.....',
+  '...OOLLLRRRRRRRRRRRRRRRRRRRRRGGGgGGRRRLLLOO...',
+  '.OOLLRRRRRRBBBBBBBBBBBBBBBBBBgGGGGgRRRRRRLLOO.',
+  'OLLRRREEEEEEBVvBBVvBBBVvBBBBBGGgGGGBBBBBRRRLLO',
+  'OLRBBEVvYYYEEbNnNbbNNBNNBBBBPppppppPPPPPBBBRLO',
+  'OLRBBEEYYoYEENbNbnNbVvbbNBBPpfpppPpfffppPBBRLO',
+  'OjjLMMEEEoEEbbNbnNbnbbWWWKWWPppppPppppppPBLzzO',
+  'OjjjjLMBBBBBVvBBNBnyNnWWKWKWVvPPPVvPPPPMMzzzzO',
+  '.OjjjjjjjLLLBBBBBBBBBBBBBBBBBBBBBBLLLzMzzzzzO.',
+  '.OjjjjjjjjkkkkkkkLLLLLLLLLLLLkkkkkzzzzzzzzzzO.',
+  '..OjjjjjjjkkqqkkkkkkkkkkkkkkkkkkkkzzzzzzzzzO..',
+  '..OjjjjjjjjkkqqkkkkkkkkkkkkkkkkkkkzzzzzzzzzO..',
+  '...OrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrO...',
+  '....OwrrrwrrrwrrrwrrrwrrrwrrrwrrrwrrrwrrrO....',
+  '.....OrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrO.....',
+  '......OjjjjjjkkqkkkkkkkkkkkkkkkkzzzzzzzO......',
+  '.......OjjjjjjkqqkkkkkkkkkkkkkkzzzzzzzO.......',
+  '........OOjjjjjkkkkkkkkkkkkkkkzzzzzzOO........',
+  '..........OjjjjjkkkkkkkkkkkkkzzzzzzO..........',
+  '...........OOOjjjkkkkkkkkkkkzzzzOOO...........',
+  '.............OkkkkkkkkkkkkkzzzzzO.............',
+  '.............OkkkkkkkkkkkkkzzzzzO.............',
+  '.............OkkkkkkkkkkkkkzzzzzO.............',
+  '.............OkkkkkkkkkkkkkzzzzzO.............',
+  '..............OOOOOOOOOOOOOOOOOO..............',
 ];
-const BOWL_PAL: Record<string, string> = { O: '#141414', L: '#6b655d', l: '#57524b', D: '#2e2b28', d: '#1f1d1b', h: '#4a4540', s: '#3a3632', K: '#3b3936', B: '#a8461f', b: '#6e2a12', r: '#cf6a34', N: '#f3dba0', n: '#d4b06a', M: '#5a2e1c', m: '#8a4a2a', G: '#8fd06a', g: '#4f9a3a', W: '#e8f3d0', E: '#fbfaf7', Y: '#f2a93a', P: '#e88a9a', S: '#b8e07a' };
+const BOWL_PAL: Record<string, string> = {
+  O: '#141414', L: '#e9e4da', R: '#2a2624', B: '#c9883c', b: '#dba455', y: '#f3c86a',
+  k: '#2f2b29', j: '#1f1c1b', z: '#191716', q: '#5d5753', r: '#a32d22', w: '#f2ebdd',
+  N: '#f4dc94', n: '#d8b86a', P: '#8a4630', p: '#c47a5c', f: '#f0d3bd',
+  E: '#fbf6ea', e: '#e6dccb', Y: '#f2a227', o: '#e0781a', W: '#fbf7f2', K: '#e0708e',
+  G: '#1d2a1e', g: '#2e3f2c', V: '#7cc35a', v: '#4f8f35', M: '#c9a35a',
+};
 const L_STEP = 110;
 const L_FALL = 230;
 const L_CARD = 1000;
 const L_END = 1500;
-const BRICKS: [number, number, string][] = [
-  [-8, 0, '#d63a2f'],
-  [0, 0, '#2f6fd6'],
-  [8, 0, '#f2c230'],
-  [-4, 1, '#3aa04a'],
-  [4, 1, '#d63a2f'],
-  [0, 2, '#f2c230'],
-  [0, 3, '#2f6fd6'],
+const BRICKS: [number, number, number, string][] = [
+  [-6, 0, 4, '#c91a09'],
+  [-2, 0, 4, '#0055bf'],
+  [2, 0, 4, '#f2cd37'],
+  [-4, 1, 4, '#58ab41'],
+  [0, 1, 4, '#c91a09'],
+  [-2, 2, 4, '#f2cd37'],
+  [-1, 3, 2, '#0055bf'],
 ];
 const L_DONE = (BRICKS.length - 1) * L_STEP + L_FALL;
 const PC = 2;
@@ -175,6 +195,64 @@ const SLIME_SQUASH = [
 
 const SLIME_PAL: Record<string, string> = { O: '#141414', G: '#79c466', H: '#c4ecb4', D: '#4d8f40', K: '#141414' };
 const FLASH_PAL: Record<string, string> = { O: '#141414', G: '#fbfaf7', H: '#fbfaf7', D: '#d8d3c9', K: '#141414' };
+
+const BAT_UP = [
+  'O..............O',
+  'OO............OO',
+  'OWO...O..O...OWO',
+  'OWWO..OOOO..OWWO',
+  'OWWWOOBBBBOOWWWO',
+  '.OWWOBEBBEBOWWO.',
+  '..OOOBBBBBBOOO..',
+  '.....OBFFBO.....',
+  '......OOOO......',
+  '................',
+];
+
+const BAT_DOWN = [
+  '................',
+  '................',
+  '......O..O......',
+  '......OOOO......',
+  '....OOBBBBOO....',
+  '.OOWOBEBBEBOWOO.',
+  'OWWWOBBBBBBOWWWO',
+  'OWWO.OBFFBO.OWWO',
+  'OWO...OOOO...OWO',
+  'OO............OO',
+];
+
+const BAT_PAL: Record<string, string> = { O: '#141414', W: '#5d4a82', B: '#3b2f56', E: '#ff5a5a', F: '#fbfaf7' };
+const BAT_FLASH: Record<string, string> = { O: '#141414', W: '#fbfaf7', B: '#fbfaf7', E: '#141414', F: '#141414' };
+
+const VIOLA = [
+  '....OOO....',
+  '...OSSSO...',
+  '....OSO....',
+  '...OOSOO...',
+  '....OSO....',
+  '...OOSOO...',
+  '....ONO....',
+  '....ONO....',
+  '....ONO....',
+  '....ONO....',
+  '....ONO....',
+  '..OOBNBOO..',
+  '.OBBBNBBBO.',
+  '.OHBBNBBBO.',
+  '.OHBBNBBBO.',
+  '..OBBNBBO..',
+  '..OBFNFBO..',
+  '..OBFNFBO..',
+  '.OHBBNBBBO.',
+  '.OHBBYBBBO.',
+  'OHBBBTBBBBO',
+  'OHBBBTBBBBO',
+  '.OBBBTBBBO.',
+  '..OBBBBBO..',
+  '...OOOOO...',
+];
+const VIOLA_PAL: Record<string, string> = { O: '#141414', S: '#6b3a1c', N: '#1c1a19', B: '#a8561f', H: '#d1843f', F: '#141414', Y: '#e8d9b5', T: '#1c1a19' };
 
 const CHEST_SHUT = [
   '.OOOOOOOOOO.',
@@ -250,131 +328,6 @@ const NOTE = [
 
 type Arc = { xa: number; xb: number; ha: number; hb: number; peak: number };
 type Column = { x: number; h: number };
-
-let castleDpr = 1;
-let wallCache: { key: string; c: HTMLCanvasElement } | null = null;
-
-function wallStrip(W: number, wallH: number, m: number, bw: number, bh: number) {
-  const dpr = castleDpr;
-  const key = `${W}|${wallH}|${m}|${bw}|${bh}|${dpr}`;
-  if (wallCache?.key === key) return wallCache.c;
-  const w = W + bw * 2;
-  const h = wallH + m;
-  const c = document.createElement('canvas');
-  c.width = Math.ceil(w * dpr);
-  c.height = Math.ceil(h * dpr);
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  for (let x = 0; x < w; x += m * 2) {
-    g.fillStyle = '#9b978f';
-    g.fillRect(x, 0, m, m);
-    g.fillStyle = '#b4b0a8';
-    g.fillRect(x, 0, m, 3);
-  }
-  g.fillStyle = '#9b978f';
-  g.fillRect(0, m, w, wallH);
-  g.fillStyle = '#86827b';
-  for (let r = 0; r * bh < wallH; r++) {
-    const y = m + r * bh;
-    g.fillRect(0, y, w, 2);
-    const shift = r % 2 ? bw / 2 : 0;
-    for (let x = -shift; x < w; x += bw) if (x >= 0) g.fillRect(x, y, 2, Math.min(bh, wallH - r * bh));
-  }
-  g.fillStyle = '#b4b0a8';
-  g.fillRect(0, m, w, 3);
-  wallCache = { key, c };
-  return c;
-}
-
-function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, towerLimit: number, dusk = 0) {
-  const wallH = Math.round(H * (mobile ? 0.24 : 0.28));
-  const wallTop = groundY - wallH;
-  const off = cam * 0.5;
-  const mod = (a: number, m: number) => ((a % m) + m) % m;
-
-  const farOff = cam * 0.15;
-  ctx.fillStyle = dusk > 0 ? mixHex('#a8cff0', '#7a5b93', dusk) : '#a8cff0';
-  for (let x = -8; x < W + 8; x += 8) {
-    const wx = x + farOff;
-    const h = 40 + 30 * Math.sin(wx * 0.006) + 18 * Math.sin(wx * 0.017 + 1.7);
-    const sx = x - mod(farOff, 8);
-    ctx.fillRect(Math.round(sx), Math.round(wallTop - (mobile ? h * 0.7 : h)), 8, Math.round((mobile ? h * 0.7 : h)) + 4);
-  }
-  ctx.fillStyle = dusk > 0 ? mixHex('#93c2ec', '#6a4f86', dusk) : '#93c2ec';
-  ctx.fillRect(0, wallTop - 6, W, 6);
-
-  const stone = '#9b978f';
-  const mortar = '#86827b';
-  const edge = '#6c6861';
-  const dark = '#3b3936';
-  const bw = mobile ? 24 : 32;
-  const bh = mobile ? 12 : 16;
-  const m = mobile ? 12 : 16;
-
-  const bricks = (x0: number, y0: number, w: number, h: number) => {
-    ctx.fillStyle = mortar;
-    for (let r = 0; r * bh < h; r++) {
-      const y = y0 + r * bh;
-      ctx.fillRect(x0, y, w, 2);
-      const shift = r % 2 ? bw / 2 : 0;
-      for (let x = x0 - mod(off + shift, bw); x < x0 + w; x += bw) {
-        if (x >= x0) ctx.fillRect(Math.round(x), y, 2, Math.min(bh, y0 + h - y));
-      }
-    }
-  };
-
-  const strip = wallStrip(W, wallH, m, bw, bh);
-  ctx.drawImage(strip, -Math.round(mod(off, bw)), wallTop - m, strip.width / castleDpr, strip.height / castleDpr);
-
-  const slitGap = mobile ? 120 : 170;
-  ctx.fillStyle = dark;
-  for (let x = -mod(off, slitGap) + slitGap / 2; x < W; x += slitGap) {
-    ctx.fillRect(Math.round(x), Math.round(wallTop + wallH * 0.3), mobile ? 4 : 6, mobile ? 16 : 24);
-  }
-
-  const towerW = mobile ? 70 : 108;
-  const towerUp = mobile ? 56 : 92;
-  const towerGap = mobile ? 620 : 880;
-  for (let k = -1; k < Math.ceil((W + off) / towerGap) + 1; k++) {
-    if (k * towerGap + towerGap * 0.6 > towerLimit) continue;
-    const tx = Math.round(k * towerGap + towerGap * 0.6 - off);
-    if (tx > W + towerW || tx < -towerW * 2) continue;
-    const ty = wallTop - towerUp;
-    ctx.fillStyle = edge;
-    ctx.fillRect(tx - 2, ty, towerW + 4, groundY - ty);
-    ctx.fillStyle = stone;
-    ctx.fillRect(tx, ty, towerW, groundY - ty);
-    bricks(tx, ty, towerW, groundY - ty);
-    const tm = Math.round(towerW / 5);
-    for (let j = 0; j < 3; j++) {
-      const mx = tx + j * tm * 2;
-      ctx.fillStyle = edge;
-      ctx.fillRect(mx - 2, ty - tm - 2, tm + 4, tm + 2);
-      ctx.fillStyle = stone;
-      ctx.fillRect(mx, ty - tm, tm, tm);
-      ctx.fillStyle = '#b4b0a8';
-      ctx.fillRect(mx, ty - tm, tm, 3);
-    }
-    const ww = mobile ? 14 : 20;
-    const wh = mobile ? 22 : 32;
-    const wx = tx + towerW / 2 - ww / 2;
-    const wy = ty + (mobile ? 20 : 30);
-    ctx.fillStyle = dark;
-    ctx.fillRect(Math.round(wx), Math.round(wy + 4), ww, wh - 4);
-    ctx.fillRect(Math.round(wx + 3), Math.round(wy), ww - 6, 4);
-    const pole = tx + towerW / 2;
-    const poleTop = ty - tm - (mobile ? 40 : 58);
-    ctx.fillStyle = '#2b2a28';
-    ctx.fillRect(Math.round(pole - 1), Math.round(poleTop), 3, ty - tm - poleTop);
-    ctx.fillStyle = '#b23a3a';
-    const fp = mobile ? 3 : 4;
-    for (let r = 0; r < 6; r++) {
-      const len = (6 - Math.abs(r - 2.5) * 2) * fp * 1.6;
-      ctx.fillRect(Math.round(pole + 2), Math.round(poleTop + r * fp), Math.round(len), fp);
-    }
-  }
-}
 
 const thumbOf = (src: string) => `/thumbs${src}`;
 
@@ -560,6 +513,7 @@ export default function Interests() {
     let camAtk = 0;
     let holdLen = 0;
     let slimePx = 4;
+    let skyX = 0;
     const cardW: number[] = [];
     const anchorTop: number[] = [];
 
@@ -569,13 +523,13 @@ export default function Interests() {
     const tripodH = () => (mobile ? 26 : 40);
     const camTop = () => groundY - tripodH() - CAMERA.length * camPx();
     const deskH = () => 9 * camPx();
-    const legoPx = () => (mobile ? 4 : 6);
-    const bowlPx = () => (mobile ? 3 : 4);
+    const legoPx = () => (mobile ? 1 : 2);
+    const bowlPx = () => (mobile ? 2 : 3);
     const noodTop = () => groundY - bowlPx() * (BOWL.length + 20);
-    const legoTop = () => groundY - legoPx() * (2 + 4 * 3 + 1);
+    const legoTop = () => groundY - Math.round(3.2 * legoPx()) - 4 * Math.round(9.6 * legoPx()) - 2 * legoPx();
     const pcTop = () => groundY - deskH() - 15 * camPx();
-    const spkW = () => (mobile ? 30 : 44);
-    const spkH = () => (mobile ? 46 : 68);
+    const stH = () => Math.round(LH * (mobile ? 0.3 : 0.34));
+    const batPx = () => (mobile ? 3 : 5);
 
     const pathAt = (wx: number) => {
       let h = 0;
@@ -623,7 +577,6 @@ export default function Interests() {
         ctx.imageSmoothingEnabled = false;
         lastKey = '';
       }
-      castleDpr = dpr;
       scale = mobile ? 3 : 5;
       slimePx = mobile ? 4 : 6;
       groundY = LH - (mobile ? 64 : 84);
@@ -671,7 +624,7 @@ export default function Interests() {
         const D = down0 + j * step;
         arcs.push({ xa: D - step * 0.5, xb: D + step * 0.5, ha: (STEPS - j) * step, hb: (STEPS - 1 - j) * step, peak: step * 0.35 });
       }
-      stW = mobile ? 170 : 260;
+      stW = mobile ? 230 : 380;
       camD = SPRITE_W * scale * 1.8;
       arcs.sort((a, b) => a.xa - b.xa);
 
@@ -685,6 +638,7 @@ export default function Interests() {
       }
 
       camEnd = lootX - charX + spacing * 1.2;
+      skyX = camEnd * 0.12 + W * 0.3;
       gateLen = viewport.h * 0.3;
       camAtk = atkX - charX;
       holdLen = viewport.h * 0.45;
@@ -711,7 +665,7 @@ export default function Interests() {
 
       const bTop = blockBottom() - blockSize;
       ITEMS.forEach((item, i) => {
-        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : i === LEGO ? legoTop() - 10 : i === NOODLES ? noodTop() - 10 : i === PC ? pcTop() - 10 : i === PHOTO ? camTop() - 10 : i === MUSIC ? groundY - spkH() - 22 : bTop;
+        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : i === LEGO ? legoTop() - 10 : i === NOODLES ? noodTop() - 10 : i === PC ? pcTop() - 10 : i === PHOTO ? camTop() - 10 : i === MUSIC ? groundY - stH() - 22 : bTop;
         const el = cardRefs.current[i];
         if (!el) return;
         const short = LH < 560;
@@ -728,56 +682,82 @@ export default function Interests() {
       const b = mobile ? 3 : 4;
       ctx.fillStyle = '#141414';
       ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
-      ctx.fillStyle = '#9b978f';
+      ctx.fillStyle = '#c98a5e';
       ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
-      ctx.fillStyle = '#c2beb5';
+      ctx.fillStyle = '#e2aa7c';
       ctx.fillRect(x + 1, y + 1, s - 2, b);
       ctx.fillRect(x + 1, y + 1, b, s - 2);
-      ctx.fillStyle = '#6c6861';
+      ctx.fillStyle = '#9c623e';
       ctx.fillRect(x + 1, y + s - 1 - b, s - 2, b);
       ctx.fillRect(x + s - 1 - b, y + 1, b, s - 2);
-      ctx.fillStyle = '#86827b';
-      const r = Math.round(s / 2 - b / 2);
-      ctx.fillRect(x + r, y + r, b, b);
+      ctx.fillStyle = '#b5764c';
+      ctx.fillRect(x + 1 + b, y + Math.round(s * 0.42), s - 2 - b * 2, 2);
+      ctx.fillRect(x + 1 + b + Math.round(s * 0.28), y + Math.round(s * 0.7), Math.round(s * 0.34), 2);
     };
 
     const drawTerrain = (cam: number) => {
-      const brickW = mobile ? 28 : 36;
-      const brickH = mobile ? 14 : 18;
+      const TP = mobile ? 192 : 288;
       const gh = H - groundY;
-      const gkey = `${W}|${gh}|${brickW}|${dpr}`;
+      const gkey = `${W}|${gh}|${TP}|${dpr}`;
       if (groundCache?.key !== gkey) {
-        const gw = W + brickW * 2;
+        const gw = W + TP * 2;
         const c = document.createElement('canvas');
         c.width = Math.ceil(gw * dpr);
         c.height = Math.ceil(gh * dpr);
         const g = c.getContext('2d');
         if (g) {
           g.setTransform(dpr, 0, 0, dpr, 0, 0);
-          g.fillStyle = '#5f5b55';
-          g.fillRect(0, 0, gw, gh);
-          g.fillStyle = '#827e77';
-          g.fillRect(0, 0, gw, 4);
-          g.fillStyle = '#4b4843';
-          for (let r = 0; 6 + r * brickH < gh; r++) {
-            const y = 6 + r * brickH;
-            g.fillRect(0, y + brickH - 2, gw, 2);
-            const off = r % 2 ? brickW / 2 : 0;
-            for (let x = -off; x < gw; x += brickW) if (x >= 0) g.fillRect(x, y, 2, brickH - 2);
+          const sand = mobile ? 10 : 14;
+          const strata = ['#b97a4e', '#a86b43', '#c4865a', '#9a5e3a'];
+          let y = sand;
+          let i = 0;
+          while (y < gh) {
+            const th = (mobile ? 12 : 16) + ((i * 7) % 3) * (mobile ? 3 : 4);
+            g.fillStyle = strata[i % strata.length];
+            g.fillRect(0, y, gw, th + 6);
+            g.fillStyle = 'rgba(0,0,0,0.12)';
+            for (let x = 0; x < gw; x += 4) {
+              const wob = Math.round(2 * Math.sin((Math.PI * 2 * (i + 2) * x) / TP + i));
+              g.fillRect(x, y + wob, 4, 2);
+            }
+            y += th;
+            i++;
+          }
+          g.fillStyle = '#d9b37d';
+          g.fillRect(0, 0, gw, sand);
+          g.fillStyle = '#ecd3a4';
+          g.fillRect(0, 0, gw, 3);
+          g.fillStyle = '#b98e5c';
+          g.fillRect(0, sand - 2, gw, 2);
+          for (let x = 0; x < gw; x += 9) {
+            const k = (x * 7919) % 97;
+            if (k % 3) continue;
+            g.fillStyle = k % 2 ? '#c49a66' : '#efdcb6';
+            g.fillRect(x + (k % 5), 4 + (k % (sand - 7)), k % 4 ? 2 : 3, 2);
+          }
+          for (let x = 0; x < gw; x += 23) {
+            const k = (x * 104729) % 89;
+            if (k % 4) continue;
+            g.fillStyle = '#8f5a38';
+            g.fillRect(x, sand + 8 + (k % 40), mobile ? 4 : 6, mobile ? 3 : 4);
+            g.fillStyle = '#c99366';
+            g.fillRect(x, sand + 8 + (k % 40), mobile ? 4 : 6, 1);
           }
         }
         groundCache = { key: gkey, c };
       }
       const gc = groundCache.c;
-      ctx.drawImage(gc, -Math.round(cam % brickW), groundY, gc.width / dpr, gc.height / dpr);
+      ctx.drawImage(gc, -Math.round(((cam % TP) + TP) % TP), groundY, gc.width / dpr, gc.height / dpr);
 
       const pa = Math.round(pitA - cam);
       const pb = Math.round(pitB - cam);
       if (pb > 0 && pa < W) {
-        ctx.fillStyle = '#1b1a18';
+        ctx.fillStyle = '#3a2418';
         ctx.fillRect(pa, groundY, pb - pa, H - groundY);
-        ctx.fillStyle = '#2c2a27';
-        for (let y = groundY + 10; y < H; y += 16) ctx.fillRect(pa, y, pb - pa, 2);
+        ctx.fillStyle = '#4a2e1e';
+        for (let y = groundY + 12; y < H; y += 18) ctx.fillRect(pa, y, pb - pa, 3);
+        ctx.fillStyle = '#26170f';
+        ctx.fillRect(pa, groundY, pb - pa, 8);
         ctx.fillStyle = '#141414';
         ctx.fillRect(pa - 3, groundY, 3, H - groundY);
         ctx.fillRect(pb, groundY, 3, H - groundY);
@@ -824,6 +804,57 @@ export default function Interests() {
       return { x: hitWX + (lootX - hitWX) * k, top: top0 - k * (mobile ? 8 : 14), squash: false, lines: false, flash: true };
     };
 
+    const batAt = (t: number, cam: number, now: number) => {
+      const sw = SPRITE_W * scale;
+      const sh = SPRITE_H * scale;
+      const hoverY = groundY - sh * 1.45;
+      const standX = hitWX + sw * 1.9;
+      const diveX = atkX + sw * 1.15;
+      const strikeX = hitWX + sw * 0.5;
+      const strikeY = groundY - sh * 1.08;
+      const bob = reduce ? 0 : Math.sin(now / 130) * (mobile ? 3 : 5);
+      if (t < LAND) {
+        const u = clamp01((t - FLY0 + 80) / (LAND - FLY0 + 80));
+        const e = 1 - (1 - u) * (1 - u);
+        const startX = cam + W + 80;
+        return { x: startX + (standX - startX) * e, top: hoverY - H * 0.14 * (1 - e) + bob, flash: false, lines: true };
+      }
+      if (t < HOP1) return { x: standX, top: hoverY + bob, flash: false, lines: false };
+      if (t < CLASH) {
+        const u = (t - HOP1) / (CLASH - HOP1);
+        return { x: standX + (diveX - standX) * u * u, top: hoverY + sh * 0.45 * Math.sin(u * Math.PI * 0.5), flash: false, lines: true };
+      }
+      if (t < RECOIL) {
+        const u = (t - CLASH) / (RECOIL - CLASH);
+        const e = 1 - (1 - u) * (1 - u);
+        return { x: diveX + (strikeX - diveX) * e, top: hoverY - sh * 0.25 * Math.sin(u * Math.PI) + bob, flash: t - CLASH < 90, lines: false };
+      }
+      if (t < HIT) {
+        const u = clamp01((t - RECOIL) / (ANTIC - RECOIL));
+        return { x: strikeX, top: hoverY + (strikeY - hoverY) * smooth(u) + bob * 0.5, flash: false, lines: false };
+      }
+      const k = smooth((t - HIT) / STUN);
+      const endX = lootX + sw * 0.35;
+      return { x: strikeX + (endX - strikeX) * k, top: strikeY - k * (mobile ? 10 : 18), flash: true, lines: false };
+    };
+
+    const drawBat = (t: number, cam: number, now: number) => {
+      const bp = batPx();
+      const bw = BAT_UP[0].length * bp;
+      const b = batAt(t, cam, now);
+      const sx = b.x - cam;
+      const fast = t >= HOP1 && t < CLASH;
+      const up = Math.floor(now / (fast ? 55 : 95)) % 2 === 0;
+      if (b.lines) {
+        ctx.fillStyle = '#fbfaf7';
+        ctx.globalAlpha = 0.6;
+        for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(sx + bw / 2 + 4 + i * 6), Math.round(b.top + bp * (3 + i * 2)), Math.round((mobile ? 16 : 26) * (1 - i * 0.2)), 2);
+        ctx.globalAlpha = 1;
+      }
+      const flash = b.flash && (t < HIT || Math.floor(now / 45) % 2 === 0);
+      drawGrid(ctx, up ? BAT_UP : BAT_DOWN, flash ? BAT_FLASH : BAT_PAL, sx - bw / 2, b.top, bp);
+    };
+
     const drawClash = (x: number, y: number, t: number) => {
       if (t < 0 || t > 260 || reduce) return;
       const u = t / 260;
@@ -861,6 +892,7 @@ export default function Interests() {
         } else {
           drawGrid(ctx, Math.floor(now / 45) % 2 ? SLIME_SQUASH : SLIME_IDLE, FLASH_PAL, sx - gw / 2, sp.top, slimePx);
         }
+        drawBat(t, cam, now);
         return;
       }
       const bx = lootX - cam;
@@ -889,6 +921,21 @@ export default function Interests() {
           const sz = slimePx * (i % 4 === 0 ? 2.5 : i % 2 ? 1.5 : 1);
           ctx.globalAlpha = 1 - u * 0.85;
           ctx.fillStyle = i % 4 === 0 ? '#fbfaf7' : i % 3 === 0 ? '#c4ecb4' : i % 2 ? '#79c466' : '#4d8f40';
+          ctx.fillRect(Math.round(x), Math.round(y), Math.round(sz), Math.round(sz));
+        }
+        ctx.globalAlpha = 1;
+        const bb = batAt(BOOM - 1, cam, 0);
+        const bx2 = bb.x - cam;
+        const by2 = bb.top + (BAT_UP.length * batPx()) / 2;
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2 + 0.4;
+          const sp = (mobile ? 60 : 100) * (0.6 + ((i * 29) % 10) / 22);
+          const x = bx2 + Math.cos(a) * sp * u;
+          const y = by2 + Math.sin(a) * sp * u * 0.85 + 220 * u * u;
+          if (y > groundY) continue;
+          ctx.globalAlpha = 1 - u * 0.85;
+          ctx.fillStyle = i % 4 === 0 ? '#fbfaf7' : i % 2 ? '#5d4a82' : '#8b74b8';
+          const sz = batPx() * (i % 4 === 0 ? 2 : 1.5);
           ctx.fillRect(Math.round(x), Math.round(y), Math.round(sz), Math.round(sz));
         }
         ctx.globalAlpha = 1;
@@ -948,23 +995,44 @@ export default function Interests() {
       return `rgb(${c((n >> 16) & 255)},${c((n >> 8) & 255)},${c(n & 255)})`;
     };
 
-    const drawBrick = (cx: number, top: number, color: string, px: number) => {
-      const w = 8 * px;
-      const h = 3 * px;
-      const x = Math.round(cx - w / 2);
-      const y = Math.round(top);
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(x - 1, y - px - 1, w + 2, h + px + 2);
+    const drawStud = (cx: number, y: number, color: string, p: number) => {
+      const sw = 5 * p;
+      const sh = 2 * p;
+      const x = Math.round(cx - sw / 2);
+      const one = Math.max(1, p);
+      ctx.fillStyle = shade(color, 0.5);
+      ctx.fillRect(x - 1, y - sh - 1, sw + 2, sh + 1);
       ctx.fillStyle = color;
-      ctx.fillRect(x, y, w, h);
-      ctx.fillRect(x + px, y - px, px * 2, px);
-      ctx.fillRect(x + px * 5, y - px, px * 2, px);
-      ctx.fillStyle = shade(color, 1.25);
-      ctx.fillRect(x, y, w, Math.max(1, Math.round(px / 2)));
-      ctx.fillRect(x + px, y - px, Math.max(1, Math.round(px / 2)), px);
-      ctx.fillRect(x + px * 5, y - px, Math.max(1, Math.round(px / 2)), px);
-      ctx.fillStyle = shade(color, 0.72);
-      ctx.fillRect(x, y + h - Math.max(1, Math.round(px / 2)), w, Math.max(1, Math.round(px / 2)));
+      ctx.fillRect(x, y - sh, sw, sh);
+      ctx.fillStyle = shade(color, 1.3);
+      ctx.fillRect(x, y - sh, one, sh);
+      ctx.fillRect(x, y - sh, sw, 1);
+      ctx.fillStyle = shade(color, 0.78);
+      ctx.fillRect(x + sw - one, y - sh, one, sh);
+    };
+
+    const drawBrick = (x: number, top: number, studs: number, color: string, p: number) => {
+      const w = studs * 8 * p;
+      const h = Math.round(9.6 * p);
+      const X = Math.round(x);
+      const Y = Math.round(top);
+      const one = Math.max(1, p);
+      for (let k = 0; k < studs; k++) drawStud(X + (k + 0.5) * 8 * p, Y, color, p);
+      ctx.fillStyle = shade(color, 0.5);
+      ctx.fillRect(X - 1, Y - 1, w + 2, h + 2);
+      ctx.fillStyle = color;
+      ctx.fillRect(X, Y, w, h);
+      ctx.fillStyle = shade(color, 1.18);
+      ctx.fillRect(X, Y, w, one);
+      ctx.fillStyle = shade(color, 1.08);
+      ctx.fillRect(X, Y, one, h);
+      ctx.fillStyle = shade(color, 0.8);
+      ctx.fillRect(X, Y + h - one, w, one);
+      ctx.fillRect(X + w - one, Y, one, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(X + 2 * p, Y + 2 * p, Math.round(w * 0.3), 1);
+      ctx.fillStyle = 'rgba(0,0,0,0.08)';
+      ctx.fillRect(X + one, Y + Math.round(h * 0.55), w - one * 2, h - Math.round(h * 0.55) - one);
     };
 
     const drawNoodles = (sx: number, t: number, now: number) => {
@@ -991,30 +1059,30 @@ export default function Interests() {
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.fillRect(Math.round(sx - bw * 0.36), groundY - 2, Math.round(bw * 0.72), 4);
       drawGrid(ctx, BOWL, BOWL_PAL, bx, by, px);
-      const baseX = bx + 11 * px;
-      const baseY = by + 4 * px;
+      const baseX = bx + 17 * px;
+      const baseY = by + 10 * px;
       const tipX = baseX + px;
       const tipY = baseY - lift * px * 14;
       const span = baseY - tipY;
       if (lift > 0.02) {
         const strands = [-2.2, -1.1, 0, 1.1, 2.2];
         strands.forEach((spread, n) => {
-          const light = n % 2 ? '#e9cf8e' : '#f6e4b0';
+          const light = n % 2 ? '#ead08a' : '#f6e2a2';
           for (let y = tipY + px; y <= baseY; y += Math.max(1, px / 2)) {
             const f = (y - tipY) / Math.max(1, span);
             const sway = Math.sin(f * 4 + n * 1.7 + (live ? now / 160 : 0)) * px * 0.45 * f;
             const x = tipX + spread * px * Math.pow(f, 0.8) + sway;
             const w = Math.max(2, Math.round(px * 0.75));
-            ctx.fillStyle = '#b98f4e';
+            ctx.fillStyle = '#c29a55';
             ctx.fillRect(Math.round(x) + w - 1, Math.round(y), 1, Math.ceil(px / 2));
             ctx.fillStyle = light;
             ctx.fillRect(Math.round(x), Math.round(y), w - 1, Math.ceil(px / 2));
           }
         });
       }
-      const sticks: [number, string, string][] = [[-0.6, '#c9955a', '#8a5a2e'], [0.6, '#b07a42', '#6e4522']];
+      const sticks: [number, string, string][] = [[-0.6, '#a83a2c', '#e0b85c'], [0.6, '#8e2f24', '#c9a24a']];
       sticks.forEach(([off, light, dark]) => {
-        const n = 17;
+        const n = 23;
         for (let pass = 0; pass < 2; pass++) {
           for (let i = 0; i < n; i++) {
             const x = tipX + px * 0.5 + i * px * 0.72 + off * px * (i / n) * 2;
@@ -1023,7 +1091,7 @@ export default function Interests() {
               ctx.fillStyle = '#141414';
               ctx.fillRect(Math.round(x - 1), Math.round(y - 1), px + 2, px + 2);
             } else {
-              ctx.fillStyle = i > n - 4 ? dark : light;
+              ctx.fillStyle = i < 6 ? '#e8d8b8' : i > n - 4 ? dark : light;
               ctx.fillRect(Math.round(x), Math.round(y), px, px);
             }
           }
@@ -1039,46 +1107,55 @@ export default function Interests() {
     };
 
     const drawLego = (sx: number, t: number) => {
-      const px = legoPx();
-      const plateW = 30 * px;
-      const plateH = 2 * px;
-      const px0 = Math.round(sx - plateW / 2);
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(px0 - 1, groundY - plateH - 1, plateW + 2, plateH + 1);
-      ctx.fillStyle = '#3f8f3a';
-      ctx.fillRect(px0, groundY - plateH, plateW, plateH);
-      ctx.fillStyle = '#5fb257';
-      for (let x = px0 + px; x < px0 + plateW - px; x += px * 3) ctx.fillRect(x, groundY - plateH - Math.round(px / 2), px, Math.round(px / 2) + 1);
+      const p = legoPx();
+      const pitch = 8 * p;
+      const n = 14;
+      const plateW = n * pitch;
+      const plateH = Math.round(3.2 * p);
+      const bh = Math.round(9.6 * p);
+      const x0 = Math.round(sx - plateW / 2);
+      const plate = '#237841';
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(x0 + 4, groundY - 1, plateW, 3);
+      for (let k = 0; k < n; k++) drawStud(x0 + (k + 0.5) * pitch, groundY - plateH, plate, p);
+      ctx.fillStyle = shade(plate, 0.5);
+      ctx.fillRect(x0 - 1, groundY - plateH - 1, plateW + 2, plateH + 1);
+      ctx.fillStyle = plate;
+      ctx.fillRect(x0, groundY - plateH, plateW, plateH);
+      ctx.fillStyle = shade(plate, 1.25);
+      ctx.fillRect(x0, groundY - plateH, plateW, 1);
       const base = groundY - plateH;
-      BRICKS.forEach(([ox, row, color], i) => {
-        const restTop = base - (row + 1) * 3 * px;
+      const sp = mobile ? 3 : 4;
+      BRICKS.forEach(([start, row, studs, color], i) => {
+        const restTop = base - (row + 1) * bh;
         let top = restTop;
         if (t < 0) return;
         const t0 = i * L_STEP;
         if (t < t0) return;
         const u = (t - t0) / L_FALL;
         if (u < 1) top = -40 + (restTop + 40) * u * u;
-        else if (u < 1.25 && !reduce) top = restTop - Math.sin(((u - 1) / 0.25) * Math.PI) * px;
-        drawBrick(sx + ox * px, top, color, px);
+        else if (u < 1.25 && !reduce) top = restTop - Math.sin(((u - 1) / 0.25) * Math.PI) * p * 2;
+        const bx = sx + start * pitch;
+        drawBrick(bx, top, studs, color, p);
         if (u >= 1 && u < 1.5 && !reduce) {
           ctx.globalAlpha = 1 - (u - 1) / 0.5;
           ctx.fillStyle = '#fbfaf7';
-          ctx.fillRect(Math.round(sx + ox * px - 5 * px), Math.round(restTop + px), px, px);
-          ctx.fillRect(Math.round(sx + ox * px + 4 * px), Math.round(restTop + px), px, px);
+          ctx.fillRect(Math.round(bx - sp * 2), Math.round(restTop + bh - sp * 2), sp, sp);
+          ctx.fillRect(Math.round(bx + studs * pitch + sp), Math.round(restTop + bh - sp * 2), sp, sp);
           ctx.globalAlpha = 1;
         }
       });
       if (t >= L_DONE && t < L_DONE + 500 && !reduce) {
         const v = (t - L_DONE) / 500;
-        const topY = base - 4 * 3 * px - px;
+        const topY = base - 4 * bh - p * 2;
         ctx.globalAlpha = 1 - v;
         [[-1, 0.2], [1, 0.5], [-0.5, 0.9], [0.7, 0.05]].forEach(([dx, dy], k) => {
-          const x = sx + dx * 14 * px;
-          const y = topY + dy * 10 * px - v * 18;
-          const r = Math.round((2 + (k % 2)) * px * Math.sin(Math.min(1, v * 2) * Math.PI));
+          const x = sx + dx * 9 * sp;
+          const y = topY + dy * 7 * sp - v * 18;
+          const r = Math.round((2 + (k % 2)) * sp * Math.sin(Math.min(1, v * 2) * Math.PI));
           ctx.fillStyle = k % 2 ? '#f2c94c' : '#fbfaf7';
-          ctx.fillRect(Math.round(x - px / 2), Math.round(y - r), px, r * 2);
-          ctx.fillRect(Math.round(x - r), Math.round(y - px / 2), r * 2, px);
+          ctx.fillRect(Math.round(x - sp / 2), Math.round(y - r), sp, r * 2);
+          ctx.fillRect(Math.round(x - r), Math.round(y - sp / 2), r * 2, sp);
         });
         ctx.globalAlpha = 1;
       }
@@ -1348,93 +1425,222 @@ export default function Interests() {
 
     const stageLight = (t: number) => (t < 0 ? 0 : smooth(t / S_ON) * (1 - smooth((t - S_OFF) / (S_END - S_OFF))));
 
+    const drawChair = (cx: number, q: number, wood: string) => {
+      const x = Math.round(cx - q * 4);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(x - 1, groundY - q * 18 - 1, q * 2 + 2, q * 18 + 1);
+      ctx.fillRect(x - 1, groundY - q * 9 - 1, q * 8 + 2, q * 2 + 2);
+      ctx.fillRect(x + q * 6 - 1, groundY - q * 7, q + 2, q * 7);
+      ctx.fillStyle = wood;
+      ctx.fillRect(x, groundY - q * 18, q * 2, q * 18);
+      ctx.fillRect(x, groundY - q * 9, q * 8, q * 2);
+      ctx.fillRect(x + q * 6, groundY - q * 7, q, q * 7);
+      ctx.fillStyle = shade(wood, 1.3);
+      ctx.fillRect(x, groundY - q * 9, q * 8, Math.max(1, Math.round(q / 2)));
+    };
+
+    const drawMusicStand = (cx: number, q: number, lit: number) => {
+      const x = Math.round(cx);
+      ctx.fillStyle = '#1b1b1b';
+      ctx.fillRect(x - Math.floor(q / 2), groundY - q * 20, q, q * 20);
+      ctx.fillRect(x - q * 4, groundY - q, q * 8, q);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(x - q * 6 - 1, groundY - q * 26 - 1, q * 12 + 2, q * 7 + 2);
+      ctx.fillStyle = mixHex('#c9bfa8', '#fff8e6', lit);
+      ctx.fillRect(x - q * 6, groundY - q * 26, q * 6 - 1, q * 7);
+      ctx.fillRect(x + 1, groundY - q * 26, q * 6 - 1, q * 7);
+      ctx.fillStyle = '#6b6457';
+      for (let r = 1; r < 6; r++) {
+        ctx.fillRect(x - q * 5, groundY - q * 26 + r * q, q * 4, 1);
+        ctx.fillRect(x + q, groundY - q * 26 + r * q, q * 4, 1);
+      }
+    };
+
+    const drawTimpani = (cx: number, q: number) => {
+      const r = q * 7;
+      const top = groundY - q * 13;
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(Math.round(cx - q * 4), top + q * 6, q, q * 7);
+      ctx.fillRect(Math.round(cx + q * 3), top + q * 6, q, q * 7);
+      for (let y = 0; y <= q * 7; y += Math.max(1, Math.round(q / 2))) {
+        const half = Math.round(r * Math.sqrt(Math.max(0, 1 - (y / (q * 7.5)) ** 2)));
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(Math.round(cx - half - 1), top + y, half * 2 + 2, Math.max(1, Math.round(q / 2)) + 1);
+        ctx.fillStyle = '#b8733a';
+        ctx.fillRect(Math.round(cx - half), top + y, half * 2, Math.max(1, Math.round(q / 2)));
+        ctx.fillStyle = '#e0a060';
+        ctx.fillRect(Math.round(cx - half * 0.55), top + y, Math.max(1, Math.round(half * 0.25)), Math.max(1, Math.round(q / 2)));
+        ctx.fillStyle = '#86502a';
+        ctx.fillRect(Math.round(cx + half * 0.55), top + y, Math.round(half * 0.45), Math.max(1, Math.round(q / 2)));
+      }
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(Math.round(cx - r - q), top - q - 1, r * 2 + q * 2, q * 2 + 2);
+      ctx.fillStyle = '#efe6d2';
+      ctx.fillRect(Math.round(cx - r - q + 1), top - q, r * 2 + q * 2 - 2, q);
+      ctx.fillStyle = '#9a9288';
+      ctx.fillRect(Math.round(cx - r - q + 1), top, r * 2 + q * 2 - 2, q);
+    };
+
+    const drawViolaOnStand = (cx: number, q: number) => {
+      const vw = VIOLA[0].length * q;
+      const vh = VIOLA.length * q;
+      const top = groundY - vh - q * 3;
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(Math.round(cx - q * 4), groundY - q * 4, q, q * 4);
+      ctx.fillRect(Math.round(cx + q * 3), groundY - q * 4, q, q * 4);
+      ctx.fillRect(Math.round(cx - q * 4), groundY - q * 4, q * 8, q);
+      drawGrid(ctx, VIOLA, VIOLA_PAL, cx - vw / 2, top, q);
+      ctx.fillStyle = 'rgba(255,240,210,0.55)';
+      for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(cx - q * 0.5 + (i - 1.5) * 1.2), top + q * 6, 1, q * 15);
+    };
+
+    const drawCello = (cx: number, q: number) => {
+      const p = Math.round(q * 1.7);
+      const vw = VIOLA[0].length * p;
+      const vh = VIOLA.length * p;
+      const top = groundY - vh - p * 2;
+      ctx.fillStyle = '#6b6660';
+      ctx.fillRect(Math.round(cx - 1), groundY - p * 2, 2, p * 2);
+      drawGrid(ctx, VIOLA, VIOLA_PAL, cx - vw / 2, top, p);
+    };
+
     const drawStage = (sx: number, t: number) => {
+      const L = stageLight(t);
       const x0 = Math.round(sx - stW / 2);
+      const top = groundY - stH();
+      const fr = mobile ? 8 : 12;
+      const q = mobile ? 2 : 3;
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(x0 - 2, top - 2, stW + 4, groundY - top + 2);
+      const wall = ctx.createLinearGradient(0, top, 0, groundY);
+      wall.addColorStop(0, mixHex('#24160f', '#3a2418', L));
+      wall.addColorStop(1, mixHex('#3c251b', '#6a4230', L));
+      ctx.fillStyle = wall;
+      ctx.fillRect(x0, top, stW, groundY - top);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      for (let x = x0 + fr + 14; x < x0 + stW - fr; x += mobile ? 16 : 22) ctx.fillRect(x, top + fr, 2, groundY - top - fr);
+
+      const row = (f: number) => x0 + stW * f;
+      [0.4, 0.5, 0.6].forEach(f => {
+        drawChair(row(f) - q * 6, Math.max(1, q - 1), '#4a2e1e');
+        drawMusicStand(row(f) + q * 2, Math.max(1, q - 1), L * 0.6);
+      });
+      drawChair(row(0.21), q, '#6a4026');
+      drawCello(row(0.21) + q * 9, q);
+      drawMusicStand(row(0.33), q, L);
+      drawViolaOnStand(row(0.68), q);
+      drawTimpani(row(0.8), q);
+
+      const cw = Math.round(stW * 0.17);
+      const cp = mobile ? 3 : 4;
+      const folds = ['#6d1219', '#9a1f29', '#c22f39', '#9a1f29'];
+      const ch = groundY - top - fr;
+      [-1, 1].forEach(side => {
+        for (let y = 0; y < ch; y += cp) {
+          const k = y / ch;
+          const wk = k < 0.62 ? 1 - 0.55 * Math.pow(k / 0.62, 1.3) : 0.45 + 0.4 * Math.pow((k - 0.62) / 0.38, 0.8);
+          const w = Math.max(cp * 2, Math.round((cw * wk) / cp) * cp);
+          const xs = side < 0 ? x0 + fr : x0 + stW - fr - w;
+          for (let x = 0; x < w; x += cp) {
+            const f = Math.floor((x / w) * 7);
+            ctx.fillStyle = L > 0 ? mixHex(folds[f % 4], '#e04a52', L * 0.18) : folds[f % 4];
+            ctx.fillRect(xs + x, top + fr + y, cp, cp);
+          }
+          ctx.fillStyle = '#141414';
+          ctx.fillRect(side < 0 ? xs + w : xs - 2, top + fr + y, 2, cp);
+        }
+        const tieY = top + fr + Math.round(ch * 0.62);
+        const tieW = Math.round(cw * 0.45);
+        const tx = side < 0 ? x0 + fr : x0 + stW - fr - tieW;
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(tx, tieY - 1, tieW + 2, cp + 2);
+        ctx.fillStyle = '#e0bd5c';
+        ctx.fillRect(tx, tieY, tieW, cp);
+        ctx.fillRect(side < 0 ? tx + tieW : tx - cp, tieY, cp, cp * 3);
+      });
+
+      const vh = mobile ? 14 : 22;
+      for (let x = x0 + fr; x < x0 + stW - fr; x += cp) {
+        const k = (x - x0 - fr) / (stW - fr * 2);
+        const sc = Math.round((Math.abs(Math.sin(k * Math.PI * 5)) * vh * 0.35) / cp) * cp;
+        const f = Math.floor(k * 30);
+        ctx.fillStyle = folds[f % 4];
+        ctx.fillRect(x, top + fr, cp, vh - sc);
+        ctx.fillStyle = '#e0bd5c';
+        ctx.fillRect(x, top + fr + vh - sc, cp, Math.max(2, Math.round(cp / 2)));
+      }
+
+      ctx.fillStyle = '#c9a248';
+      ctx.fillRect(x0, top, stW, fr);
+      ctx.fillRect(x0, top, fr, groundY - top);
+      ctx.fillRect(x0 + stW - fr, top, fr, groundY - top);
+      ctx.fillStyle = '#f0d27e';
+      ctx.fillRect(x0, top, stW, 2);
+      ctx.fillRect(x0, top, 2, groundY - top);
+      ctx.fillRect(x0 + stW - fr, top, 2, groundY - top);
+      ctx.fillStyle = '#8a6a24';
+      ctx.fillRect(x0 + fr - 2, top + fr, 2, groundY - top - fr);
+      ctx.fillRect(x0 + stW - 2, top, 2, groundY - top);
+      ctx.fillRect(x0 + fr, top + fr - 2, stW - fr * 2, 2);
+      const crest = mobile ? 10 : 16;
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(Math.round(sx - crest * 1.5) - 2, top - crest - 2, crest * 3 + 4, crest + 2);
+      ctx.fillStyle = '#c9a248';
+      ctx.fillRect(Math.round(sx - crest * 1.5), top - crest, crest * 3, crest);
+      ctx.fillStyle = '#f0d27e';
+      ctx.fillRect(Math.round(sx - crest * 1.5), top - crest, crest * 3, 2);
+      drawGrid(ctx, NOTE, { X: '#5a4418' }, Math.round(sx - 3.5 * (mobile ? 1 : 2)), top - crest + (mobile ? 1 : 0), mobile ? 1 : 2);
+
       const ph = mobile ? 6 : 9;
       ctx.fillStyle = '#141414';
       ctx.fillRect(x0 - 2, groundY - 2, stW + 4, ph + 4);
-      ctx.fillStyle = '#9a6a3a';
+      ctx.fillStyle = '#7a4f2a';
       ctx.fillRect(x0, groundY, stW, ph);
       ctx.fillStyle = '#b88250';
       ctx.fillRect(x0, groundY, stW, 2);
-      ctx.fillStyle = '#6d4520';
+      ctx.fillStyle = '#5a3a1e';
       for (let x = x0 + 22; x < x0 + stW; x += 28) ctx.fillRect(x, groundY + 2, 2, ph - 2);
-      const beat = t >= 0 && t < S_END ? Math.floor(t / 150) % 2 : 0;
-      const w = spkW();
-      const h = spkH();
-      [-1, 1].forEach(side => {
-        const cx = sx + side * (stW / 2 - w / 2 - 4);
-        const left = Math.round(cx - w / 2);
-        const top = groundY - h;
-        ctx.fillStyle = '#141414';
-        ctx.fillRect(left - 2, top - 2, w + 4, h + 2);
-        ctx.fillStyle = '#2a2826';
-        ctx.fillRect(left, top, w, h);
-        ctx.fillStyle = '#3d3a36';
-        ctx.fillRect(left, top, w, 3);
-        const ring = (yc: number, r: number) => {
-          const p = mobile ? 2 : 3;
-          for (let a = 0; a < Math.PI * 2; a += 0.35) ctx.fillRect(Math.round(cx + Math.cos(a) * r - p / 2), Math.round(yc + Math.sin(a) * r - p / 2), p, p);
-        };
-        ctx.fillStyle = '#6b6660';
-        ring(top + h * 0.28, w * 0.16);
-        ctx.fillStyle = '#8b867d';
-        ring(top + h * 0.66, w * 0.3 + beat * (mobile ? 2 : 3));
-        ctx.fillStyle = '#141414';
-        ctx.fillRect(Math.round(cx - 2), Math.round(top + h * 0.66 - 2), 4, 4);
-      });
+      for (let x = x0 + fr + 10; x < x0 + stW - fr - 6; x += mobile ? 22 : 30) {
+        ctx.fillStyle = L > 0 ? mixHex('#5a4a30', '#ffe7a8', L) : '#5a4a30';
+        ctx.fillRect(x, groundY - 2, mobile ? 4 : 6, 2);
+      }
     };
 
     const drawSpotlight = (sx: number, t: number, away: number) => {
       const L = stageLight(t) * (1 - smooth(away / 140));
       if (L <= 0) return;
       const topW = mobile ? 14 : 22;
-      const botW = stW * 0.38;
+      const botW = stW * 0.3;
+      const beamTop = groundY - stH();
       ctx.beginPath();
       ctx.rect(-20, -20, W + 40, H + 40);
-      ctx.moveTo(sx - topW, -20);
+      ctx.moveTo(sx - topW, beamTop);
       ctx.lineTo(sx - botW, groundY + 4);
       ctx.lineTo(sx + botW, groundY + 4);
-      ctx.lineTo(sx + topW, -20);
+      ctx.lineTo(sx + topW, beamTop);
       ctx.closePath();
       ctx.fillStyle = `rgba(8,10,24,${(0.58 * L).toFixed(3)})`;
       ctx.fill('evenodd');
       ctx.beginPath();
-      ctx.moveTo(sx - topW, -20);
+      ctx.moveTo(sx - topW, beamTop);
       ctx.lineTo(sx - botW, groundY + 4);
       ctx.lineTo(sx + botW, groundY + 4);
-      ctx.lineTo(sx + topW, -20);
+      ctx.lineTo(sx + topW, beamTop);
       ctx.closePath();
       ctx.fillStyle = `rgba(255,236,190,${(0.16 * L).toFixed(3)})`;
       ctx.fill();
       ctx.fillStyle = `rgba(255,236,190,${(0.3 * L).toFixed(3)})`;
       ctx.fillRect(Math.round(sx - botW), groundY, Math.round(botW * 2), 3);
 
-      const bars = mobile ? 7 : 11;
-      const bw = mobile ? 8 : 12;
-      const gap = mobile ? 4 : 6;
-      const unit = mobile ? 5 : 7;
-      const total = bars * bw + (bars - 1) * gap;
-      const baseY = groundY - spkH() - (mobile ? 30 : 46);
-      ctx.globalAlpha = L;
-      for (let i = 0; i < bars; i++) {
-        const lv = 2 + Math.round(Math.abs(Math.sin(t / 170 + i * 0.9) * Math.cos(t / 410 + i * 0.4)) * (mobile ? 6 : 8));
-        const x = Math.round(sx - total / 2 + i * (bw + gap));
-        for (let k = 0; k < lv; k++) {
-          ctx.fillStyle = k >= lv - 1 ? '#f2c94c' : '#fbfaf7';
-          ctx.fillRect(x, baseY - k * unit, bw, unit - 2);
-        }
-      }
-      ctx.globalAlpha = 1;
-
       const gp = mobile ? 2 : 3;
-      for (let i = 0; i < 8; i++) {
-        const u = ((t - i * 160) % 1100) / 1100;
-        if (t - i * 160 < 0 || u <= 0) continue;
+      const srcs = [sx + stW * 0.18, sx - stW * 0.29 + (mobile ? 18 : 27), sx + stW * 0.3];
+      for (let i = 0; i < 9; i++) {
+        const u = ((t - i * 150) % 1300) / 1300;
+        if (t - i * 150 < 0 || u <= 0) continue;
+        const ox = srcs[i % 3];
         const side = i % 2 ? 1 : -1;
-        const ox = sx + side * (stW / 2 - spkW() / 2 - 4);
-        const x = ox + side * u * (mobile ? 26 : 44) + Math.sin(u * 7 + i) * 6;
-        const y = groundY - spkH() * 0.66 - u * (mobile ? 90 : 140);
+        const x = ox + side * u * (mobile ? 18 : 30) + Math.sin(u * 7 + i) * 6;
+        const y = groundY - stH() * 0.45 - u * stH() * 0.55;
         ctx.globalAlpha = (1 - u) * L;
         drawGrid(ctx, NOTE, { X: i % 3 === 0 ? '#f2c94c' : '#fbfaf7' }, x, y, gp);
       }
@@ -1523,6 +1729,7 @@ export default function Interests() {
       ctx.globalAlpha = 1;
     };
 
+    let camNow = 0;
     const drawImpact = (sx: number, slimeTop: number, t: number) => {
       const gw = SLIME_IDLE[0].length * slimePx;
       const gh = SLIME_IDLE.length * slimePx;
@@ -1531,6 +1738,8 @@ export default function Interests() {
         ctx.fillStyle = 'rgba(20,20,20,0.9)';
         ctx.fillRect(-20, -20, W + 40, H + 40);
         drawGrid(ctx, SLIME_SQUASH, { O: '#fbfaf7', G: '#fbfaf7', H: '#fbfaf7', D: '#fbfaf7', K: '#141414' }, sx - gw / 2, slimeTop, slimePx);
+        const bb = batAt(HIT + t, camNow, 0);
+        drawGrid(ctx, BAT_DOWN, { O: '#fbfaf7', W: '#fbfaf7', B: '#fbfaf7', E: '#141414', F: '#141414' }, bb.x - camNow - (BAT_UP[0].length * batPx()) / 2, bb.top, batPx());
         ctx.fillStyle = '#fbfaf7';
         const span = Math.min(W * 0.45, 520);
         for (let i = -span; i < span; i += 4) ctx.fillRect(Math.round(sx + i), Math.round(cy - i * 0.12), 4, i > -span * 0.6 && i < span * 0.6 ? 4 : 2);
@@ -1603,50 +1812,59 @@ export default function Interests() {
       });
     };
 
-    const drawEndTower = (px: number) => {
+    const drawEndTower = (px: number, dusk: number) => {
+      const tn = (h: string) => (dusk > 0 ? mixHex(h, '#3a2350', 0.3 * dusk) : h);
       const tx = Math.round(px - towerW / 2);
       const capX = tx - capOver;
       const capW = towerW + capOver * 2;
       const capH = mobile ? 12 : 16;
       const bodyY = platY + capH;
-      const bw = mobile ? 24 : 32;
-      const bh = mobile ? 12 : 16;
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(tx - 2, bodyY, towerW + 4, groundY - bodyY);
-      ctx.fillStyle = '#9b978f';
-      ctx.fillRect(tx, bodyY, towerW, groundY - bodyY);
-      ctx.fillStyle = '#86827b';
-      for (let r = 0; bodyY + r * bh < groundY; r++) {
-        const y = bodyY + r * bh;
-        ctx.fillRect(tx, y, towerW, 2);
-        for (let x = tx + (r % 2 ? bw / 2 : 0); x < tx + towerW; x += bw) ctx.fillRect(Math.round(x), y, 2, Math.min(bh, groundY - y));
+      const u = mobile ? 3 : 4;
+      const strata = ['#c47e52', '#b8724a', '#cf8a5c', '#ad6842'].map(tn);
+      const shadow = tn('#94573a');
+      const lit = tn('#e0a173');
+      for (let y = bodyY; y < groundY; y += u) {
+        const k = (y - bodyY) / Math.max(1, groundY - bodyY);
+        const flare = Math.round((k * k * k * towerW * 0.4) / u) * u;
+        const x0 = tx - flare;
+        const x1 = tx + towerW + flare;
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(x0 - 2, y, x1 - x0 + 4, u);
+        ctx.fillStyle = strata[Math.floor((y - bodyY) / (u * 4)) % strata.length];
+        ctx.fillRect(x0, y, x1 - x0, u);
+        const sw = Math.round((x1 - x0) * 0.27);
+        ctx.fillStyle = shadow;
+        ctx.fillRect(x1 - sw, y, sw, u);
+        ctx.fillStyle = lit;
+        ctx.fillRect(x0, y, u, u);
       }
-      ctx.fillStyle = '#6c6861';
-      ctx.fillRect(tx, bodyY, towerW, 4);
-      const ww = mobile ? 12 : 18;
-      const wh = mobile ? 20 : 28;
-      const wy = bodyY + (mobile ? 22 : 32);
-      ctx.fillStyle = '#3b3936';
-      ctx.fillRect(Math.round(px - ww / 2), wy + 4, ww, wh - 4);
-      ctx.fillRect(Math.round(px - ww / 2 + 3), wy, ww - 6, 4);
-      const dw = Math.round(towerW * 0.34);
-      const dh = Math.round((groundY - bodyY) * 0.26);
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(Math.round(px - dw / 2), groundY - dh + 6, dw, dh - 6);
-      ctx.fillRect(Math.round(px - dw / 2 + 4), groundY - dh, dw - 8, 6);
+      ctx.fillStyle = tn('#7a4429');
+      [[0.22, 0.12, 0.3], [0.5, 0.45, 0.22], [0.36, 0.7, 0.18], [0.62, 0.2, 0.15]].forEach(([fx, fy, fl]) => {
+        const cx = Math.round(tx + towerW * fx);
+        const cy = Math.round(bodyY + (groundY - bodyY) * fy);
+        const len = Math.round((groundY - bodyY) * fl);
+        for (let i = 0; i < len; i += u) ctx.fillRect(cx + (Math.floor(i / (u * 3)) % 2) * u, cy + i, u, u);
+      });
       ctx.fillStyle = '#141414';
       ctx.fillRect(capX - 2, platY - 2, capW + 4, capH + 4);
-      ctx.fillStyle = '#9b978f';
+      ctx.fillStyle = tn('#a5653f');
       ctx.fillRect(capX, platY, capW, capH);
-      ctx.fillStyle = '#b4b0a8';
+      ctx.fillStyle = tn('#e3a87b');
       ctx.fillRect(capX, platY, capW, 3);
-      [capX, capX + capW - merlon].forEach(mx => {
+      ctx.fillStyle = tn('#86492c');
+      ctx.fillRect(capX, platY + capH - 4, capW, 4);
+      [capX, capX + capW - merlon].forEach((mx, i) => {
+        const mh = Math.round(merlon * 0.7);
         ctx.fillStyle = '#141414';
-        ctx.fillRect(mx - 2, platY - merlon - 2, merlon + 4, merlon + 2);
-        ctx.fillStyle = '#9b978f';
-        ctx.fillRect(mx, platY - merlon, merlon, merlon);
-        ctx.fillStyle = '#b4b0a8';
-        ctx.fillRect(mx, platY - merlon, merlon, 3);
+        ctx.fillRect(mx - 2, platY - mh + u - 2, merlon + 4, mh - u + 2);
+        ctx.fillRect(mx + u - 2, platY - mh - 2, merlon - u * 2 + 4, u + 2);
+        ctx.fillStyle = tn('#a88a6e');
+        ctx.fillRect(mx, platY - mh + u, merlon, mh - u);
+        ctx.fillRect(mx + u, platY - mh, merlon - u * 2, u);
+        ctx.fillStyle = tn('#c9ad90');
+        ctx.fillRect(mx + u, platY - mh, Math.round(merlon * 0.4), u);
+        ctx.fillStyle = tn('#857057');
+        ctx.fillRect(mx + (i ? 0 : merlon - Math.round(merlon * 0.35)), platY - mh + u, Math.round(merlon * 0.35), mh - u);
       });
     };
 
@@ -1754,7 +1972,13 @@ export default function Interests() {
         grad.addColorStop(0.55, mixHex(SKY, '#7d5a9a', dusk));
         grad.addColorStop(1, mixHex(SKY, '#f29a62', dusk));
         ctx.fillStyle = grad;
-      } else ctx.fillStyle = SKY;
+      } else {
+        const grad = ctx.createLinearGradient(0, 0, 0, groundY);
+        grad.addColorStop(0, SKY);
+        grad.addColorStop(0.55, '#9fcbf2');
+        grad.addColorStop(1, '#d9eefa');
+        ctx.fillStyle = grad;
+      }
       ctx.fillRect(-20, -20, W + 40, H + 40);
       if (dusk > 0.35) {
         const sa = smooth((dusk - 0.35) / 0.5);
@@ -1789,12 +2013,12 @@ export default function Interests() {
         drawCloud(ctx, sx, sy, cloudPx, dusk > 0 ? mixHex('#ffffff', '#f3b3a6', dusk) : '#ffffff');
       }
 
-      drawCastle(ctx, W, groundY, LH, cam, mobile, camEnd * 0.5 + W * 0.35, dusk);
+      drawDesert(ctx, W, groundY, LH, cam, mobile, dusk, dpr, skyX);
       drawTerrain(cam);
+      camNow = cam;
       if (dusk > 0) {
-        const wallTop = groundY - Math.round(LH * (mobile ? 0.24 : 0.28)) - (mobile ? 12 : 16) - (mobile ? 56 : 92) - 30;
         ctx.fillStyle = `rgba(34,20,62,${(0.34 * dusk).toFixed(3)})`;
-        ctx.fillRect(-20, wallTop, W + 40, H - wallTop + 20);
+        ctx.fillRect(-20, groundY, W + 40, H - groundY + 20);
       }
 
       const path = pathAt(charWX);
@@ -1838,7 +2062,7 @@ export default function Interests() {
       if (fightT >= 0) drawLootChest(fightT, cam);
       if (fightT >= OPEN) { hits++; active = LOOT; }
 
-      if (poleX < W + towerW * 2) drawEndTower(poleX);
+      if (poleX < W + towerW * 2) drawEndTower(poleX, dusk);
 
       const spriteW = SPRITE_W * scale;
       const spriteH = SPRITE_H * scale;
