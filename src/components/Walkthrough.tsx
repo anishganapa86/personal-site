@@ -8,7 +8,7 @@ const STOPS: Stop[] = [
   {
     place: 'About',
     title: 'Henderson, Nevada',
-    body: `I'd like to think of myself as an avid gamer, and I've always liked learning about tech. As I learned more about AI and got deeper into coding, biology started to look like a forever unsolved mystery. There's still so much we don't understand about things like the brain and cancer (not that we have tech all figured out either). So I wanted to combine the two. I'm still starting out, but I definitely want to try to solve some of those mysteries at some point. Seems pretty "dope."`,
+    body: `I'd like to think of myself as an avid gamer, and I've always liked learning about tech. As I learned more about AI and got deeper into coding, biology started to look like a forever unsolved mystery. There's still so much we don't understand about things like the brain and cancer (not that we have tech all figured out either). So I wanted to combine the two. I'm still starting out, but I definitely want to try to solve some of those mysteries, especially with DNA and infections. Maybe it'll even lead to superpowers of some sort, who knows! Seems pretty "dope."`,
   },
   {
     place: 'UC Merced',
