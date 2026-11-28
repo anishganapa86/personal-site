@@ -24,14 +24,14 @@ const C = {
   midLit: '#5d4b86',
   midTree: '#3b3068',
   midTreeLit: '#4f4080',
-  castle: '#2a2350',
-  castleLit: '#3a3068',
-  gate: '#161230',
   near: '#1f1a42',
   nearLit: '#2e2858',
   pine: '#18153a',
   pineLit: '#2a2453',
   flag: '#e0505a',
+  flagLit: '#f27a72',
+  flagDark: '#b33a4c',
+  pole: '#2a2350',
   windows: ['#ffd27f', '#ffc467', '#ffe09e'],
   cloudTop: '#8e5d93',
   cloudMid: '#bf7896',
@@ -60,6 +60,62 @@ function surface(w: number, h: number) {
   g.imageSmoothingEnabled = false;
   return { c, g };
 }
+
+// Castle sprite (31×30 art px): two towers, curtain wall and a central keep,
+// lit from the left where the sun sets. Windows and the flag are drawn per frame.
+const CASTLE_W = 31;
+const CASTLE_H = 30;
+const CASTLE_MID = 15;
+const CASTLE_COLORS: Record<string, string> = {
+  S: '#3b3268', // stone
+  D: '#2a2350', // faces turned away from the sun
+  L: '#a1739a', // warm rim light from the sunset
+  T: '#4d4282', // top edges catching the sky
+  B: '#322a5b', // brick seams
+  G: '#110d26', // gate
+  P: '#2a2350', // portcullis
+};
+const CASTLE = (() => {
+  const g = Array.from({ length: CASTLE_H }, () => Array<string>(CASTLE_W).fill('.'));
+  const fill = (x0: number, y0: number, w: number, h: number, ch: string) => {
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (y >= 0 && y < CASTLE_H && x >= 0 && x < CASTLE_W) g[y][x] = ch;
+  };
+  fill(0, 7, 7, CASTLE_H - 7, 'S'); // left tower
+  fill(24, 7, 7, CASTLE_H - 7, 'S'); // right tower
+  fill(7, 14, 17, CASTLE_H - 14, 'S'); // curtain wall
+  fill(12, 1, 7, CASTLE_H - 1, 'S'); // keep
+  for (const x of [0, 2, 4, 6, 24, 26, 28, 30]) fill(x, 6, 1, 1, 'S');
+  for (const x of [8, 10, 20, 22]) fill(x, 13, 1, 1, 'S');
+  for (const x of [12, 14, 16, 18]) fill(x, 0, 1, 1, 'S');
+  for (let y = 0; y < CASTLE_H; y++)
+    for (let x = 0; x < CASTLE_W; x++) if (g[y][x] === 'S' && y % 4 === 2 && (x + (Math.floor(y / 4) % 2) * 2) % 4 === 0) g[y][x] = 'B';
+  fill(5, 7, 2, 7, 'D');
+  fill(29, 7, 2, CASTLE_H - 7, 'D');
+  fill(17, 1, 2, 13, 'D');
+  fill(13, 23, 5, 7, 'G');
+  fill(14, 22, 3, 1, 'G');
+  for (const x of [14, 16]) fill(x, 24, 1, 6, 'P');
+  fill(13, 26, 5, 1, 'P');
+  const out = g.map(row => row.slice());
+  for (let y = 0; y < CASTLE_H; y++) {
+    for (let x = 0; x < CASTLE_W; x++) {
+      const ch = g[y][x];
+      if (ch === '.' || ch === 'G' || ch === 'P') continue;
+      if (x === 0 || g[y][x - 1] === '.') out[y][x] = 'L';
+      else if ((y === 0 || g[y - 1][x] === '.') && ch !== 'D') out[y][x] = 'T';
+    }
+  }
+  return out;
+})();
+const CASTLE_WINDOWS = [
+  [3, 10],
+  [3, 18],
+  [27, 10],
+  [27, 18],
+  [15, 4],
+  [9, 18],
+  [21, 18],
+];
 
 type Cloud = { c: HTMLCanvasElement; x: number; y: number; v: number; w: number };
 type Scene = {
@@ -170,7 +226,9 @@ function build(lw: number, lh: number): Scene {
     return hAt(x + toward) < hAt(x);
   };
 
-  // far mountains, with a valley where the sun sets
+  const castleX = M + Math.round(lw * (portrait ? 0.74 : 0.8));
+
+  // far mountains, with a valley where the sun sets and a dip behind the castle
   const { c: far, g: fg } = surface(LW, horizon);
   const hf = (x: number) => {
     const u = x / LW;
@@ -181,6 +239,7 @@ function build(lw: number, lh: number): Scene {
       0.035 * Math.sin(TAU * 7.1 * u + 0.2) +
       0.16 * Math.pow(1 - Math.abs(Math.sin(Math.PI * 2.4 * u + 0.35)), 3);
     h -= 0.12 * Math.exp(-(((x - M - sunX) / (lw * 0.09)) ** 2));
+    h -= 0.07 * Math.exp(-(((x - castleX) / (lw * 0.06)) ** 2));
     return Math.max(2, Math.round(h * horizon));
   };
   for (let x = 0; x < LW; x++) {
@@ -193,14 +252,16 @@ function build(lw: number, lh: number): Scene {
     }
   }
 
-  // mid hills, small trees, and the castle on its knoll
-  const castleX = M + Math.round(lw * (portrait ? 0.74 : 0.8));
+  // mid hills, small trees, and the castle on a flat hilltop
+  const half = Math.ceil(CASTLE_W / 2) + 2;
+  const plateau = Math.max(8, Math.round(horizon * 0.12));
   const { c: mid, g: mg } = surface(LW, horizon);
   const hm = (x: number) => {
     const u = x / LW;
-    let h = 0.07 + 0.035 * Math.sin(TAU * 1.7 * u + 2.2) + 0.025 * Math.sin(TAU * 4.3 * u + 0.4);
-    h += 0.1 * Math.exp(-(((x - castleX) / (lw * 0.07)) ** 2));
-    return Math.max(1, Math.round(h * horizon));
+    const base = (0.07 + 0.035 * Math.sin(TAU * 1.7 * u + 2.2) + 0.025 * Math.sin(TAU * 4.3 * u + 0.4)) * horizon;
+    const dx = Math.abs(x - castleX);
+    const hill = dx <= half ? plateau : plateau * Math.exp(-(((dx - half) / (lw * 0.05)) ** 2));
+    return Math.max(1, Math.round(Math.max(base, hill)));
   };
   for (let x = 0; x < LW; x++) {
     const h = hm(x);
@@ -214,7 +275,7 @@ function build(lw: number, lh: number): Scene {
   const treeCount = Math.round(lw / 14);
   for (let k = 0; k < treeCount; k++) {
     const x = Math.round(M + r() * lw);
-    if (Math.abs(x - castleX) < 16) continue;
+    if (Math.abs(x - castleX) < half + 6) continue;
     const base = horizon - hm(x) + 1;
     const s = 1 + Math.floor(r() * 2);
     mg.fillStyle = C.mid;
@@ -225,30 +286,20 @@ function build(lw: number, lh: number): Scene {
     mg.fillRect(x + (x - M < sunX ? s : -s), base - 2 - s, 1, 1);
   }
 
-  const gy = horizon - hm(castleX) + 1;
-  const R = (x0: number, top: number, w: number, h: number, color: string) => {
-    mg.fillStyle = color;
-    mg.fillRect(castleX + x0, gy - top, w, h);
-  };
-  R(-7, 11, 14, 11, C.castle); // keep
-  for (let i = 0; i < 7; i++) R(-7 + i * 2, 12, 1, 1, C.castle);
-  R(-11, 17, 5, 17, C.castle); // left tower
-  for (const i of [-11, -9, -7]) R(i, 18, 1, 1, C.castle);
-  R(6, 14, 5, 14, C.castle); // right tower
-  for (const i of [6, 8, 10]) R(i, 15, 1, 1, C.castle);
-  R(-11, 17, 1, 17, C.castleLit);
-  R(-7, 11, 1, 1, C.castleLit);
-  R(-1, 4, 3, 4, C.gate);
-  R(0, 5, 1, 1, C.gate);
-  R(-9, 23, 1, 5, C.castle); // flag pole
-  const windows = [
-    [-9, 13],
-    [-9, 9],
-    [-4, 8],
-    [3, 8],
-    [8, 10],
-  ].map(([x, y]) => ({ x: castleX + x, y: gy - y, ph: r() * TAU, w: 1.5 + r() * 3 }));
-  const flag = { x: castleX - 8, y: gy - 23 };
+  const cLeft = castleX - CASTLE_MID;
+  const cTop = horizon - plateau - CASTLE_H + 1;
+  for (let y = 0; y < CASTLE_H; y++) {
+    for (let x = 0; x < CASTLE_W; x++) {
+      const color = CASTLE_COLORS[CASTLE[y][x]];
+      if (!color) continue;
+      mg.fillStyle = color;
+      mg.fillRect(cLeft + x, cTop + y, 1, 1);
+    }
+  }
+  mg.fillStyle = C.pole;
+  mg.fillRect(cLeft + CASTLE_MID, cTop - 6, 1, 6);
+  const windows = CASTLE_WINDOWS.map(([x, y]) => ({ x: cLeft + x, y: cTop + y, ph: r() * TAU, w: 1.5 + r() * 3 }));
+  const flag = { x: cLeft + CASTLE_MID + 1, y: cTop - 6 };
 
   // near shore and pines framing both edges
   const { c: near, g: ng } = surface(LW, lh);
@@ -418,10 +469,13 @@ export default function PixelScene({ className = '' }: { className?: string }) {
         b.fillStyle = C.windows[k > 0.66 ? 2 : k > 0.33 ? 0 : 1];
         b.fillRect(w.x + midOff, w.y, 1, 2);
       }
-      b.fillStyle = C.flag;
-      for (let i = 0; i < 4; i++) {
+      // pennant: three rows deep near the pole, tapering to a point
+      for (let i = 0; i < 5; i++) {
         const dy = Math.round(Math.sin(t * 5 - i * 0.9) * 0.6);
-        b.fillRect(S.flag.x + midOff + i, S.flag.y + dy, 1, i === 3 ? 1 : 2);
+        for (const row of i < 3 ? [0, 1, 2] : [1]) {
+          b.fillStyle = row === 0 ? C.flagLit : row === 2 ? C.flagDark : C.flag;
+          b.fillRect(S.flag.x + midOff + i, S.flag.y + row + dy, 1, 1);
+        }
       }
 
       b.fillStyle = C.bird;
