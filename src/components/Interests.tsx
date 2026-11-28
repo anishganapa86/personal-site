@@ -4,6 +4,24 @@ import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, t
 import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame } from '../lib/scroll';
 import LoadingGate, { type GateHandle } from './LoadingGate';
 import { drawJourney, prewarmJourney } from './journeyBackdrop';
+import { GithubIcon, LinkedinIcon, MailIcon } from './icons';
+import { EMAIL, GITHUB, LINKEDIN, RESUME } from '../links';
+
+const CONTACT = [
+  { label: 'EMAIL', href: `mailto:${EMAIL}`, external: false, Icon: MailIcon },
+  { label: 'GITHUB', href: GITHUB, external: true, Icon: GithubIcon },
+  { label: 'LINKEDIN', href: LINKEDIN, external: true, Icon: LinkedinIcon },
+  { label: 'RESUME', href: RESUME, external: true, Icon: ResumeIcon },
+];
+
+function ResumeIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.5 1.5h6l3 3v10h-9z" />
+      <path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5M5.5 13h3" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 type Item = {
   id: string;
@@ -2222,8 +2240,20 @@ export default function Interests() {
         </div>
 
         <div ref={thanksRef} className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center px-5 pt-20 text-center sm:pt-[72px]" style={{ opacity: 0, visibility: 'hidden' }}>
-          <h2 className="text-[22px] text-white sm:text-[34px]" style={{ ...pixelFont, textShadow: '3px 3px 0 #141414' }}>THANK YOU!</h2>
-          <p className="mt-4 text-[12px] text-white/85 sm:text-[14px]" style={{ textShadow: '0 1px 2px rgba(0,0,0,0.45)' }}>Thanks for making it all the way to the end.</p>
+          <h2 className="text-[22px] text-white sm:text-[34px]" style={{ ...pixelFont, textShadow: '3px 3px 0 #141414' }}>LET&apos;S TALK</h2>
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-4">
+            {CONTACT.map(({ label, href, external, Icon }) => (
+              <a
+                key={label}
+                href={href}
+                {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                className="pointer-events-auto flex min-w-[132px] items-center justify-center gap-2.5 border-[3px] border-[#141414] bg-white px-4 py-3 text-[#141414] shadow-[4px_4px_0_#141414] transition-[transform,box-shadow] duration-100 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_#141414] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[2px_2px_0_#141414] sm:min-w-[170px] sm:px-5 sm:py-3.5"
+              >
+                <Icon size={15} />
+                <span className="text-[10px] sm:text-[12px]" style={pixelFont}>{label}</span>
+              </a>
+            ))}
+          </div>
         </div>
 
         {ITEMS.map((item, i) => (
