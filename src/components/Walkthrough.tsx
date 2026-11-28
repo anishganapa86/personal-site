@@ -2,12 +2,11 @@ import { useEffect, useRef } from 'react';
 import { subscribe, viewport, css } from '../lib/scroll';
 import { GRAIN, NOISE, PAD, WALL } from './BackgroundVideo';
 
-type Stop = { place: string; title?: string; body: string; tags?: string[] };
+type Stop = { place: string; body: string; tags?: string[] };
 
 const STOPS: Stop[] = [
   {
     place: 'About',
-    title: 'Henderson, Nevada',
     body: `I'd like to think of myself as an avid gamer, and I've always liked learning about tech. As I learned more about AI and got deeper into coding, biology started to look like a forever unsolved mystery. There's still so much we don't understand about things like the brain and cancer (not that we have tech all figured out either). So I wanted to combine the two. I'm still starting out, but I definitely want to try to solve some of those mysteries, especially with DNA and infections. Maybe it'll even lead to superpowers of some sort, who knows! Seems pretty "dope."`,
   },
   {
@@ -431,11 +430,8 @@ export default function Walkthrough() {
                 <span
                   ref={el => { anchorRefs.current[i] = el; }}
                   aria-hidden="true"
-                  className={`absolute top-[2.45rem] h-0 w-0 md:top-[3.05rem] ${left ? 'left-0 md:left-auto md:right-0' : 'left-0'}`}
+                  className={`absolute top-[0.67rem] h-0 w-0 md:top-[1.27rem] ${left ? 'left-0 md:left-auto md:right-0' : 'left-0'}`}
                 />
-                <div className={`mb-3 flex items-center text-[11px] uppercase tracking-[0.25em] text-black/45 ${left ? 'md:justify-end' : ''}`} aria-hidden={!stop.title}>
-                  <span>{stop.title ?? '\u00a0'}</span>
-                </div>
                 <h3
                   className="text-black"
                   style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(34px, 5.4vw, 58px)', lineHeight: 1.0, letterSpacing: '-0.025em' }}

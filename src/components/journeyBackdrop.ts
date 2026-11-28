@@ -145,12 +145,12 @@ function butte(g: CanvasRenderingContext2D, x: number, w: number, h: number, ban
   g.fillRect(x, top, w, u);
 }
 
-function midStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr: number, splitL: number) {
+function midStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr: number, splitL: number, retL: number) {
   const { c, g } = surface(len, bandH, dpr);
   const r = rng(37);
   const u = mobile ? 3 : 4;
-  const greenK = (lx: number) => 1 - smooth((lx - (splitL - 300)) / 240);
-  const sandK = (lx: number) => smooth((lx - (splitL - 80)) / 240);
+  const greenK = (lx: number) => Math.max(1 - smooth((lx - (splitL - 300)) / 240), smooth((lx - (retL + 40)) / 240));
+  const sandK = (lx: number) => smooth((lx - (splitL - 80)) / 240) * (1 - smooth((lx - (retL - 200)) / 240));
   const backH = (lx: number) => bandH * (0.44 + 0.12 * Math.sin(lx * 0.0031 + 0.5) + 0.07 * Math.sin(lx * 0.0093 + 2));
   const frontH = (lx: number) => bandH * (0.24 + 0.08 * Math.sin(lx * 0.0047 + 1.2) + 0.05 * Math.sin(lx * 0.013));
   const duneBack = (lx: number) => bandH * (0.34 + 0.1 * Math.sin(lx * 0.0042 + 0.8) + 0.06 * Math.sin(lx * 0.011 + 2.6));
@@ -178,7 +178,7 @@ function midStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr: 
   }
 
   let mx = splitL + 60 + r() * 120;
-  while (mx - x0 < len - 40) {
+  while (mx < retL - 260) {
     const kind = r();
     if (kind < 0.55) {
       const w = Math.round((mobile ? 90 : 140) + r() * (mobile ? 120 : 200));
@@ -199,9 +199,9 @@ function midStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr: 
   }
 
   let tx = x0 + 40;
-  while (tx < splitL - 360) {
+  while (tx < x0 + len) {
     const i = tx - x0;
-    if (i > 0) roundTree(g, i, bandH - frontH(tx) * greenK(tx) + u * 2, u, 3 + Math.floor(r() * 3), '#4f8a3c', '#64a24a', '#80bb5e', u * 2);
+    if (i > 0 && (tx < splitL - 360 || tx > retL + 320)) roundTree(g, i, bandH - frontH(tx) * greenK(tx) + u * 2, u, 3 + Math.floor(r() * 3), '#4f8a3c', '#64a24a', '#80bb5e', u * 2);
     tx += 60 + r() * 140;
   }
 
@@ -364,13 +364,15 @@ function oak(g: CanvasRenderingContext2D, x: number, base: number, u: number, r:
   blob(cx - u * 3, cy - u * 3, Math.round(size * 0.3), '#86c262');
 }
 
-function nearStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr: number, castleL: number, splitL: number) {
+function nearStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr: number, castleL: number, splitL: number, retL: number, homeL: number) {
   const { c, g } = surface(len, bandH, dpr);
   const r = rng(5);
   const u = mobile ? 2 : 3;
   const plain = mobile ? 14 : 22;
   const a = Math.max(0, castleL - x0);
   const b = Math.max(a, splitL - x0);
+  const e = Math.max(b, retL - x0);
+  const hm = Math.max(e, homeL - x0);
 
   g.fillStyle = '#7fbd57';
   g.fillRect(a, bandH - plain, b - a, plain);
@@ -388,17 +390,35 @@ function nearStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr:
   }
 
   g.fillStyle = '#e8c690';
-  g.fillRect(b, bandH - plain, len - b, plain);
+  g.fillRect(b, bandH - plain, e - b, plain);
   g.fillStyle = '#f4dcae';
-  g.fillRect(b, bandH - plain, len - b, u);
+  g.fillRect(b, bandH - plain, e - b, u);
+  g.fillStyle = '#7fbd57';
+  g.fillRect(e, bandH - plain, hm - e, plain);
+  g.fillStyle = '#9fd271';
+  g.fillRect(e, bandH - plain, hm - e, u);
+  for (let i = e; i < hm; i += u * 3) {
+    if (r() < 0.5) continue;
+    g.fillStyle = r() < 0.5 ? '#5f9a45' : '#6cab4d';
+    g.fillRect(i, bandH - plain - u, u, u * 2);
+  }
+  for (let i = 0; i < (hm - e) / 14; i++) {
+    g.fillStyle = ['#f4f1e6', '#f2c94c', '#e86a6a', '#c7a0f0'][Math.floor(r() * 4)];
+    g.fillRect(e + Math.round(r() * (hm - e)), Math.round(bandH - plain + u + r() * (plain - u * 2)), u, u);
+  }
+  for (let i = e - u * 2; i > Math.max(b, e - 120); i -= u * 2) {
+    if (r() > 1 - (e - i) / 120) continue;
+    g.fillStyle = '#7fbd57';
+    g.fillRect(i, bandH - plain, u * 2, Math.round(plain * (1 - (e - i) / 120)));
+  }
   for (let i = b; i < Math.min(len, b + 120); i += u * 2) {
     if (r() > 1 - (i - b) / 120) continue;
     g.fillStyle = '#7fbd57';
     g.fillRect(i, bandH - plain, u * 2, Math.round(plain * (1 - (i - b) / 120)));
   }
-  for (let i = 0; i < (len - b) / 6; i++) {
+  for (let i = 0; i < (e - b) / 6; i++) {
     g.fillStyle = r() < 0.5 ? '#cfab78' : '#d8b886';
-    g.fillRect(b + Math.round(r() * (len - b)), Math.round(bandH - plain + u + r() * (plain - u)), u, u);
+    g.fillRect(b + Math.round(r() * (e - b)), Math.round(bandH - plain + u + r() * (plain - u)), u, u);
   }
 
   let x = a + 80 + r() * 120;
@@ -430,7 +450,7 @@ function nearStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr:
 
   x = b + 40 + r() * 80;
   let n = 0;
-  while (x < len - 60) {
+  while (x < e - 80) {
     const base = bandH - Math.round(r() * (plain * 0.5));
     const pick = n % 7;
     if (pick === 0 || pick === 3) saguaro(g, Math.round(x), base, u, r);
@@ -464,6 +484,20 @@ function nearStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr:
     n++;
     x += (mobile ? 60 : 90) + r() * (mobile ? 120 : 200);
   }
+  x = e + 70 + r() * 60;
+  while (x < hm - 70) {
+    if (r() < 0.5) oak(g, Math.round(x), bandH - Math.round(r() * plain * 0.4), u, r);
+    else {
+      const base = bandH - Math.round(r() * plain * 0.4);
+      const bw = Math.round(6 + r() * 6);
+      for (let yy = 0; yy < bw * 0.6; yy++) {
+        const half = Math.round(Math.sqrt(Math.max(0, (bw * 0.6) ** 2 - yy * yy)) * 1.4);
+        g.fillStyle = yy > bw * 0.35 ? '#6cab4d' : '#4f8f3a';
+        g.fillRect(Math.round(x - half * u), base - (yy + 1) * u, half * u * 2, u);
+      }
+    }
+    x += (mobile ? 80 : 120) + r() * (mobile ? 100 : 160);
+  }
   return c;
 }
 
@@ -495,10 +529,11 @@ function wallStrip(W: number, wallH: number, m: number, bw: number, bh: number, 
   return c;
 }
 
-function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, dpr: number, endL: number) {
+function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, dpr: number, fromL: number, toL: number, gateRight: boolean) {
   const off = cam * 0.5;
-  const endS = Math.round(endL - off);
-  if (endS < -200) return;
+  const fromS = Math.round(fromL - off);
+  const toS = Math.round(toL - off);
+  if (toS < -200 || fromS > W + 200) return;
   const wallH = Math.round(H * (mobile ? 0.24 : 0.28));
   const wallTop = groundY - wallH;
   const stone = '#9b978f';
@@ -534,7 +569,9 @@ function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H
 
   ctx.save();
   ctx.beginPath();
-  ctx.rect(-20, -20, endS + 20, H + 40);
+  const ca = Math.max(-20, fromS);
+  const cb = Math.min(W + 20, toS);
+  ctx.rect(ca, -20, Math.max(0, cb - ca), H + 40);
   ctx.clip();
   const strip = wallStrip(W, wallH, m, bw, bh, dpr);
   ctx.drawImage(strip, -Math.round(mod(off, bw)), wallTop - m, strip.width / dpr, strip.height / dpr);
@@ -548,7 +585,7 @@ function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H
   const towerGap = mobile ? 620 : 880;
   for (let k = -1; k < Math.ceil((W + off) / towerGap) + 1; k++) {
     const lx = k * towerGap + towerGap * 0.6;
-    if (lx > endL - towerGap * 0.5) continue;
+    if (lx > toL - towerGap * 0.5 || lx < fromL + towerGap * 0.35) continue;
     const tx = Math.round(lx - off);
     if (tx > W + towerW || tx < -towerW * 2) continue;
     const ty = wallTop - towerUp;
@@ -580,8 +617,8 @@ function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H
 
   const gw = mobile ? 96 : 150;
   const gUp = mobile ? 84 : 140;
-  const gx = endS - gw;
-  if (gx > W + 20) return;
+  const gx = gateRight ? toS - gw : fromS;
+  if (gx > W + 20 || gx < -gw - 20) return;
   const gy = wallTop - gUp;
   ctx.fillStyle = '#141414';
   ctx.fillRect(gx - 2, gy - 2, gw + 4, groundY - gy + 2);
@@ -619,7 +656,10 @@ function drawCastle(ctx: CanvasRenderingContext2D, W: number, groundY: number, H
   flag(gx + gw / 2, gy - tm - (mobile ? 46 : 70), gy - tm);
 }
 
-export type Zones = { castleX: number; desertX: number; camEnd: number };
+
+export type Zones = { castleX: number; desertX: number; returnX: number; homeX: number; camEnd: number };
+
+let homeBuf: HTMLCanvasElement | null = null;
 
 export function drawJourney(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, dusk: number, dpr: number, z: Zones) {
   const at = (X: number, f: number) => W / 2 + (X - W / 2) * f;
@@ -633,14 +673,11 @@ export function drawJourney(ctx: CanvasRenderingContext2D, W: number, groundY: n
   const x0 = -60;
   const midLen = Math.ceil(W * 2 + z.camEnd * fM + 120);
   const nearLen = Math.ceil(W * 2 + z.camEnd * fN + 120);
-  const castleN = at(z.castleX, fN);
-  const desertM = at(z.desertX, fM);
-  const desertN = at(z.desertX, fN);
-  const zkey = `${base}|${Math.round(z.castleX)}|${Math.round(z.desertX)}|${Math.round(z.camEnd)}`;
+  const zkey = `${base}|${Math.round(z.castleX)}|${Math.round(z.desertX)}|${Math.round(z.returnX)}|${Math.round(z.homeX)}|${Math.round(z.camEnd)}`;
 
   const mtn = cached('mtn', `${base}|${P}`, () => ({ c: mountains(P, mtnH, mobile, dpr), top: groundY - mtnH, x0: 0 }));
-  const mid = cached('mid', zkey, () => ({ c: midStrip(midLen, x0, midH, mobile, dpr, desertM), top: groundY - midH, x0 }));
-  const near = cached('near', zkey, () => ({ c: nearStrip(nearLen, x0, nearH, mobile, dpr, castleN, desertN), top: groundY - nearH, x0 }));
+  const mid = cached('mid', zkey, () => ({ c: midStrip(midLen, x0, midH, mobile, dpr, at(z.desertX, fM), at(z.returnX, fM)), top: groundY - midH, x0 }));
+  const near = cached('near', zkey, () => ({ c: nearStrip(nearLen, x0, nearH, mobile, dpr, at(z.castleX, fN), at(z.desertX, fN), at(z.returnX, fN), at(z.homeX, fN)), top: groundY - nearH, x0 }));
 
   const draw = (S: Strip, src: HTMLCanvasElement, x: number) => ctx.drawImage(src, Math.round(x), S.top, src.width / dpr, src.height / dpr);
   const layer = (S: Strip, x: number) => {
@@ -655,6 +692,30 @@ export function drawJourney(ctx: CanvasRenderingContext2D, W: number, groundY: n
   const mo = -mod(cam * 0.06, P);
   for (let x = mo; x < W; x += P) layer(mtn, x);
   layer(mid, x0 - cam * fM);
-  drawCastle(ctx, W, groundY, H, cam, mobile, dpr, at(z.castleX, 0.5));
+  drawCastle(ctx, W, groundY, H, cam, mobile, dpr, -1e6, at(z.castleX, 0.5), true);
+  const homeL = W * 0.85 + (z.homeX - W * 0.85) * 0.5;
+  if (homeL - cam * 0.5 < W + 200) {
+    if (dusk > 0) {
+      const bw = Math.ceil(W + 40);
+      const bh = Math.ceil(groundY + 20);
+      if (!homeBuf || homeBuf.width !== Math.ceil(bw * dpr) || homeBuf.height !== Math.ceil(bh * dpr)) {
+        homeBuf = document.createElement('canvas');
+        homeBuf.width = Math.ceil(bw * dpr);
+        homeBuf.height = Math.ceil(bh * dpr);
+      }
+      const hb = homeBuf.getContext('2d')!;
+      hb.setTransform(1, 0, 0, 1, 0, 0);
+      hb.globalCompositeOperation = 'source-over';
+      hb.clearRect(0, 0, homeBuf.width, homeBuf.height);
+      hb.setTransform(dpr, 0, 0, dpr, 0, 0);
+      hb.imageSmoothingEnabled = false;
+      drawCastle(hb, W, groundY, H, cam, mobile, dpr, homeL, 1e6, false);
+      hb.setTransform(1, 0, 0, 1, 0, 0);
+      hb.globalCompositeOperation = 'source-atop';
+      hb.fillStyle = `rgba(52,28,88,${(0.42 * dusk).toFixed(3)})`;
+      hb.fillRect(0, 0, homeBuf.width, homeBuf.height);
+      ctx.drawImage(homeBuf, 0, 0, bw, bh);
+    } else drawCastle(ctx, W, groundY, H, cam, mobile, dpr, homeL, 1e6, false);
+  }
   layer(near, x0 - cam * fN);
 }
