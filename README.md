@@ -28,7 +28,8 @@ src/
   components/
     BackgroundVideo.tsx     fixed full-screen video, mouse-scrub seeking
     Navbar.tsx              logo, desktop links + CTA, mobile hamburger/overlay
-    Hero.tsx                blurred intro, typewriter, action pills, copy email
+    Hero.tsx                hero card: name (slot reveal + pixel knight), status, socials
+    PixelScene.tsx          twilight pixel landscape behind the hero (castle, lake, fireflies, parallax)
 ```
 
 ## Notes
