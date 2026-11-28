@@ -184,7 +184,12 @@ export default function Microscope() {
       dirty = true;
     };
 
+    let decoded = false;
     const update = (y: number) => {
+      if (!decoded && y > top - vh * 2.5) {
+        decoded = true;
+        section.querySelectorAll('img').forEach(img => { img.decode?.().catch(() => {}); });
+      }
       if (cssMode && verified < 12 && probeRef.current) {
         const want = Math.max(0, Math.min(1, y / Math.max(1, top + height - vh)));
         const got = parseFloat(getComputedStyle(probeRef.current).opacity);

@@ -661,7 +661,7 @@ export type Zones = { castleX: number; desertX: number; returnX: number; homeX: 
 
 let homeBuf: HTMLCanvasElement | null = null;
 
-export function drawJourney(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, dusk: number, dpr: number, z: Zones) {
+function specs(W: number, groundY: number, H: number, mobile: boolean, dpr: number, z: Zones) {
   const at = (X: number, f: number) => W / 2 + (X - W / 2) * f;
   const P = Math.max(1600, Math.ceil(W / 256) * 256);
   const mtnH = Math.round(H * (mobile ? 0.36 : 0.44));
@@ -674,10 +674,40 @@ export function drawJourney(ctx: CanvasRenderingContext2D, W: number, groundY: n
   const midLen = Math.ceil(W * 2 + z.camEnd * fM + 120);
   const nearLen = Math.ceil(W * 2 + z.camEnd * fN + 120);
   const zkey = `${base}|${Math.round(z.castleX)}|${Math.round(z.desertX)}|${Math.round(z.returnX)}|${Math.round(z.homeX)}|${Math.round(z.camEnd)}`;
+  return {
+    at,
+    P,
+    fM,
+    fN,
+    x0,
+    mtn: () => cached('mtn', `${base}|${P}`, () => ({ c: mountains(P, mtnH, mobile, dpr), top: groundY - mtnH, x0: 0 })),
+    mid: () => cached('mid', zkey, () => ({ c: midStrip(midLen, x0, midH, mobile, dpr, at(z.desertX, fM), at(z.returnX, fM)), top: groundY - midH, x0 })),
+    near: () => cached('near', zkey, () => ({ c: nearStrip(nearLen, x0, nearH, mobile, dpr, at(z.castleX, fN), at(z.desertX, fN), at(z.returnX, fN), at(z.homeX, fN)), top: groundY - nearH, x0 })),
+  };
+}
 
-  const mtn = cached('mtn', `${base}|${P}`, () => ({ c: mountains(P, mtnH, mobile, dpr), top: groundY - mtnH, x0: 0 }));
-  const mid = cached('mid', zkey, () => ({ c: midStrip(midLen, x0, midH, mobile, dpr, at(z.desertX, fM), at(z.returnX, fM)), top: groundY - midH, x0 }));
-  const near = cached('near', zkey, () => ({ c: nearStrip(nearLen, x0, nearH, mobile, dpr, at(z.castleX, fN), at(z.desertX, fN), at(z.returnX, fN), at(z.homeX, fN)), top: groundY - nearH, x0 }));
+export function prewarmJourney(W: number, groundY: number, H: number, mobile: boolean, dpr: number, z: Zones, extra: (() => void)[]) {
+  const sp = specs(W, groundY, H, mobile, dpr, z);
+  const steps = [sp.mtn, sp.mid, sp.near, ...extra, () => nightOf(sp.mtn()), () => nightOf(sp.mid()), () => nightOf(sp.near())];
+  let i = 0;
+  const idle = (fn: () => void) => {
+    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(fn, { timeout: 600 });
+    else window.setTimeout(fn, 50);
+  };
+  const next = () => {
+    if (i >= steps.length) return;
+    steps[i++]();
+    idle(next);
+  };
+  idle(next);
+}
+
+export function drawJourney(ctx: CanvasRenderingContext2D, W: number, groundY: number, H: number, cam: number, mobile: boolean, dusk: number, dpr: number, z: Zones) {
+  const { at, P, fM, fN, x0, ...sp } = specs(W, groundY, H, mobile, dpr, z);
+  const mtn = sp.mtn();
+  const mid = sp.mid();
+  const near = sp.near();
 
   const draw = (S: Strip, src: HTMLCanvasElement, x: number) => ctx.drawImage(src, Math.round(x), S.top, src.width / dpr, src.height / dpr);
   const layer = (S: Strip, x: number) => {

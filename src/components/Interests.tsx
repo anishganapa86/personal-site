@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
 import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame } from '../lib/scroll';
 import LoadingGate, { type GateHandle } from './LoadingGate';
-import { drawJourney } from './journeyBackdrop';
+import { drawJourney, prewarmJourney } from './journeyBackdrop';
 
 type Item = {
   id: string;
@@ -470,6 +470,7 @@ export default function Interests() {
     let desertX = 0;
     let returnX = 0;
     let homeX = 0;
+    let warmed = false;
     const cardW: number[] = [];
     const anchorTop: number[] = [];
 
@@ -622,6 +623,7 @@ export default function Interests() {
       css(thanksRef.current, 'transform', `translateY(${cut}px)`);
       top = docTop(section);
       height = section.offsetHeight;
+      warmed = false;
 
       const bTop = blockBottom() - blockSize;
       ITEMS.forEach((item, i) => {
@@ -2177,6 +2179,10 @@ export default function Interests() {
           lastScroll = performance.now();
           clearTimeout(idleTimer);
           idleTimer = window.setTimeout(() => { lastKey = ''; requestFrame(); }, 170);
+        }
+        if (!warmed && y > top - viewport.h * 2.5) {
+          warmed = true;
+          prewarmJourney(W, groundY, LH, mobile, dpr, { castleX, desertX, returnX, homeX, camEnd }, [() => groundTile('stone'), () => groundTile('grass'), () => groundTile('sand')]);
         }
         const p = sectionProgress(top, height, y);
         const travelled = p * (gateLen + runLen + endLen);
