@@ -79,9 +79,9 @@ const RECOIL = 1320;
 const ANTIC0 = RECOIL;
 const ANTIC = 1500;
 const LUNGE = 70;
-const SWEEP_MS = 110;
-const LINGER = 90;
-const FADE_MS = 170;
+const SWEEP_MS = 120;
+const LINGER = 170;
+const FADE_MS = 260;
 const HIT = ANTIC + LUNGE;
 const STUN = 190;
 const BOOM = HIT + STUN;
@@ -724,19 +724,37 @@ export default function Interests() {
     };
 
     const drawTerrain = (cam: number) => {
-      const zones: ['stone' | 'grass' | 'sand', number, number][] = [
+      const cell = mobile ? 4 : 6;
+      const jag = (row: number) => {
+        const k = (row * 37 + 11) % 13;
+        return (k - 6) * cell * (row === 0 ? 1.4 : 1);
+      };
+      const zones: ['stone' | 'sand' | 'grass', number, number][] = [
         ['stone', -1e9, castleX],
+        ['sand', desertX - 120, 1e9],
         ['grass', castleX, desertX],
-        ['sand', desertX, 1e9],
       ];
       zones.forEach(([kind, za, zb]) => {
         const sa = Math.max(-20, Math.round(za - cam));
-        const sb = Math.min(W + 20, Math.round(zb - cam));
+        const sb = Math.min(W + 140, Math.round(zb - cam));
         if (sb <= sa) return;
         const { c, TP } = groundTile(kind);
         ctx.save();
         ctx.beginPath();
-        ctx.rect(sa, groundY, sb - sa, H - groundY);
+        if (kind === 'grass' && sb < W + 100) {
+          ctx.moveTo(sa, groundY);
+          let y = groundY;
+          let row = 0;
+          while (y < H) {
+            const x = Math.round(sb + jag(row));
+            ctx.lineTo(x, y);
+            ctx.lineTo(x, y + cell);
+            y += cell;
+            row++;
+          }
+          ctx.lineTo(sa, H);
+          ctx.closePath();
+        } else ctx.rect(sa, groundY, sb - sa, H - groundY);
         ctx.clip();
         ctx.drawImage(c, -Math.round(((cam % TP) + TP) % TP), groundY, c.width / dpr, c.height / dpr);
         ctx.restore();
@@ -1526,34 +1544,53 @@ export default function Interests() {
       const spriteH = SPRITE_H * scale;
       const px = Math.max(3, Math.round(scale * 0.8));
       const snap = (v: number) => Math.round(v / px) * px;
-      const cx = kx + spriteW * 0.35;
-      const cy = kTop + spriteH * 0.55;
-      const rx = spriteW * 2.1;
-      const ry = spriteH * 0.34;
+      const cx = kx + spriteW * 0.4;
+      const cy = kTop + spriteH * 0.5;
+      const rx = spriteW * 3.1;
+      const ry = spriteH * 0.62;
       const sw = clamp01(t / SWEEP_MS);
       const fade = clamp01((t - SWEEP_MS - LINGER) / FADE_MS);
-      const a0 = -Math.PI * 0.8;
-      const a1 = Math.PI * 0.3;
-      const head = a0 + (a1 - a0) * sw;
-      const tail = fade > 0 ? head - 2.6 * (1 - fade) : Math.max(a0, head - 2.6);
-      const n = 48;
-      const layers: [string, number, number][] = [['#141414', px * 0.7, 0.45], ['#9fd8ff', 0, 0.9], ['#fbfaf7', 0, 1]];
-      layers.forEach(([color, off, alpha], li) => {
+      const a0 = -Math.PI * 0.85;
+      const a1 = Math.PI * 0.35;
+      const head = a0 + (a1 - a0) * (1 - (1 - sw) * (1 - sw));
+      const tail = fade > 0 ? head - 3 * (1 - fade) : Math.max(a0, head - 3);
+      const n = Math.ceil(((head - tail) * (rx + ry)) / px);
+      const arc = (dr: number, color: string, alpha: number, maxThick: number, lift: number) => {
         ctx.fillStyle = color;
         for (let i = 0; i <= n; i++) {
-          const w = i / n;
+          const w = i / Math.max(1, n);
           const a = tail + (head - tail) * w;
-          const x = snap(cx + Math.cos(a) * rx);
-          const y = snap(cy + Math.sin(a) * ry);
-          const full = w > 0.8 ? 6 : w > 0.6 ? 5 : w > 0.4 ? 4 : w > 0.2 ? 2 : 1;
-          const thick = li === 2 ? Math.max(1, full - 2) : full;
-          ctx.globalAlpha = (0.15 + 0.85 * w) * (1 - fade) * alpha;
-          for (let r = 0; r < thick; r++) ctx.fillRect(x + off, y - r * px + off + (li === 2 ? -px : 0), px, px);
+          const thick = Math.max(1, Math.round(maxThick * Math.pow(w, 0.7) * (0.35 + 0.65 * Math.sin(w * Math.PI * 0.95 + 0.1))));
+          ctx.globalAlpha = (0.12 + 0.88 * w) * (1 - fade) * alpha;
+          for (let r = 0; r < thick; r++) {
+            const d = dr - r * px;
+            ctx.fillRect(snap(cx + Math.cos(a) * (rx + d)), snap(cy + Math.sin(a) * (ry + d * 0.55)) + lift, px, px);
+          }
         }
-      });
+      };
+      arc(px * 3, '#9fd8ff', 0.28, 11, px);
+      arc(px * 0.7, '#141414', 0.45, 9, px * 0.7);
+      arc(0, '#9fd8ff', 0.95, 9, 0);
+      arc(0, '#fbfaf7', 1, 6, -px);
+      arc(-px * 5, '#fbfaf7', 0.45, 3, 0);
       ctx.globalAlpha = 1;
+
+      if (t > SWEEP_MS * 0.6 && fade < 1 && !reduce) {
+        const life = clamp01((t - SWEEP_MS * 0.6) / (LINGER + FADE_MS));
+        for (let i = 0; i < 14; i++) {
+          const a = a0 + (a1 - a0) * ((i + 0.5) / 14);
+          const out = (mobile ? 18 : 34) * life * (0.6 + ((i * 7) % 5) / 6);
+          const x = cx + Math.cos(a) * (rx + out);
+          const y = cy + Math.sin(a) * (ry + out * 0.5) + life * life * 30;
+          ctx.globalAlpha = (1 - life) * 0.9;
+          ctx.fillStyle = i % 3 ? '#fbfaf7' : '#9fd8ff';
+          ctx.fillRect(snap(x), snap(y), px, px);
+        }
+        ctx.globalAlpha = 1;
+      }
+
       if (fade < 1) {
-        const len = Math.round(spriteW * 0.75);
+        const len = Math.round(spriteW * 0.85);
         const bx = Math.round(kx + spriteW * 0.32);
         const by = Math.round(kTop + 10 * scale);
         ctx.fillStyle = '#141414';

@@ -433,14 +433,8 @@ export default function Walkthrough() {
                   aria-hidden="true"
                   className={`absolute top-[2.45rem] h-0 w-0 md:top-[3.05rem] ${left ? 'left-0 md:left-auto md:right-0' : 'left-0'}`}
                 />
-                <div className={`mb-3 flex items-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/45 ${left ? 'md:justify-end' : ''}`}>
-                  <span className="tabular-nums">{String(i + 1).padStart(2, '0')}</span>
-                  {stop.title && (
-                    <>
-                      <span className="h-px w-8 bg-black/20" />
-                      <span>{stop.title}</span>
-                    </>
-                  )}
+                <div className={`mb-3 flex items-center text-[11px] uppercase tracking-[0.25em] text-black/45 ${left ? 'md:justify-end' : ''}`} aria-hidden={!stop.title}>
+                  <span>{stop.title ?? '\u00a0'}</span>
                 </div>
                 <h3
                   className="text-black"

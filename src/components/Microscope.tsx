@@ -325,8 +325,6 @@ export default function Microscope() {
 
         <div ref={captionRef} className="mic-caption pointer-events-none absolute inset-x-0 bottom-[calc(var(--vu)*9)] text-center" style={{ opacity: 0 }}>
           <div className="flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.25em] text-black/45">
-            <span className="tabular-nums">04</span>
-            <span className="h-px w-8 bg-black/20" />
             <span>Up close</span>
           </div>
         </div>

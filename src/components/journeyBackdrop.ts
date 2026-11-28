@@ -16,16 +16,6 @@ const rng = (seed: number) => {
   };
 };
 
-const hex = (h: string) => {
-  const n = parseInt(h.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-};
-const mix = (a: string, b: string, t: number) => {
-  const A = hex(a);
-  const B = hex(b);
-  return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
-};
-
 function surface(w: number, h: number, dpr: number) {
   const c = document.createElement('canvas');
   c.width = Math.ceil(w * dpr);
@@ -123,52 +113,194 @@ function redMesa(g: CanvasRenderingContext2D, x: number, w: number, h: number, b
   g.fillRect(Math.round(x + lean), top + u, Math.round(w - lean * 2), u);
 }
 
+function dune(g: CanvasRenderingContext2D, i: number, h: number, bandH: number, u: number, rising: boolean, base: string, lit: string, shade: string, crest: string) {
+  g.fillStyle = rising ? lit : shade;
+  g.fillRect(i, bandH - h, u, h);
+  g.fillStyle = base;
+  g.fillRect(i, bandH - h + u * 2, u, Math.max(0, h - u * 2));
+  g.fillStyle = crest;
+  g.fillRect(i, bandH - h, u, u);
+}
+
+function butte(g: CanvasRenderingContext2D, x: number, w: number, h: number, bandH: number, u: number) {
+  const top = bandH - h;
+  const strata = ['#c97e4c', '#bf7446', '#d08a57', '#b86d41'];
+  for (let y = top; y < bandH; y += u) {
+    const k = (y - top) / h;
+    const flare = k > 0.7 ? Math.round((((k - 0.7) / 0.3) ** 2 * w * 0.45) / u) * u : 0;
+    const x0 = x - flare;
+    const x1 = x + w + flare;
+    g.fillStyle = '#7d4528';
+    g.fillRect(x0 - u, y, x1 - x0 + u * 2, u);
+    g.fillStyle = strata[Math.floor((y - top) / (u * 3)) % strata.length];
+    g.fillRect(x0, y, x1 - x0, u);
+    g.fillStyle = '#9c5734';
+    g.fillRect(x1 - Math.round((x1 - x0) * 0.3), y, Math.round((x1 - x0) * 0.3), u);
+    g.fillStyle = '#e4a172';
+    g.fillRect(x0, y, u, u);
+  }
+  g.fillStyle = '#7d4528';
+  g.fillRect(x - u, top - u, w + u * 2, u);
+  g.fillStyle = '#eab084';
+  g.fillRect(x, top, w, u);
+}
+
 function midStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr: number, splitL: number) {
   const { c, g } = surface(len, bandH, dpr);
   const r = rng(37);
   const u = mobile ? 3 : 4;
-  const desertAt = (lx: number) => smooth((lx - (splitL - 180)) / 360);
+  const greenK = (lx: number) => 1 - smooth((lx - (splitL - 300)) / 240);
+  const sandK = (lx: number) => smooth((lx - (splitL - 80)) / 240);
+  const backH = (lx: number) => bandH * (0.44 + 0.12 * Math.sin(lx * 0.0031 + 0.5) + 0.07 * Math.sin(lx * 0.0093 + 2));
+  const frontH = (lx: number) => bandH * (0.24 + 0.08 * Math.sin(lx * 0.0047 + 1.2) + 0.05 * Math.sin(lx * 0.013));
+  const duneBack = (lx: number) => bandH * (0.34 + 0.1 * Math.sin(lx * 0.0042 + 0.8) + 0.06 * Math.sin(lx * 0.011 + 2.6));
+  const duneFront = (lx: number) => bandH * (0.18 + 0.09 * Math.sin(lx * 0.0058 + 2.2) + 0.04 * Math.sin(lx * 0.017 + 0.4));
+  const q = (v: number) => Math.round(v / u) * u;
 
   for (let i = 0; i < len; i += u) {
     const lx = i + x0;
-    const k = desertAt(lx);
-    const h = Math.round((bandH * (0.44 + 0.12 * Math.sin(lx * 0.0031 + 0.5) + 0.07 * Math.sin(lx * 0.0093 + 2))) / u) * u;
-    g.fillStyle = mix('#a9d18a', '#d9bf9f', k);
+    const gk = greenK(lx);
+    if (gk <= 0) continue;
+    const h = q(backH(lx) * gk);
+    if (h <= 0) continue;
+    g.fillStyle = '#a9d18a';
     g.fillRect(i, bandH - h, u, h);
-    g.fillStyle = mix('#bfdea2', '#e6cfb2', k);
+    g.fillStyle = '#bfdea2';
     g.fillRect(i, bandH - h, u, u);
   }
+  for (let i = 0; i < len; i += u) {
+    const lx = i + x0;
+    const sk = sandK(lx);
+    if (sk <= 0) continue;
+    const h = q(duneBack(lx) * sk);
+    if (h <= 0) continue;
+    dune(g, i, h, bandH, u, duneBack(lx + u * 4) > duneBack(lx), '#ecd2a6', '#f4e0bc', '#dfc193', '#f8e9cc');
+  }
 
-  let mx = splitL + 40 + r() * 120;
+  let mx = splitL + 60 + r() * 120;
   while (mx - x0 < len - 40) {
-    const w = Math.round((mobile ? 90 : 140) + r() * (mobile ? 140 : 240));
-    const h = Math.round((bandH * (0.5 + r() * 0.45)) / u) * u;
-    const lean = Math.round((mobile ? 6 : 10) + r() * (mobile ? 10 : 18));
-    redMesa(g, mx - x0, w, h, bandH, u, lean);
-    mx += w + 80 + r() * (mobile ? 160 : 320);
+    const kind = r();
+    if (kind < 0.55) {
+      const w = Math.round((mobile ? 90 : 140) + r() * (mobile ? 120 : 200));
+      const h = q(bandH * (0.55 + r() * 0.35));
+      const lean = Math.round((mobile ? 6 : 10) + r() * (mobile ? 10 : 18));
+      redMesa(g, mx - x0, w, h, bandH, u, lean);
+      mx += w;
+    } else {
+      const n = 1 + Math.floor(r() * 2);
+      for (let k = 0; k < n; k++) {
+        const w = q((mobile ? 18 : 28) + r() * (mobile ? 16 : 26));
+        const h = q(bandH * (0.6 + r() * 0.35));
+        butte(g, Math.round(mx - x0), w, h, bandH, u);
+        mx += w + (mobile ? 14 : 24) + r() * 30;
+      }
+    }
+    mx += 90 + r() * (mobile ? 160 : 300);
   }
 
   let tx = x0 + 40;
-  while (tx < splitL - 120) {
+  while (tx < splitL - 360) {
     const i = tx - x0;
-    if (i > 0) {
-      const lx = tx;
-      const hh = bandH * (0.24 + 0.08 * Math.sin(lx * 0.0047 + 1.2) + 0.05 * Math.sin(lx * 0.013));
-      roundTree(g, i, bandH - hh + u * 2, u, 3 + Math.floor(r() * 3), '#4f8a3c', '#64a24a', '#80bb5e', u * 2);
-    }
+    if (i > 0) roundTree(g, i, bandH - frontH(tx) * greenK(tx) + u * 2, u, 3 + Math.floor(r() * 3), '#4f8a3c', '#64a24a', '#80bb5e', u * 2);
     tx += 60 + r() * 140;
   }
 
   for (let i = 0; i < len; i += u) {
     const lx = i + x0;
-    const k = desertAt(lx);
-    const h = Math.round((bandH * (0.24 + 0.08 * Math.sin(lx * 0.0047 + 1.2) + 0.05 * Math.sin(lx * 0.013))) / u) * u;
-    g.fillStyle = mix('#76b354', '#d4a47a', k);
+    const gk = greenK(lx);
+    if (gk <= 0) continue;
+    const h = q(frontH(lx) * gk);
+    if (h <= 0) continue;
+    g.fillStyle = '#76b354';
     g.fillRect(i, bandH - h, u, h);
-    g.fillStyle = mix('#95cb6c', '#e2b88f', k);
+    g.fillStyle = '#95cb6c';
     g.fillRect(i, bandH - h, u, u);
   }
+  for (let i = 0; i < len; i += u) {
+    const lx = i + x0;
+    const sk = sandK(lx);
+    if (sk <= 0) continue;
+    const h = q(duneFront(lx) * sk);
+    if (h <= 0) continue;
+    dune(g, i, h, bandH, u, duneFront(lx + u * 4) > duneFront(lx), '#e3c088', '#f0d4a0', '#d0a96f', '#f7e2b8');
+  }
   return c;
+}
+
+function saguaro(g: CanvasRenderingContext2D, x: number, base: number, u: number, r: () => number) {
+  const h = Math.round(16 + r() * 10) * u;
+  const w = u * 4;
+  const body = (bx: number, by: number, bw: number, bh: number) => {
+    g.fillStyle = '#2f6a2a';
+    g.fillRect(bx - 1, by - 1, bw + 2, bh + 1);
+    g.fillStyle = '#4f9a3f';
+    g.fillRect(bx, by, bw, bh);
+    g.fillStyle = '#6cb555';
+    g.fillRect(bx + u, by, u, bh);
+    g.fillStyle = '#3a7a2f';
+    g.fillRect(bx + bw - u, by, u, bh);
+    g.fillStyle = '#4f9a3f';
+    g.fillRect(bx + u, by - u, bw - u * 2, u);
+  };
+  body(x, base - h, w, h);
+  const arm = (side: number, at: number, up: number) => {
+    const ay = base - h + at;
+    const ax = side < 0 ? x - u * 3 : x + w;
+    g.fillStyle = '#2f6a2a';
+    g.fillRect(ax - 1, ay - 1, u * 3 + 2, u * 3 + 2);
+    g.fillStyle = '#4f9a3f';
+    g.fillRect(ax, ay, u * 3, u * 3);
+    body(side < 0 ? x - u * 4 : x + w + u, ay - up, u * 3, up + u * 3);
+  };
+  if (r() < 0.85) arm(-1, Math.round(h * (0.35 + r() * 0.2)), Math.round(h * (0.2 + r() * 0.15)));
+  if (r() < 0.7) arm(1, Math.round(h * (0.25 + r() * 0.2)), Math.round(h * (0.15 + r() * 0.2)));
+  if (r() < 0.4) {
+    g.fillStyle = '#f2c4d8';
+    g.fillRect(x + u, base - h - u * 2, u, u);
+    g.fillRect(x + u * 2, base - h - u * 2, u, u);
+  }
+}
+
+function barrel(g: CanvasRenderingContext2D, x: number, base: number, u: number) {
+  const w = u * 5;
+  const h = u * 4;
+  g.fillStyle = '#2f6a2a';
+  g.fillRect(x - 1, base - h - 1, w + 2, h + 1);
+  g.fillRect(x + u - 1, base - h - u - 1, w - u * 2 + 2, u + 1);
+  g.fillStyle = '#5aa147';
+  g.fillRect(x, base - h, w, h);
+  g.fillRect(x + u, base - h - u, w - u * 2, u);
+  g.fillStyle = '#3f8034';
+  for (let k = 1; k < 5; k += 2) g.fillRect(x + k * u, base - h, Math.max(1, Math.round(u / 2)), h);
+  g.fillStyle = '#f2c94c';
+  g.fillRect(x + u * 2, base - h - u * 2, u, u);
+  g.fillStyle = '#e86a4a';
+  g.fillRect(x + u, base - h - u * 2, u, u);
+  g.fillRect(x + u * 3, base - h - u * 2, u, u);
+}
+
+function skull(g: CanvasRenderingContext2D, x: number, base: number, u: number) {
+  g.fillStyle = '#f1e9d8';
+  g.fillRect(x, base - u * 3, u * 4, u * 3);
+  g.fillRect(x - u * 2, base - u * 4, u * 2, u);
+  g.fillRect(x + u * 4, base - u * 4, u * 2, u);
+  g.fillRect(x - u * 3, base - u * 5, u, u);
+  g.fillRect(x + u * 6, base - u * 5, u, u);
+  g.fillStyle = '#6b5a45';
+  g.fillRect(x + u, base - u * 2, u, u);
+  g.fillRect(x + u * 2, base - u * 2, u, u);
+  g.fillStyle = '#d7ccb6';
+  g.fillRect(x, base - u, u * 4, u);
+}
+
+function tumbleweed(g: CanvasRenderingContext2D, x: number, base: number, u: number, r: () => number) {
+  const rad = 4 + Math.floor(r() * 2);
+  for (let i = 0; i < rad * rad * 3; i++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * rad;
+    g.fillStyle = r() < 0.5 ? '#a8865a' : '#8a6a44';
+    g.fillRect(Math.round(x + Math.cos(a) * d * u), Math.round(base - rad * u + Math.sin(a) * d * u), u, u);
+  }
 }
 
 function joshua(g: CanvasRenderingContext2D, x: number, base: number, u: number, r: () => number) {
@@ -255,10 +387,15 @@ function nearStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr:
     g.fillRect(fx, Math.round(bandH - plain + u + r() * (plain - u * 2)), u, u);
   }
 
-  g.fillStyle = '#e1c08d';
+  g.fillStyle = '#e8c690';
   g.fillRect(b, bandH - plain, len - b, plain);
-  g.fillStyle = '#ead0a5';
+  g.fillStyle = '#f4dcae';
   g.fillRect(b, bandH - plain, len - b, u);
+  for (let i = b; i < Math.min(len, b + 120); i += u * 2) {
+    if (r() > 1 - (i - b) / 120) continue;
+    g.fillStyle = '#7fbd57';
+    g.fillRect(i, bandH - plain, u * 2, Math.round(plain * (1 - (i - b) / 120)));
+  }
   for (let i = 0; i < (len - b) / 6; i++) {
     g.fillStyle = r() < 0.5 ? '#cfab78' : '#d8b886';
     g.fillRect(b + Math.round(r() * (len - b)), Math.round(bandH - plain + u + r() * (plain - u)), u, u);
@@ -291,31 +428,41 @@ function nearStrip(len: number, x0: number, bandH: number, mobile: boolean, dpr:
     x += (mobile ? 70 : 110) + r() * (mobile ? 160 : 260);
   }
 
-  x = b + 60 + r() * 120;
+  x = b + 40 + r() * 80;
+  let n = 0;
   while (x < len - 60) {
-    const kind = r();
     const base = bandH - Math.round(r() * (plain * 0.5));
-    if (kind < 0.42) joshua(g, Math.round(x), base, u, r);
-    else if (kind < 0.82) {
+    const pick = n % 7;
+    if (pick === 0 || pick === 3) saguaro(g, Math.round(x), base, u, r);
+    else if (pick === 1) joshua(g, Math.round(x), base, u, r);
+    else if (pick === 2) {
+      barrel(g, Math.round(x), base, u);
+      barrel(g, Math.round(x + u * 7), base + u, u);
+    } else if (pick === 4) {
+      const rw = Math.round(6 + r() * 6) * u;
+      const rh = Math.round(rw * 0.55);
+      g.fillStyle = '#7d4528';
+      g.fillRect(Math.round(x) - 1, base - rh - u - 1, rw + 2, rh + u + 1);
+      g.fillStyle = '#c47e52';
+      g.fillRect(Math.round(x), base - rh, rw, rh);
+      g.fillRect(Math.round(x + u), base - rh - u, rw - u * 2, u);
+      g.fillStyle = '#e0a173';
+      g.fillRect(Math.round(x + u), base - rh - u, Math.round(rw * 0.45), u);
+      g.fillStyle = '#9c5734';
+      g.fillRect(Math.round(x + rw * 0.65), base - rh, Math.round(rw * 0.35), rh);
+      skull(g, Math.round(x + rw + u * 6), bandH - u, u);
+    } else if (pick === 5) tumbleweed(g, Math.round(x), base, u, r);
+    else {
       const bw = Math.round(8 + r() * 8);
       for (let i = 0; i < bw * 3; i++) {
         const dx = (r() - 0.5) * bw;
         const dy = -Math.abs(r() * (bw * 0.6 - Math.abs(dx) * 0.6));
-        g.fillStyle = r() < 0.5 ? '#76854a' : '#5e6c3a';
+        g.fillStyle = r() < 0.5 ? '#8a9a52' : '#6b7a3e';
         g.fillRect(Math.round(x + dx * u), Math.round(base + dy * u - u), u, u);
       }
-    } else {
-      const rw = Math.round(5 + r() * 6) * u;
-      const rh = Math.round(rw * 0.5);
-      g.fillStyle = '#9c8670';
-      g.fillRect(Math.round(x), base - rh, rw, rh);
-      g.fillRect(Math.round(x + u), base - rh - u, rw - u * 2, u);
-      g.fillStyle = '#b8a28a';
-      g.fillRect(Math.round(x + u), base - rh, Math.round(rw * 0.45), u);
-      g.fillStyle = '#7f6b57';
-      g.fillRect(Math.round(x + rw * 0.65), base - rh, Math.round(rw * 0.35), rh);
     }
-    x += (mobile ? 70 : 110) + r() * (mobile ? 200 : 320);
+    n++;
+    x += (mobile ? 60 : 90) + r() * (mobile ? 120 : 200);
   }
   return c;
 }
