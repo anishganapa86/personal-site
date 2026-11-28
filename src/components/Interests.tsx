@@ -4,23 +4,14 @@ import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, t
 import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame } from '../lib/scroll';
 import LoadingGate, { type GateHandle } from './LoadingGate';
 import { drawJourney, prewarmJourney } from './journeyBackdrop';
-import { LinkedinIcon, MailIcon } from './icons';
-import { EMAIL, LINKEDIN, RESUME } from '../links';
+import { GithubIcon, LinkedinIcon, MailIcon } from './icons';
+import { EMAIL, GITHUB, LINKEDIN } from '../links';
 
 const CONTACT = [
   { label: 'EMAIL', href: `mailto:${EMAIL}`, external: false, Icon: MailIcon },
+  { label: 'GITHUB', href: GITHUB, external: true, Icon: GithubIcon },
   { label: 'LINKEDIN', href: LINKEDIN, external: true, Icon: LinkedinIcon },
-  { label: 'RESUME', href: RESUME, external: true, Icon: ResumeIcon },
 ];
-
-function ResumeIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3.5 1.5h6l3 3v10h-9z" />
-      <path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5M5.5 13h3" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 type Item = {
   id: string;
