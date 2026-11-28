@@ -18,9 +18,9 @@ function SlotLetter({ final, delay, elRef, onLanded }: SlotProps) {
 
   useEffect(() => {
     setLanded(false);
-    const SPIN = 14;
-    const SETTLE = 6;
-    const FRAME_MS = 44;
+    const SPIN = 9;
+    const SETTLE = 5;
+    const FRAME_MS = 40;
     let frame = 0;
     let lastTime = 0;
     let raf: number;
@@ -91,7 +91,8 @@ export default function Hero() {
   useEffect(() => {
     const el = sizerRef.current;
     if (!el) return;
-    const measure = () => setNameWidth(Math.ceil(el.getBoundingClientRect().width));
+    // computed width is the layout width, unaffected by the entrance animation's scale
+    const measure = () => setNameWidth(Math.ceil(parseFloat(getComputedStyle(el).width)) + 1);
     measure();
     document.fonts?.ready.then(measure);
     const ro = new ResizeObserver(measure);
@@ -112,11 +113,11 @@ export default function Hero() {
           className="hero-in relative isolate w-full overflow-hidden rounded-[22px] bg-[#2d2d69] shadow-[0_40px_90px_-40px_rgba(0,0,0,0.55)] ring-1 ring-black/10 sm:rounded-[28px]"
           style={{ height: 'clamp(440px, calc(var(--vu-min) * 100 - 172px), 1000px)' }}
         >
-          <PixelScene className="absolute inset-0" />
+          <PixelScene className="absolute left-0 top-0" />
 
           <div
             className="glass hero-in absolute inset-x-3 bottom-3 z-[1] rounded-[18px] p-5 sm:inset-x-auto sm:bottom-6 sm:left-6 sm:max-w-[calc(100%-48px)] sm:rounded-[22px] sm:p-7"
-            style={{ ['--d' as string]: '0.25s' }}
+            style={{ ['--d' as string]: '0.08s' }}
           >
             <h1
               aria-label={NAME.join(' ')}
@@ -139,7 +140,7 @@ export default function Hero() {
                       <SlotLetter
                         key={i}
                         final={char}
-                        delay={420 + i * 70}
+                        delay={120 + i * 45}
                         elRef={el => { letterRefs.current[i] = el; }}
                         onLanded={onLanded}
                       />
@@ -149,11 +150,18 @@ export default function Hero() {
               ))}
               <span ref={baselineRef} aria-hidden="true" style={{ display: 'inline-block', width: 0, height: 0 }} />
               <span ref={sizerRef} aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0">
-                {NAME.join(' ')}
+                {NAME.map((word, w) => (
+                  <span key={word}>
+                    {w > 0 && ' '}
+                    {word.split('').map((char, i) => (
+                      <span key={i} style={{ display: 'inline-block' }}>{char}</span>
+                    ))}
+                  </span>
+                ))}
               </span>
             </h1>
 
-            <div className="hero-in mt-5 flex flex-wrap items-center gap-2 sm:mt-6" style={{ ['--d' as string]: '1.05s' }}>
+            <div className="hero-in mt-5 flex flex-wrap items-center gap-2 sm:mt-6" style={{ ['--d' as string]: '0.45s' }}>
               {LINKS.map(({ label, href, Icon, external }) => (
                 <a
                   key={label}

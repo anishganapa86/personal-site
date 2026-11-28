@@ -365,17 +365,19 @@ export default function PixelScene({ className = '' }: { className?: string }) {
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    const host = canvas?.parentElement;
     const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
+    if (!canvas || !host || !ctx) return;
 
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const fine = window.matchMedia('(pointer: fine)').matches;
 
     let S: Scene | null = null;
-    let buf = surface(1, 1);
+    // The canvas itself is the low-res art buffer; CSS scales it up with
+    // nearest-neighbour, so each frame only touches a few thousand pixels.
+    const buf = { c: canvas, g: ctx };
     let refl = surface(1, 1);
     let P = 4;
-    let dpr = 1;
     let t = 3;
     let raf = 0;
     let last = 0;
@@ -386,19 +388,20 @@ export default function PixelScene({ className = '' }: { className?: string }) {
     const ptr = { target: 0, x: 0 };
 
     const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const W = Math.round(rect.width);
-      const H = Math.round(rect.height);
+      // layout size, unaffected by the card's entrance-animation scale
+      const W = host.clientWidth;
+      const H = host.clientHeight;
       if (!W || !H) return;
       P = W < 500 ? 3 : clamp(Math.round(H / 160), 3, 5);
       const lw = Math.ceil(W / P);
       const lh = Math.ceil(H / P);
-      dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
+      canvas.style.width = `${lw * P}px`;
+      canvas.style.height = `${lh * P}px`;
       if (!S || S.lw !== lw || S.lh !== lh) {
+        canvas.width = lw;
+        canvas.height = lh;
+        ctx.imageSmoothingEnabled = false;
         S = build(lw, lh);
-        buf = surface(lw, lh);
         refl = surface(lw, lh);
         flocks = [];
       }
@@ -542,8 +545,6 @@ export default function PixelScene({ className = '' }: { className?: string }) {
         b.fillRect(x, y + 1, 1, 1);
       }
 
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(buf.c, 0, 0, lw * P * dpr, lh * P * dpr);
     };
 
     const loop = (now: number) => {
@@ -566,14 +567,14 @@ export default function PixelScene({ className = '' }: { className?: string }) {
     };
 
     const onMove = (e: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect();
+      const rect = host.getBoundingClientRect();
       ptr.target = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
     };
     const onLeave = () => { ptr.target = 0; };
     const onVis = () => (document.hidden ? pause() : play());
 
     const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
+    ro.observe(host);
     const io = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
       if (inView) play();
@@ -598,5 +599,5 @@ export default function PixelScene({ className = '' }: { className?: string }) {
     };
   }, []);
 
-  return <canvas ref={canvasRef} aria-hidden="true" className={`block h-full w-full ${className}`} style={{ imageRendering: 'pixelated' }} />;
+  return <canvas ref={canvasRef} aria-hidden="true" className={`block ${className}`} style={{ imageRendering: 'pixelated' }} />;
 }
