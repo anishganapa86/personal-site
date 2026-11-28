@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GithubIcon, LinkedinIcon, InstagramIcon, MailIcon, ResumeIcon } from './icons';
 import { GITHUB, LINKEDIN, INSTAGRAM, EMAIL, RESUME } from '../links';
 import HeroKnight from './HeroKnight';
@@ -8,13 +8,24 @@ const NAME = ['Anish', 'Ganapa'];
 const LETTER_COUNT = NAME.join('').length;
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$&';
 
-type SlotProps = { final: string; delay: number; elRef?: (el: HTMLSpanElement | null) => void; onLanded?: () => void };
+type SlotProps = { final: string; delay: number; pool?: string[]; elRef?: (el: HTMLSpanElement | null) => void; onLanded?: () => void };
 
-function SlotLetter({ final, delay, elRef, onLanded }: SlotProps) {
+const pick = (chars: string | string[]) => chars[Math.floor(Math.random() * chars.length)];
+
+function SlotLetter({ final, delay, pool, elRef, onLanded }: SlotProps) {
   const landedRef = useRef(onLanded);
   landedRef.current = onLanded;
-  const [display, setDisplay] = useState(CHARS[Math.floor(Math.random() * CHARS.length)]);
+  // read through a ref so the spin uses the latest pool without restarting
+  const poolRef = useRef(pool);
+  poolRef.current = pool;
+  const [display, setDisplay] = useState(() => pick(pool ?? CHARS));
   const [landed, setLanded] = useState(false);
+
+  // once the pool is known (measured before first paint), swap out any starting
+  // character that isn't in it, so the very first frame already fits the panel
+  useLayoutEffect(() => {
+    if (pool && !landed && !pool.includes(display)) setDisplay(pick(pool));
+  }, [pool, landed, display]);
 
   useEffect(() => {
     setLanded(false);
@@ -24,15 +35,16 @@ function SlotLetter({ final, delay, elRef, onLanded }: SlotProps) {
     let frame = 0;
     let lastTime = 0;
     let raf: number;
+    const random = () => pick(poolRef.current ?? CHARS);
 
     const tick = (now: number) => {
       if (now - lastTime < FRAME_MS) { raf = requestAnimationFrame(tick); return; }
       lastTime = now;
       if (frame < SPIN) {
-        setDisplay(CHARS[Math.floor(Math.random() * CHARS.length)]);
+        setDisplay(random());
       } else if (frame < SPIN + SETTLE) {
         const p = (frame - SPIN) / SETTLE;
-        setDisplay(Math.random() < p * p ? final : CHARS[Math.floor(Math.random() * CHARS.length)]);
+        setDisplay(Math.random() < p * p ? final : random());
       } else {
         setDisplay(final);
         setLanded(true);
@@ -79,7 +91,10 @@ export default function Hero() {
   const letterRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const baselineRef = useRef<HTMLSpanElement>(null);
   const sizerRef = useRef<HTMLSpanElement>(null);
+  const probeRef = useRef<HTMLSpanElement>(null);
   const [nameWidth, setNameWidth] = useState<number>();
+  const [spinWidth, setSpinWidth] = useState<number>();
+  const [pools, setPools] = useState<string[][]>();
   const onLanded = useCallback(() => setLandedCount(n => n + 1), []);
 
   useEffect(() => {
@@ -87,18 +102,47 @@ export default function Hero() {
     return () => clearTimeout(fallback);
   }, []);
 
-  // Reserve the final name's width so the glass panel doesn't resize while the letters spin.
-  useEffect(() => {
-    const el = sizerRef.current;
-    if (!el) return;
-    // computed width is the layout width, unaffected by the entrance animation's scale
-    const measure = () => setNameWidth(Math.ceil(parseFloat(getComputedStyle(el).width)) + 1);
+  // Size the panel for the spin. Each slot only cycles through characters at
+  // most ~0.12em wider than its final letter (no 18px "@" in an "i" slot), and
+  // the name reserves the widest those picks can add up to, so letters never
+  // spill out and never get squeezed. Once everything lands it eases back to
+  // the name's own width. Layout effect, so it's all in place before first paint.
+  useLayoutEffect(() => {
+    const sizer = sizerRef.current;
+    const probe = probeRef.current;
+    if (!sizer || !probe) return;
+    // computed widths are layout widths, unaffected by the entrance animation's scale
+    const widthOf = (node: Element) => parseFloat(getComputedStyle(node).width);
+    const measure = () => {
+      const finals = [...sizer.querySelectorAll(':scope > span > span')].map(widthOf);
+      const charWidth = new Map<string, number>();
+      for (const c of CHARS) {
+        probe.textContent = c;
+        charWidth.set(c, widthOf(probe));
+      }
+      probe.textContent = '';
+      const total = widthOf(sizer);
+      const gaps = total - finals.reduce((sum, w) => sum + w, 0);
+      const allowance = parseFloat(getComputedStyle(sizer).fontSize) * 0.12;
+      const chars = [...CHARS];
+      const nextPools = finals.map(final => {
+        const fits = chars.filter(c => charWidth.get(c)! <= final + allowance);
+        // very narrow slots still get some variety: the closest-width characters
+        return fits.length >= 6 ? fits : [...chars].sort((x, y) => Math.abs(charWidth.get(x)! - final) - Math.abs(charWidth.get(y)! - final)).slice(0, 6);
+      });
+      const widest = nextPools.reduce((sum, pool, i) => sum + Math.max(finals[i], ...pool.map(c => charWidth.get(c)!)), gaps);
+      setNameWidth(Math.ceil(total) + 1);
+      setSpinWidth(Math.ceil(widest) + 1);
+      setPools(nextPools);
+    };
     measure();
     document.fonts?.ready.then(measure);
     const ro = new ResizeObserver(measure);
-    ro.observe(el);
+    ro.observe(sizer);
     return () => ro.disconnect();
   }, []);
+
+  const allLanded = landedCount >= LETTER_COUNT;
 
   let letterIndex = 0;
 
@@ -123,7 +167,9 @@ export default function Hero() {
               aria-label={NAME.join(' ')}
               className="relative whitespace-nowrap text-white"
               style={{
-                width: nameWidth,
+                // room for the widest possible scramble, then ease in to the name once it lands
+                width: allLanded ? nameWidth : (spinWidth ?? nameWidth),
+                transition: 'width 0.6s cubic-bezier(0.16, 1, 0.3, 1)',
                 fontFamily: 'var(--font-heading)',
                 fontSize: 'clamp(36px, 5.2vw, 74px)',
                 fontWeight: 500,
@@ -141,6 +187,7 @@ export default function Hero() {
                         key={i}
                         final={char}
                         delay={120 + i * 45}
+                        pool={pools?.[i]}
                         elRef={el => { letterRefs.current[i] = el; }}
                         onLanded={onLanded}
                       />
@@ -149,6 +196,7 @@ export default function Hero() {
                 </span>
               ))}
               <span ref={baselineRef} aria-hidden="true" style={{ display: 'inline-block', width: 0, height: 0 }} />
+              <span ref={probeRef} aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0" />
               <span ref={sizerRef} aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0">
                 {NAME.map((word, w) => (
                   <span key={word}>
@@ -181,7 +229,7 @@ export default function Hero() {
             sectionRef={cardRef}
             letterRefs={letterRefs}
             baselineRef={baselineRef}
-            ready={landedCount >= LETTER_COUNT}
+            ready={allLanded}
             onTouchdown={onKnightLanded}
           />
         </div>
