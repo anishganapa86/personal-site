@@ -161,7 +161,7 @@ export default function MusicToggle({ dark }: { dark: boolean }) {
     };
   }, []);
 
-  const bar = dark ? 'bg-black' : 'bg-white pointer-coarse:bg-black';
+  const bar = dark ? 'bg-black' : 'bg-white pointer-coarse:bg-black lite:bg-black';
 
   return (
     <>
@@ -177,7 +177,7 @@ export default function MusicToggle({ dark }: { dark: boolean }) {
         aria-pressed={playing}
         title={playing ? 'Pause music' : 'Play music'}
         onClick={toggle}
-        className={`flex h-10 w-10 items-center justify-center gap-[3px] rounded-full border-[1.5px] transition-opacity hover:opacity-60 pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:border-0 ${dark ? 'border-black' : 'border-white pointer-coarse:bg-white/85 pointer-coarse:shadow-[0_1px_6px_rgba(0,0,0,0.12)]'} ${playing ? (loading ? 'mt-load' : 'mt-on') : ''}`}
+        className={`flex h-10 w-10 items-center justify-center gap-[3px] rounded-full border-[1.5px] transition-opacity hover:opacity-60 pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:border-0 ${dark ? 'border-black' : 'border-white pointer-coarse:bg-white/85 pointer-coarse:shadow-[0_1px_6px_rgba(0,0,0,0.12)] lite:border-0 lite:bg-white/85 lite:shadow-[0_1px_6px_rgba(0,0,0,0.12)]'} ${playing ? (loading ? 'mt-load' : 'mt-on') : ''}`}
       >
         {BARS.map((h, i) => (
           <span
