@@ -118,14 +118,7 @@ export default function Hero() {
           transition: 'opacity 0.65s ease, transform 0.65s cubic-bezier(0.22,1,0.36,1)',
         }}
       >
-        <p
-          className="mx-auto mt-6 text-black/75"
-          style={{ fontSize: 'clamp(16px, 2.1vw, 21px)', lineHeight: 1.45, maxWidth: '30ch' }}
-        >
-          I write code to make sense of biology.
-        </p>
-
-        <div className="mt-7 flex items-center justify-center gap-2">
+        <div className="mt-8 flex items-center justify-center gap-2">
           {LINKS.map(({ label, href, Icon, external }) => (
             <a
               key={label}

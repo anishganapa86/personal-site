@@ -6,9 +6,9 @@ type Stop = { place: string; title: string; body: string; tags?: string[] };
 
 const STOPS: Stop[] = [
   {
-    place: 'Why I started',
+    place: 'About',
     title: 'Henderson, Nevada',
-    body: "I grew up hearing doctors explain things to my family that I didn't understand. I also grew up on Spider-Man and Batman, two people who solved problems by building their own tech. Coding gave me a way to connect the two: software that makes biology make sense.",
+    body: `I'd like to think of myself as an avid gamer, and I've always liked learning about tech. As I learned more about AI and got deeper into coding, biology started to look like a forever unsolved mystery. There's still so much we don't understand about things like the brain and cancer (not that we have tech all figured out either). So I wanted to combine the two. I'm still starting out, but I definitely want to try to solve some of those mysteries at some point. Seems pretty "dope."`,
   },
   {
     place: 'UC Merced',
