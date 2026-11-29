@@ -373,8 +373,10 @@ export default function PixelScene({ className = '' }: { className?: string }) {
     const fine = window.matchMedia('(pointer: fine)').matches;
 
     let S: Scene | null = null;
-    // The canvas itself is the low-res art buffer; CSS scales it up with
-    // nearest-neighbour, so each frame only touches a few thousand pixels.
+    // The art is built at low res (1 unit = P screen px), but the canvas is
+    // backed at screen res and drawn through a scale(P) transform with
+    // smoothing off. Pixels stay crisp, yet parallax layers can move by
+    // single screen pixels instead of jumping a whole art pixel at a time.
     const buf = { c: canvas, g: ctx };
     let refl = surface(1, 1);
     let P = 4;
@@ -398,13 +400,16 @@ export default function PixelScene({ className = '' }: { className?: string }) {
       canvas.style.width = `${lw * P}px`;
       canvas.style.height = `${lh * P}px`;
       if (!S || S.lw !== lw || S.lh !== lh) {
-        canvas.width = lw;
-        canvas.height = lh;
-        ctx.imageSmoothingEnabled = false;
         S = build(lw, lh);
-        refl = surface(lw, lh);
         flocks = [];
       }
+      if (canvas.width !== lw * P || canvas.height !== lh * P) {
+        canvas.width = lw * P;
+        canvas.height = lh * P;
+        refl = surface(lw * P, lh * P);
+      }
+      ctx.setTransform(P, 0, 0, P, 0, 0);
+      ctx.imageSmoothingEnabled = false;
       render();
     };
 
@@ -444,6 +449,8 @@ export default function PixelScene({ className = '' }: { className?: string }) {
       const { lw, lh, M, horizon, sun } = S;
       const b = buf.g;
       const px = ptr.x;
+      // snap to whole screen pixels (1/P of an art pixel)
+      const snap = (v: number) => Math.round(v * P) / P;
 
       b.clearRect(0, 0, lw, lh);
       b.drawImage(S.sky, 0, 0);
@@ -461,10 +468,10 @@ export default function PixelScene({ className = '' }: { className?: string }) {
         }
       }
 
-      for (const c of S.clouds) b.drawImage(c.c, Math.round(c.x - px), c.y);
+      for (const c of S.clouds) b.drawImage(c.c, snap(c.x - px), c.y);
 
-      b.drawImage(S.far, Math.round(-M - px * 2), 0);
-      const midOff = Math.round(-M - px * 4);
+      b.drawImage(S.far, snap(-M - px * 2), 0);
+      const midOff = snap(-M - px * 4);
       b.drawImage(S.mid, midOff, 0);
 
       for (const w of S.windows) {
@@ -503,14 +510,14 @@ export default function PixelScene({ className = '' }: { className?: string }) {
       }
 
       // lake: mirrored, rippling copy of everything above the horizon
-      refl.g.clearRect(0, 0, lw, lh);
+      refl.g.clearRect(0, 0, refl.c.width, refl.c.height);
       refl.g.drawImage(buf.c, 0, 0);
       const lakeH = lh - horizon;
       for (let row = 0; row < lakeH; row++) {
         const src = horizon - 1 - Math.floor(row * 0.9);
         if (src < 0) break;
         const off = Math.round(Math.sin(t * 1.4 + row * 0.85) * (0.6 + (row / lakeH) * 1.8));
-        b.drawImage(refl.c, 0, src, lw, 1, off - 2, horizon + row, lw + 4, 1);
+        b.drawImage(refl.c, 0, src * P, lw * P, P, off - 2, horizon + row, lw + 4, 1);
       }
       const lake = b.createLinearGradient(0, horizon, 0, lh);
       lake.addColorStop(0, 'rgba(24,18,58,0.28)');
@@ -529,7 +536,7 @@ export default function PixelScene({ className = '' }: { className?: string }) {
         b.fillRect(Math.round(sun.x - w / 2 + Math.sin(t * 1.1 + row * 0.7)), horizon + row, w, 1);
       }
 
-      b.drawImage(S.near, Math.round(-M - px * 8), 0);
+      b.drawImage(S.near, snap(-M - px * 8), 0);
 
       for (const f of S.flies) {
         const glow = Math.max(0, Math.sin(t * f.w + f.ph)) ** 3;
@@ -549,7 +556,7 @@ export default function PixelScene({ className = '' }: { className?: string }) {
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      if (last && now - last < 32) return; // ~30fps suits pixel art and saves battery
+      if (last && now - last < 15) return; // cap ~60fps so parallax glides on high-refresh screens
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.033;
       last = now;
       update(dt);
