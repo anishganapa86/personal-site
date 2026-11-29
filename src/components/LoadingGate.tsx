@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
 import { css } from '../lib/scroll';
 
 const pixelFont = { fontFamily: 'var(--font-pixel)' };
@@ -11,10 +11,10 @@ const smooth = (t: number) => {
 
 export type GateHandle = { update: (g: number, cx: number, cy: number) => void };
 
-const LoadingGate = forwardRef<GateHandle>(function LoadingGate(_, ref) {
+const LoadingGate = forwardRef<GateHandle, { children?: ReactNode }>(function LoadingGate({ children }, ref) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const promptRef = useRef<HTMLParagraphElement>(null);
+  const promptRef = useRef<HTMLDivElement>(null);
   const state = useRef({ mask: '', g: -1, cx: -1, cy: -1, w: 0, h: 0 });
 
   useImperativeHandle(ref, () => ({
@@ -50,11 +50,11 @@ const LoadingGate = forwardRef<GateHandle>(function LoadingGate(_, ref) {
   }), []);
 
   return (
-    <div ref={overlayRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#0d0d0d] px-6">
+    <div ref={overlayRef} className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#0d0d0d] px-6">
       <div ref={cardRef} className="flex flex-col items-center text-center">
-        <p className="text-[10px] tracking-[0.2em] text-white/45 sm:text-[12px]" style={pixelFont}>STAGE 2</p>
+        <p className="text-[10px] tracking-[0.2em] text-white/45 sm:text-[12px]" style={pixelFont} aria-hidden="true">STAGE 2</p>
         <h2 className="mt-5 text-[26px] text-white sm:text-[40px]" style={pixelFont}>INTERESTS</h2>
-        <p ref={promptRef} className="mt-10 animate-pulse text-[9px] text-white/70 sm:text-[10px]" style={pixelFont}>SCROLL TO START</p>
+        <div ref={promptRef} className="pointer-events-auto mt-10 flex max-w-[340px] flex-col items-center">{children}</div>
       </div>
     </div>
   );

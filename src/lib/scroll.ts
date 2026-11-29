@@ -194,3 +194,10 @@ export function attr(el: Element | null | undefined, name: string, value: string
   c[key] = value;
   el.setAttribute(name, value);
 }
+
+/** Smooth-scroll to a document y (or snap there when reduced motion is on). */
+export function glideTo(y: number) {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (lenis) lenis.scrollTo(y, reduce ? { immediate: true, force: true } : { duration: 1.2, force: true });
+  else window.scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
+}

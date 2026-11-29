@@ -29,6 +29,18 @@ body {
   font-family: var(--font-body);
 }
 
+/* no grey tap flash on iPhone */
+a,
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* one visible, consistent focus ring for keyboard users; mouse clicks stay clean */
+:where(a, button, [tabindex]):focus-visible {
+  outline: 2px solid #f6c945;
+  outline-offset: 3px;
+}
+
 .wt-card {
   opacity: 0;
   transform: translateY(28px);

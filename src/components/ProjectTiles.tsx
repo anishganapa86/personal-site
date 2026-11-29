@@ -283,7 +283,17 @@ function TileSection({ id, title, blurb, projects, bordered = true, lead = false
     let top = 0;
     let height = 0;
     return subscribe({
-      measure: () => { top = docTop(el); height = el.offsetHeight; },
+      measure: () => {
+        // fit the section to its tiles (plus parallax travel) instead of a fixed
+        // per-row guess, which left half a screen of blank space on phones
+        const content = Math.max(leftRef.current?.offsetHeight ?? 0, rightRef.current?.offsetHeight ?? 0);
+        if (content > 0) {
+          const need = `${Math.round(Math.max(viewport.h, viewport.h * (touch ? 1.0 : 1.15) + content))}px`;
+          if (el.style.minHeight !== need) el.style.minHeight = need;
+        }
+        top = docTop(el);
+        height = el.offsetHeight;
+      },
       update: (y) => {
         const p = touch ? 0 : sectionProgress(top, height, y);
         const travel = viewport.h * 0.5;

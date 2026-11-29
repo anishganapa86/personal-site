@@ -1,11 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { drawCloud, drawDiamond, drawSprite, HEAD_TOP_ROW, SPRITE_H, SPRITE_W, type FrameName } from './pixelSprite';
-import { subscribe, viewport, docTop, sectionProgress, css, lockScroll, pauseScroll, requestFrame } from '../lib/scroll';
+import { subscribe, viewport, docTop, css, lockScroll, glideTo } from '../lib/scroll';
 import LoadingGate, { type GateHandle } from './LoadingGate';
 import { drawJourney, prewarmJourney } from './journeyBackdrop';
 import { GithubIcon, LinkedinIcon, MailIcon } from './icons';
 import { EMAIL, GITHUB, LINKEDIN } from '../links';
+
+/*
+ * Interests: a short side-scrolling quest the reader plays.
+ *
+ * The knight leaves the castle, builds a Lego bridge over the gap, checks the
+ * computer for directions, gets lost and plays music, is ambushed in the desert
+ * (slime + bat, then a dragon), eats noodles to heal, and climbs the home tower
+ * to photograph the sunset before the "Let's talk" ending.
+ *
+ * Each interest is a beat at a fixed spot on the path. Walking into a beat plays
+ * a short scripted moment (input is held for it), then the photo card appears.
+ */
 
 const CONTACT = [
   { label: 'EMAIL', href: `mailto:${EMAIL}`, external: false, Icon: MailIcon },
@@ -24,40 +36,226 @@ type Item = {
   more?: { src: string; alt: string }[];
 };
 
+// in story order: the card numbers follow the path
 const ITEMS: Item[] = [
   { id: 'lego', num: '01', img: '/interest-lego.webp', alt: 'Lego collection', label: 'Lego', sublabel: 'Building & collecting', ratio: 4 / 5 },
-  { id: 'noodles', num: '02', img: '/interest-noodles.webp', alt: 'Hotpot noodle dish', label: 'Noodles', sublabel: 'Trying every dish', ratio: 1, more: [
-    { src: '/interest-noodles-2.webp', alt: 'Beef noodle soup with zucchini and fish cake' },
-    { src: '/interest-noodles-3.webp', alt: 'Spicy braised beef noodle soup with bok choy' },
-  ] },
-  { id: 'pc', num: '03', img: '/interest-pc.webp', alt: 'PC setup', label: 'Tech / PC', sublabel: 'Where everything gets built', ratio: 1, more: [
+  { id: 'pc', num: '02', img: '/interest-pc.webp', alt: 'PC setup', label: 'Tech / PC', sublabel: 'Where everything gets built', ratio: 1, more: [
     { src: '/interest-pc-2.webp', alt: 'MacBook on the desk in front of a backlit keyboard' },
   ] },
-  { id: 'photo', num: '04', img: '/interest-unlv.webp', alt: 'UNLV campus', label: 'Photography', sublabel: 'Documenting places', ratio: 3 / 4, more: [
-    { src: '/interest-photo-2.webp', alt: 'Orange and purple sunset clouds over a building and palm trees' },
-    { src: '/interest-photo-3.webp', alt: 'Narrow city street at night with string lights in the trees' },
-  ] },
-  { id: 'music', num: '05', img: '/interest-viola.webp', alt: 'Playing viola', label: 'Music', sublabel: 'Viola', ratio: 3 / 2 },
-  { id: 'games', num: '06', img: '/interest-gaming.webp', alt: 'Elden Ring screenshot', label: 'Video games', sublabel: 'Elden Ring & more', ratio: 4 / 5, more: [
+  { id: 'music', num: '03', img: '/interest-viola.webp', alt: 'Playing viola', label: 'Music', sublabel: 'Viola', ratio: 3 / 2 },
+  { id: 'games', num: '04', img: '/interest-gaming.webp', alt: 'Elden Ring screenshot', label: 'Video games', sublabel: 'Elden Ring & more', ratio: 4 / 5, more: [
     { src: '/interest-games-2.webp', alt: 'Expedition 33 scene on a monitor' },
     { src: '/interest-games-3.webp', alt: 'Sekiro boss fight against Genichiro' },
     { src: '/interest-games-4.webp', alt: 'Super Nintendo World mountain with question blocks' },
   ] },
+  { id: 'noodles', num: '05', img: '/interest-noodles.webp', alt: 'Hotpot noodle dish', label: 'Noodles', sublabel: 'Trying every dish', ratio: 1, more: [
+    { src: '/interest-noodles-2.webp', alt: 'Beef noodle soup with zucchini and fish cake' },
+    { src: '/interest-noodles-3.webp', alt: 'Spicy braised beef noodle soup with bok choy' },
+  ] },
+  { id: 'photo', num: '06', img: '/interest-unlv.webp', alt: 'UNLV campus', label: 'Photography', sublabel: 'Documenting places', ratio: 3 / 4, more: [
+    { src: '/interest-photo-2.webp', alt: 'Orange and purple sunset clouds over a building and palm trees' },
+    { src: '/interest-photo-3.webp', alt: 'Narrow city street at night with string lights in the trees' },
+  ] },
 ];
 
-const LOOT = ITEMS.length - 1;
+const LEGO = 0;
+const PC = 1;
+const MUSIC = 2;
+const LOOT = 3;
+const NOODLES = 4;
+const PHOTO = 5;
 
 const SKY = '#7cb8ee';
 const touch = window.matchMedia('(pointer: coarse)').matches;
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pixelFont = { fontFamily: 'var(--font-pixel)' };
 
+// ending: leap onto the tower, photograph the sunset, then zoom out to "Let's talk"
 const T_LEAP = 650;
 const T_LAND = 1550;
 const T_ZOOM = 1750;
 const T_STEP = 2200;
 const T_LOOP = 2650;
 const FW0 = T_LOOP + 150;
+// photo: raise the camera, frame the sun, flash, then the photo card
+const PH_RAISE = 300;
+const PH_FLASH = 850;
+const PH_CARD = 1050;
+const PH_AUTO = 2400;
+
+// movement
+const RUN = 340;
+const RUN_M = 230;
+const HORSE_K = 1.3;
+const GRAV = 2400;
+const JUMP_V = 980;
+const JUMP_V_M = 860;
+const COYOTE = 130;
+const HP_MAX = 6; // in half hearts
+
+// leaving the castle: hop off the horse, get an idea, build the bridge
+const DISMOUNT = 450;
+const BULB0 = 520;
+const BUILD0 = 1300;
+const HORSE_GO = 1700;
+
+// falling into the gap
+const FALL_DARK = 450;
+const FALL_WAKE = 1100;
+const FALL_END = 1500;
+
+// getting lost: "?" first, then frustration, then the viola comes out
+const ANGRY0 = 650;
+const LOST_MS = 1400;
+
+// the dragon duel
+const D_LAND = 900;
+const D_FIRE1 = 1250;
+const D_BURN1 = 1420;
+const D_FIRE1E = 1950;
+const D_CHARGE = 2100;
+const D_SLASH1 = 2350;
+const D_JUMP0 = 2560;
+const D_SLASH2 = 2820;
+const D_FIRE2 = 3050;
+const D_BURN2 = 3220;
+const D_FIRE2E = 3700;
+// the finisher charges up before the last blow
+const D_ANTIC = 3800;
+const D_LUNGE = 4750;
+const D_KILL = 4830;
+const D_DIE = 5120;
+const D_GONE = 5720;
+const CH_DROP0 = D_KILL + 380;
+const CH_DROP1 = CH_DROP0 + 260;
+const CH_OPEN = CH_DROP1 + 420;
+const CH_CARD = CH_OPEN + 60;
+const D_END = CH_OPEN + 500;
+
+// noodles: pick up, three bites, bowl gone
+const NOOD_LIFT = 250;
+const NOOD_BITE = 420;
+const NOOD_EMPTY = NOOD_LIFT + NOOD_BITE * 3;
+const NOOD_CARD = NOOD_EMPTY + 80;
+const NOOD_END = NOOD_EMPTY + 350;
+
+const HORSE_A = [
+  '.................OO.....',
+  '................OMMO....',
+  '...............OMBBBO...',
+  '..............OMBBBBBO..',
+  '.............OMBBBEBBBO.',
+  '............OMBBBBBBBBBO',
+  'OOO........OMBBBBBOOOOO.',
+  'OMMO......OBBBBBBO......',
+  '.OMMOOOOOOBBBBBBO.......',
+  '..OBBSSSSBBBBBBBO.......',
+  '..OBBSSSSBBBBBBBO.......',
+  '..OBBBBBBBBBBBBO........',
+  '...OOBBOOOOOBBOO........',
+  '....OBO.....OBO.........',
+  '....OBO.....OBO.........',
+  '....OKO.....OKO.........',
+];
+const HORSE_B = [
+  ...HORSE_A.slice(0, 12),
+  '...OBBBOOOOOBBBO........',
+  '..OBO.........OBO.......',
+  '.OBO...........OBO......',
+  '.OKO...........OKO......',
+];
+const HORSE_PAL: Record<string, string> = { O: '#141414', B: '#9a6a3f', M: '#3b2a1e', E: '#141414', K: '#2a2018', S: '#b23a3a' };
+
+const BULB = [
+  '..OOOO..',
+  '.OYYYYO.',
+  'OYYWYYYO',
+  'OYWYYYYO',
+  'OYYYYYYO',
+  '.OYYYYO.',
+  '..OYYO..',
+  '..OGGO..',
+  '..OGGO..',
+  '...OO...',
+];
+const BULB_PAL: Record<string, string> = { O: '#141414', Y: '#ffe066', W: '#fffbe0', G: '#9a968e' };
+
+const ANGER = [
+  '.X..X.',
+  'XX..XX',
+  '......',
+  '......',
+  'XX..XX',
+  '.X..X.',
+];
+
+const VIOLA = [
+  '..OOOO..........',
+  '.OBBBBO.........',
+  'OBBbbBBOOOOOOOO.',
+  'OBBBBBBKKKKKKKKO',
+  'OBBbbBBOOOOOOOOO',
+  '.OBBBBO.......OO',
+  '..OOOO..........',
+];
+// after a little playing, the knight points the way on
+const S_KEEP = 2400;
+// scorch marks on the armour after the dragon's fire
+const SOOT: [number, number, number][] = [[3, 4, 0], [8, 3, 0], [2, 10, 0], [9, 11, 0], [5, 12, 1], [7, 15, 0], [4, 6, 1], [10, 9, 0], [6, 9, 0], [3, 13, 1]];
+const VIOLA_PAL: Record<string, string> = { O: '#141414', B: '#a3542a', b: '#141414', K: '#3a2a20' };
+
+const DRAGON = [
+  '...OOOO...................',
+  '..ORRRRO..................',
+  '.ORREKRRO.................',
+  'ORRRRRRRRO................',
+  'OTTRRRRRRROOOOOOO.........',
+  '.OOOTRRRRRRRRRRRRROO......',
+  '....OOTRRRRRRRRRRRRRO...OO',
+  '......OYYYRRRRRRRRRRRO.ORO',
+  '......OYYYYYRRRRRRRRRROORO',
+  '.......OYYYYYRRRRRRRRRRRRO',
+  '........OOYYYRRRDDDRROOOO.',
+  '..........ODDOOOODDO......',
+  '..........ODO....ODO......',
+  '..........OOO....OOO......',
+];
+const WING_UP = [
+  '.......OO',
+  '......OMMO',
+  '.....OMMMO',
+  '....OMMMMMO',
+  '...OMMMMMMO',
+  '..OMMMMMMO.',
+  '.OMMMMMMO..',
+];
+const WING_DOWN = [
+  'OOOOOOOOOO',
+  'OMMMMMMMMO',
+  '.OMMMMMMO.',
+  '..OMMMMO..',
+  '...OMMO...',
+  '....OO....',
+];
+const DRAGON_PAL: Record<string, string> = { O: '#141414', R: '#c43c2c', D: '#7e2018', Y: '#f2b84c', M: '#e0703a', E: '#fbfaf7', K: '#141414', T: '#fbfaf7' };
+const DRAGON_HIT: Record<string, string> = { O: '#141414', R: '#fbfaf7', D: '#d8d3c9', Y: '#fbfaf7', M: '#fbfaf7', E: '#141414', K: '#141414', T: '#141414' };
+
+const QUESTION = [
+  '.XXX.',
+  'X...X',
+  '....X',
+  '...X.',
+  '..X..',
+  '.....',
+  '..X..',
+];
+
+const LEGO_GREEN = '#58ab41';
+
+// Lego stair/launch columns drop in one by one after the pile is built
+const COL_STEP = 85;
+const COL_FALL = 260;
+
 const FW_GAP = 380;
 const FW_RISE = 520;
 const FW_BURST = 1100;
@@ -79,34 +277,7 @@ const REST = 420;
 const CYCLE = (HOP + REST) * 2;
 const STEPS = 3;
 const ALERT = 300;
-const FLY0 = 200;
-const LAND = 640;
-const HOP1 = 900;
-const CLASH = 1060;
-const RECOIL = 1320;
-const ANTIC0 = RECOIL;
-const ANTIC = 1500;
-const LUNGE = 70;
-const SWEEP_MS = 120;
-const LINGER = 170;
-const FADE_MS = 260;
-const HIT = ANTIC + LUNGE;
-const STUN = 190;
-const BOOM = HIT + STUN;
-const SHAKE = 300;
-const DROP0 = BOOM + 30;
-const DROP1 = BOOM + 260;
-const BOUNCE = 140;
-const OPEN = BOOM + 420;
-const LOOT_CARD = OPEN + 40;
-const FIGHT_END = OPEN + 420;
-const RET0 = BOOM + 80;
-const RET1 = BOOM + 330;
-const LOCK_MS = OPEN + 220;
-const LEGO = 0;
-const NOODLES = 1;
 const N_LIFT = 520;
-const N_CARD = 760;
 const N_END = 1500;
 const BOWL = [
   '.....OOOOOOLLLLLLLLOOOOOO.....',
@@ -130,8 +301,6 @@ const BOWL = [
 const BOWL_PAL: Record<string, string> = { O: '#141414', L: '#6b655d', l: '#57524b', D: '#2e2b28', d: '#1f1d1b', h: '#4a4540', s: '#3a3632', K: '#3b3936', B: '#a8461f', b: '#6e2a12', r: '#cf6a34', N: '#f3dba0', n: '#d4b06a', M: '#5a2e1c', m: '#8a4a2a', G: '#8fd06a', g: '#4f9a3a', W: '#e8f3d0', E: '#fbfaf7', Y: '#f2a93a', P: '#e88a9a', S: '#b8e07a' };
 const L_STEP = 110;
 const L_FALL = 230;
-const L_CARD = 1000;
-const L_END = 1500;
 const BRICKS: [number, number, number, string][] = [
   [-6, 0, 4, '#c91a09'],
   [-2, 0, 4, '#0055bf'],
@@ -142,7 +311,6 @@ const BRICKS: [number, number, number, string][] = [
   [-1, 3, 2, '#0055bf'],
 ];
 const L_DONE = (BRICKS.length - 1) * L_STEP + L_FALL;
-const PC = 2;
 const PC_ON = 170;
 const PC_BAR0 = 560;
 const PC_BAR1 = 900;
@@ -155,65 +323,6 @@ const smooth = (t: number) => {
   return c * c * (3 - 2 * c);
 };
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
-
-const SLIME_IDLE = [
-  '.....OOOO.....',
-  '...OOGGGGOO...',
-  '..OGGHHGGGGO..',
-  '.OGGHHGGGGGGO.',
-  '.OGGGGGGGGGGO.',
-  'OGGGKGGGGKGGGO',
-  'OGGGKGGGGKGGGO',
-  'OGGGGGGGGGGGGO',
-  'ODGGGGGGGGGGDO',
-  '.OOOOOOOOOOOO.',
-];
-
-const SLIME_SQUASH = [
-  '..............',
-  '..............',
-  '....OOOOOO....',
-  '..OOGGHHGGOO..',
-  '.OGGHHGGGGGGO.',
-  'OGGGKGGGGKGGGO',
-  'OGGGKGGGGKGGGO',
-  'OGGGGGGGGGGGGO',
-  'ODGGGGGGGGGGDO',
-  'OOOOOOOOOOOOOO',
-];
-
-const SLIME_PAL: Record<string, string> = { O: '#141414', G: '#79c466', H: '#c4ecb4', D: '#4d8f40', K: '#141414' };
-const FLASH_PAL: Record<string, string> = { O: '#141414', G: '#fbfaf7', H: '#fbfaf7', D: '#d8d3c9', K: '#141414' };
-
-const BAT_UP = [
-  'O..............O',
-  'OO............OO',
-  'OWO...O..O...OWO',
-  'OWWO..OOOO..OWWO',
-  'OWWWOOBBBBOOWWWO',
-  '.OWWOBEBBEBOWWO.',
-  '..OOOBBBBBBOOO..',
-  '.....OBFFBO.....',
-  '......OOOO......',
-  '................',
-];
-
-const BAT_DOWN = [
-  '................',
-  '................',
-  '......O..O......',
-  '......OOOO......',
-  '....OOBBBBOO....',
-  '.OOWOBEBBEBOWOO.',
-  'OWWWOBBBBBBOWWWO',
-  'OWWO.OBFFBO.OWWO',
-  'OWO...OOOO...OWO',
-  'OO............OO',
-];
-
-const BAT_PAL: Record<string, string> = { O: '#141414', W: '#5d4a82', B: '#3b2f56', E: '#ff5a5a', F: '#fbfaf7' };
-const BAT_FLASH: Record<string, string> = { O: '#141414', W: '#fbfaf7', B: '#fbfaf7', E: '#141414', F: '#141414' };
-
 
 const CHEST_SHUT = [
   '.OOOOOOOOOO.',
@@ -251,15 +360,8 @@ function drawGrid(ctx: CanvasRenderingContext2D, grid: string[], pal: Record<str
   }
 }
 
-const PHOTO = 3;
-const MUSIC = 4;
-const P_FLASH = 260;
-const P_CARD = 720;
-const P_END = 1400;
 const S_ON = 260;
 const S_CARD = 620;
-const S_OFF = 1700;
-const S_END = 2000;
 const LAND_MS = 380;
 
 const CAMERA = [
@@ -287,7 +389,6 @@ const NOTE = [
   '.XX....',
 ];
 
-type Arc = { xa: number; xb: number; ha: number; hb: number; peak: number };
 type Column = { x: number; h: number };
 
 const thumbOf = (src: string) => `/thumbs${src}`;
@@ -389,17 +490,25 @@ function Lightbox({ item, onClose }: { item: Item | null; onClose: () => void })
   );
 }
 
+type Phase = 'idle' | 'play' | 'end';
+type Api = { start: () => void; skip: () => void };
+
 export default function Interests() {
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gateRef = useRef<GateHandle>(null);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const countRef = useRef<HTMLSpanElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const thanksRef = useRef<HTMLDivElement>(null);
+  const heartRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const input = useRef({ left: false, right: false, jump: false });
+  const api = useRef<Api | null>(null);
   const [open, setOpen] = useState<Item | null>(null);
+  const [phase, setPhase] = useState<Phase>('idle');
+  const openRef = useRef(false);
+  openRef.current = open !== null;
   const close = useCallback(() => setOpen(null), []);
 
   useEffect(() => {
@@ -413,6 +522,7 @@ export default function Interests() {
     let W = 0;
     let H = 0;
     let lastW = -1;
+    let lastH = -1;
     let mobile = false;
     let scale = 4;
     let groundY = 0;
@@ -420,20 +530,10 @@ export default function Interests() {
     let spacing = 0;
     let blockSize = 48;
     let jumpH = 84;
-    let reach = 95;
+    let step = 40;
     let camEnd = 1;
-    let blocks: number[] = [];
-    let lastScroll = 0;
-    let idleTimer = 0;
     let top = 0;
-    let lastH = -1;
-    let height = 0;
-    let lastKey = '';
-    const groundCache: Record<string, { key: string; c: HTMLCanvasElement } | undefined> = {};
     let dpr = 1;
-    let gateLen = 1;
-    let runLen = 1;
-    let endLen = 1;
     let endX = 0;
     let platY = 0;
     let poleH = 0;
@@ -442,51 +542,77 @@ export default function Interests() {
     let merlon = 0;
     let flagPx = 4;
     let zoomMax = 1.7;
-    let partying = false;
-    let lastPaint = 0;
     let footH = 0;
     let LH = 0;
-    let svhProbe: HTMLDivElement | null = null;
     let cut = 0;
-    let t0 = NaN;
-    let step = 40;
-    let arcs: Arc[] = [];
+    let svhProbe: HTMLDivElement | null = null;
     let columns: Column[] = [];
     let pitA = 0;
     let pitB = 0;
-    let coins: { x: number; h: number }[] = [];
-    let slimeX = 0;
-    let atkX = 0;
-    let slashT0 = NaN;
-    let photoT0 = NaN;
-    let pcT0 = NaN;
-    let legoT0 = NaN;
-    let noodT0 = NaN;
-    let hitWX = 0;
+    let su = 0;
+    let coins: { x: number; h: number; got: number }[] = [];
     let lootX = 0;
-    let stageT0 = NaN;
-    let landT0 = NaN;
-    let stageHold = 0;
     let stW = 200;
-    let camD = 60;
-    let locked = false;
-    let lockTimer = 0;
-    let camAtk = 0;
-    let holdLen = 0;
     let slimePx = 4;
     let castleX = 0;
     let desertX = 0;
     let returnX = 0;
     let homeX = 0;
+    let legoX = 0;
+    let pcX = 0;
+    let musicX = 0;
+    let dragX = 0;
+    let noodX = 0;
+    let towerGo = 0;
     let warmed = false;
+    const groundCache: Record<string, { key: string; c: HTMLCanvasElement } | undefined> = {};
     const cardW: number[] = [];
     const anchorTop: number[] = [];
 
+    // game state
+    let started = false;
+    let gateT0 = NaN;
+    let heroX = NaN;
+    let vx = 0;
+    let ky = 0;
+    let vy = 0;
+    let dir = 1;
+    let lockUntil = 0;
+    let moved = false;
+    let hp = HP_MAX;
+    let dragDone = false;
+    let hurt = false;
+    let endSeen = false;
+    let standStart = NaN;
+    let noodBites = 0;
+    let fallT0 = NaN;
+    let fallMoved = false;
+    let horseAt = 0;
+    let lastGround = 0;
+    let jumpAt = -1e9;
+    let endT0 = NaN;
+    let contT0 = NaN;
+    let endKX = 0;
+    let camS = NaN;
+    const beat = { lego: NaN, pc: NaN, music: NaN, dragon: NaN, noodles: NaN };
+
+    const foot = section.nextElementSibling instanceof HTMLElement && section.nextElementSibling.tagName === 'FOOTER' ? section.nextElementSibling : null;
+    let endShown = false;
+    // one screen to play in; at the very end the footer slides in under the tower
+    const showFooter = (on: boolean) => {
+      endShown = on;
+      if (foot) css(foot, 'display', on ? '' : 'none');
+      const want = `${Math.round(viewport.h + (on ? footH : 0))}px`;
+      if (section.style.height !== want) section.style.height = want;
+      css(section, 'margin-bottom', on ? `${-footH}px` : '0px');
+      top = docTop(section);
+    };
+    const spriteW = () => SPRITE_W * scale;
+    const dragonPx = () => (mobile ? 6 : 12);
+    const spriteH = () => SPRITE_H * scale;
     const blockBottom = () => groundY - jumpH - (SPRITE_H - HEAD_TOP_ROW) * scale;
     const chestH = () => CHEST_SHUT.length * slimePx;
     const camPx = () => (mobile ? 3 : 4);
-    const tripodH = () => (mobile ? 26 : 40);
-    const camTop = () => groundY - tripodH() - CAMERA.length * camPx();
     const deskH = () => 9 * camPx();
     const legoPx = () => (mobile ? 1 : 2);
     const bowlPx = () => (mobile ? 3 : 4);
@@ -495,32 +621,15 @@ export default function Interests() {
     const pcTop = () => groundY - deskH() - 15 * camPx();
     const standPx = () => (mobile ? 3 : 4);
     const standH = () => standPx() * 36;
-    const batPx = () => (mobile ? 3 : 5);
-
-    const pathAt = (wx: number) => {
-      let h = 0;
-      for (const a of arcs) {
-        if (wx < a.xa) break;
-        if (wx <= a.xb) {
-          const u = (wx - a.xa) / (a.xb - a.xa);
-          return { h: a.ha + (a.hb - a.ha) * u + a.peak * 4 * u * (1 - u), air: true };
-        }
-        h = a.hb;
-      }
-      return { h, air: false };
-    };
-
-    const floorAt = (wx: number) => {
-      if (wx > pitA && wx < pitB) return -1;
-      for (const c of columns) if (wx >= c.x && wx < c.x + step) return c.h;
-      return 0;
-    };
+    const legoStop = () => legoX - spriteW() * 2.5;
+    const pcStop = () => pcX - 15 * camPx() - spriteW() * 0.7;
 
     const layout = () => {
       const w = stage.clientWidth;
       const h = stage.clientHeight;
       const widthChanged = w !== lastW;
       const sizeChanged = widthChanged || h !== lastH;
+      const prevEnd = endX;
       lastW = w;
       lastH = h;
       W = w;
@@ -541,35 +650,37 @@ export default function Interests() {
         canvas.style.height = `${H}px`;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.imageSmoothingEnabled = false;
-        lastKey = '';
       }
       scale = mobile ? 3 : 5;
       slimePx = mobile ? 4 : 6;
       groundY = LH - (mobile ? 64 : 84);
-      charX = W * (mobile ? 0.18 : 0.26);
+      // on touch the knight walks mid-screen so the corner controls never cover him
+      charX = W * (touch ? 0.45 : mobile ? 0.22 : 0.26);
       spacing = mobile ? Math.max(W * 0.62, 230) : Math.max(W * 0.3, 380);
       blockSize = mobile ? 36 : 56;
       jumpH = mobile ? 62 : 92;
-      reach = mobile ? 72 : 100;
       step = mobile ? 32 : 48;
       const canyon = mobile ? 130 : 210;
+      const sw = spriteW();
 
       const x0 = charX + W * (mobile ? 0.55 : 0.4);
-      const b0 = x0;
-      const b1 = x0 + spacing;
-      const su = b1 + spacing * 0.6;
+      castleX = x0 - spacing * 0.2;
+      legoX = x0 + spacing * 0.2;
+      su = legoX + (mobile ? 110 : 170);
       pitA = su + (STEPS + 1) * step;
       pitB = pitA + canyon;
       const down0 = pitB + 2 * step;
       const descEnd = down0 + (STEPS - 1) * step;
-      const b2 = descEnd + spacing * 0.55;
-      blocks = [b0, b1, b2, b2 + spacing, b2 + spacing * 2];
-      slimeX = blocks[blocks.length - 1] + spacing * 1.05 + blockSize * 2;
-      const spriteW = SPRITE_W * scale;
-      const slimeW = SLIME_IDLE[0].length * slimePx;
-      atkX = slimeX - (spriteW / 2 + slimeW / 2 + (mobile ? 8 : 14));
-      hitWX = atkX + spriteW * 1.3;
-      lootX = hitWX + (mobile ? 14 : 26);
+      pcX = descEnd + spacing * 0.75;
+      musicX = pcX + spacing * 1.05;
+      desertX = musicX + spacing * 0.6;
+      dragX = desertX + spacing * 0.75;
+      lootX = dragX + sw * (mobile ? 2.2 : 3) + (DRAGON[0].length * dragonPx()) / 2;
+      returnX = lootX + spacing * 0.9;
+      noodX = returnX + spacing * 0.6;
+      camEnd = noodX - charX + spacing * 0.95;
+      endX = camEnd + W * 0.7;
+      homeX = Math.max(noodX + spacing * 0.4, endX - W * 0.5);
 
       columns = [];
       for (let k = 0; k < STEPS; k++) columns.push({ x: su + k * step, h: (k + 1) * step });
@@ -578,92 +689,71 @@ export default function Interests() {
       columns.push({ x: pitB + step, h: STEPS * step });
       for (let j = 0; j < STEPS - 1; j++) columns.push({ x: down0 + j * step, h: (STEPS - 1 - j) * step });
 
-      arcs = [];
-      for (let k = 0; k < STEPS; k++) {
-        const L = su + k * step;
-        arcs.push({ xa: L - step * 0.5, xb: L + step * 0.5, ha: k * step, hb: (k + 1) * step, peak: step * 0.45 });
-      }
       const top3 = STEPS * step;
-      const leap = { xa: pitA - step * 0.5, xb: pitB + step * 0.5, ha: top3, hb: top3, peak: jumpH * 1.15 };
-      arcs.push(leap);
-      for (let j = 0; j < STEPS; j++) {
-        const D = down0 + j * step;
-        arcs.push({ xa: D - step * 0.5, xb: D + step * 0.5, ha: (STEPS - j) * step, hb: (STEPS - 1 - j) * step, peak: step * 0.35 });
-      }
+      const peak = jumpH * 1.15;
+      const leapA = pitA - step * 0.5;
+      const leapB = pitB + step * 0.5;
       stW = mobile ? 120 : 180;
-      camD = SPRITE_W * scale * 1.8;
-      arcs.sort((a, b) => a.xa - b.xa);
 
       coins = [];
       const nCoins = mobile ? 4 : 5;
-      const spriteH = SPRITE_H * scale;
       for (let i = 0; i < nCoins; i++) {
         const u = 0.18 + (0.64 * i) / (nCoins - 1);
-        const cx = leap.xa + (leap.xb - leap.xa) * u;
-        coins.push({ x: cx, h: top3 + leap.peak * 4 * u * (1 - u) + spriteH * 0.55 });
+        coins.push({ x: leapA + (leapB - leapA) * u, h: top3 + peak * 4 * u * (1 - u) + spriteH() * 0.55, got: NaN });
       }
 
-      camEnd = lootX - charX + spacing * 1.2;
-      castleX = b1 + spacing * 0.42;
-      desertX = blocks[PHOTO] + spacing * 0.5;
-      gateLen = viewport.h * 0.3;
-      camAtk = atkX - charX;
-      holdLen = viewport.h * 0.45;
-      stageHold = viewport.h * 0.35;
-      runLen = camEnd * 1.1 + holdLen + stageHold;
-      endLen = viewport.h * 0.55;
-      endX = camEnd + W * 0.7;
-      returnX = lootX + spacing * 0.45;
-      homeX = Math.max(returnX + spacing * 0.35, endX - W * 0.5);
       towerW = mobile ? 140 : 190;
       capOver = mobile ? 14 : 20;
       merlon = mobile ? 18 : 26;
       flagPx = mobile ? 3 : 5;
       zoomMax = mobile ? 1.3 : 1.4;
       platY = groundY - Math.round(LH * 0.34);
-      const foot = section.nextElementSibling;
-      footH = foot instanceof HTMLElement && foot.tagName === 'FOOTER' ? foot.offsetHeight : 0;
+      towerGo = endX - towerW / 2 - capOver - sw * 0.9;
+      // the footer stays hidden (display: none) until the ending, so measure it briefly
+      if (foot) {
+        const prev = foot.style.display;
+        foot.style.display = '';
+        footH = foot.offsetHeight || footH;
+        foot.style.display = prev;
+      }
       const seen = Math.min(window.innerHeight, window.visualViewport?.height ?? Infinity, document.documentElement.clientHeight);
       cut = Math.max(0, Math.round(H - seen));
-      poleH = Math.round(Math.max((H - cut - footH) * 0.26, SPRITE_H * scale + flagPx * 6 + 40));
-      if (widthChanged || !section.style.height) section.style.height = `${Math.round(viewport.h + gateLen + runLen + endLen)}px`;
-      css(section, 'margin-bottom', `${-footH}px`);
+      poleH = Math.round(Math.max((H - cut - footH) * 0.26, spriteH() + flagPx * 6 + 40));
+      showFooter(endShown);
       css(thanksRef.current, 'transform', `translateY(${cut}px)`);
       top = docTop(section);
-      height = section.offsetHeight;
       warmed = false;
+      camS = NaN;
+
+      // keep the knight at the same point of the story when the world is resized
+      if (Number.isNaN(heroX)) heroX = charX;
+      else if (prevEnd > 0 && widthChanged) heroX = charX + ((heroX - charX) / Math.max(1, prevEnd - charX)) * (endX - charX);
 
       const bTop = blockBottom() - blockSize;
       ITEMS.forEach((item, i) => {
-        anchorTop[i] = i === LOOT ? groundY - chestH() - 18 : i === LEGO ? legoTop() - 10 : i === NOODLES ? noodTop() - 10 : i === PC ? pcTop() - 10 : i === PHOTO ? camTop() - 10 : i === MUSIC ? groundY - standH() - 22 : bTop;
+        anchorTop[i] = i === LOOT ? groundY - chestH() - 18
+          : i === LEGO ? legoTop() - 10
+          : i === NOODLES ? noodTop() - 10
+          : i === PC ? pcTop() - 10
+          : i === MUSIC ? groundY - standH() - 22
+          : Math.min(platY + 40, groundY - 30);
         const el = cardRefs.current[i];
         if (!el) return;
         const short = LH < 560;
         const availH = Math.min(anchorTop[i], bTop + (mobile ? 30 : 50)) - 26 - (short ? 6 : mobile ? 96 : 116);
         const baseW = mobile ? Math.min(W - 48, 250) : 320;
-        const imgW = Math.max(short ? 90 : 120, Math.min(baseW, (availH - (mobile ? 46 : 54)) * item.ratio));
+        const labelH = mobile ? 46 : 54;
+        let imgW = Math.max(short ? 90 : 120, Math.min(baseW, (availH - labelH) * item.ratio));
+        if (i === PHOTO) {
+          const sameAsOthers = Math.max(short ? 90 : 120, Math.min(baseW, (Math.min(groundY - 30, bTop + (mobile ? 30 : 50)) - 26 - (short ? 6 : mobile ? 96 : 116) - labelH) * item.ratio));
+          const fits = (anchorTop[i] - 26 - (mobile ? 80 : 76) - labelH) * item.ratio;
+          imgW = Math.max(110, Math.min(sameAsOthers, fits));
+        }
         cardW[i] = imgW;
         css(el, 'width', `${imgW}px`);
       });
     };
 
-
-    const drawHard = (x: number, y: number, s: number) => {
-      const b = mobile ? 3 : 4;
-      ctx.fillStyle = '#141414';
-      ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
-      ctx.fillStyle = '#9b978f';
-      ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
-      ctx.fillStyle = '#c2beb5';
-      ctx.fillRect(x + 1, y + 1, s - 2, b);
-      ctx.fillRect(x + 1, y + 1, b, s - 2);
-      ctx.fillStyle = '#6c6861';
-      ctx.fillRect(x + 1, y + s - 1 - b, s - 2, b);
-      ctx.fillRect(x + s - 1 - b, y + 1, b, s - 2);
-      ctx.fillStyle = '#86827b';
-      const r = Math.round(s / 2 - b / 2);
-      ctx.fillRect(x + r, y + r, b, b);
-    };
 
     const groundTile = (kind: 'stone' | 'grass' | 'sand') => {
       const TP = kind === 'stone' ? (mobile ? 28 : 36) : mobile ? 192 : 288;
@@ -792,212 +882,6 @@ export default function Interests() {
         ctx.fillRect(pb, groundY, 3, H - groundY);
       }
 
-      columns.forEach(c => {
-        const sx = Math.round(c.x - cam);
-        if (sx > W + step || sx < -step * 2) return;
-        for (let y = groundY - step; y >= groundY - c.h - 0.5; y -= step) drawHard(sx, Math.round(y), step);
-      });
-    };
-
-    const slimeDims = () => ({ gw: SLIME_IDLE[0].length * slimePx, gh: SLIME_IDLE.length * slimePx });
-
-    const slimeAt = (t: number, cam: number) => {
-      const { gh } = slimeDims();
-      const sw = SPRITE_W * scale;
-      const sh = SPRITE_H * scale;
-      const top0 = groundY - gh;
-      const standX = hitWX + sw * 1.1;
-      const clashX = atkX + sw * 0.95;
-      if (t < LAND) {
-        const u = clamp01((t - FLY0) / (LAND - FLY0));
-        const e = 1 - (1 - u) * (1 - u);
-        const startX = cam + W + gh * 2;
-        return { x: startX + (standX - startX) * e, top: top0 - H * 0.22 * 4 * u * (1 - u), squash: false, lines: true, flash: false };
-      }
-      if (t < HOP1) {
-        const u = (t - LAND) / (HOP1 - LAND);
-        const hop = Math.abs(Math.sin(u * Math.PI * 2)) * sh * 0.16;
-        return { x: standX, top: top0 - hop, squash: t - LAND < 90 || hop < 2, lines: false, flash: false };
-      }
-      if (t < CLASH) {
-        const u = (t - HOP1) / (CLASH - HOP1);
-        return { x: standX + (clashX - standX) * u * u, top: top0 - sh * 0.35 * 4 * u * (1 - u), squash: false, lines: true, flash: false };
-      }
-      if (t < RECOIL) {
-        const u = (t - CLASH) / (RECOIL - CLASH);
-        const e = 1 - (1 - u) * (1 - u);
-        return { x: clashX + (hitWX - clashX) * e, top: top0 - sh * 0.45 * 4 * u * (1 - u), squash: u > 0.9, lines: false, flash: t - CLASH < 90 };
-      }
-      if (t < HIT) return { x: hitWX, top: top0, squash: Math.floor(t / 110) % 2 === 0, lines: false, flash: false };
-      const k = smooth((t - HIT) / STUN);
-      return { x: hitWX + (lootX - hitWX) * k, top: top0 - k * (mobile ? 8 : 14), squash: false, lines: false, flash: true };
-    };
-
-    const batAt = (t: number, cam: number, now: number) => {
-      const sw = SPRITE_W * scale;
-      const sh = SPRITE_H * scale;
-      const hoverY = groundY - sh * 1.45;
-      const standX = hitWX + sw * 1.9;
-      const diveX = atkX + sw * 1.15;
-      const strikeX = hitWX + sw * 0.5;
-      const strikeY = groundY - sh * 1.08;
-      const bob = reduce ? 0 : Math.sin(now / 130) * (mobile ? 3 : 5);
-      if (t < LAND) {
-        const u = clamp01((t - FLY0 + 80) / (LAND - FLY0 + 80));
-        const e = 1 - (1 - u) * (1 - u);
-        const startX = cam + W + 80;
-        return { x: startX + (standX - startX) * e, top: hoverY - H * 0.14 * (1 - e) + bob, flash: false, lines: true };
-      }
-      if (t < HOP1) return { x: standX, top: hoverY + bob, flash: false, lines: false };
-      if (t < CLASH) {
-        const u = (t - HOP1) / (CLASH - HOP1);
-        return { x: standX + (diveX - standX) * u * u, top: hoverY + sh * 0.45 * Math.sin(u * Math.PI * 0.5), flash: false, lines: true };
-      }
-      if (t < RECOIL) {
-        const u = (t - CLASH) / (RECOIL - CLASH);
-        const e = 1 - (1 - u) * (1 - u);
-        return { x: diveX + (strikeX - diveX) * e, top: hoverY - sh * 0.25 * Math.sin(u * Math.PI) + bob, flash: t - CLASH < 90, lines: false };
-      }
-      if (t < HIT) {
-        const u = clamp01((t - RECOIL) / (ANTIC - RECOIL));
-        return { x: strikeX, top: hoverY + (strikeY - hoverY) * smooth(u) + bob * 0.5, flash: false, lines: false };
-      }
-      const k = smooth((t - HIT) / STUN);
-      const endX = lootX + sw * 0.35;
-      return { x: strikeX + (endX - strikeX) * k, top: strikeY - k * (mobile ? 10 : 18), flash: true, lines: false };
-    };
-
-    const drawBat = (t: number, cam: number, now: number) => {
-      const bp = batPx();
-      const bw = BAT_UP[0].length * bp;
-      const b = batAt(t, cam, now);
-      const sx = b.x - cam;
-      const fast = t >= HOP1 && t < CLASH;
-      const up = Math.floor(now / (fast ? 55 : 95)) % 2 === 0;
-      if (b.lines) {
-        ctx.fillStyle = '#fbfaf7';
-        ctx.globalAlpha = 0.6;
-        for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(sx + bw / 2 + 4 + i * 6), Math.round(b.top + bp * (3 + i * 2)), Math.round((mobile ? 16 : 26) * (1 - i * 0.2)), 2);
-        ctx.globalAlpha = 1;
-      }
-      const flash = b.flash && (t < HIT || Math.floor(now / 45) % 2 === 0);
-      drawGrid(ctx, up ? BAT_UP : BAT_DOWN, flash ? BAT_FLASH : BAT_PAL, sx - bw / 2, b.top, bp);
-    };
-
-    const drawClash = (x: number, y: number, t: number) => {
-      if (t < 0 || t > 260 || reduce) return;
-      const u = t / 260;
-      const px = mobile ? 3 : 4;
-      ctx.globalAlpha = 1 - u;
-      if (u < 0.25) {
-        const r = Math.round((mobile ? 10 : 16) * (1 - u * 2));
-        ctx.fillStyle = '#fff6c9';
-        ctx.fillRect(Math.round(x - r / 2), Math.round(y - r / 2), r, r);
-      }
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2 + 0.3;
-        const d = (mobile ? 10 : 16) + u * (mobile ? 30 : 48);
-        ctx.fillStyle = i % 2 ? '#f2c94c' : '#fbfaf7';
-        ctx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * 0.8), px, px);
-      }
-      ctx.globalAlpha = 1;
-    };
-
-    const drawSlimeFight = (t: number, cam: number, now: number) => {
-      const { gw, gh } = slimeDims();
-      if (t < FLY0) return;
-      if (t < BOOM) {
-        const sp = slimeAt(t, cam);
-        const sx = sp.x - cam;
-        if (t < HIT) {
-          ctx.fillStyle = '#fbfaf7';
-          for (let i = 0; i < (sp.lines ? 5 : 0); i++) {
-            const len = (mobile ? 24 : 40) * (0.6 + (i % 3) * 0.25);
-            ctx.globalAlpha = 0.7;
-            ctx.fillRect(Math.round(sx + gw / 2 + 6 + (i % 2) * 10), Math.round(sp.top + gh * (0.15 + i * 0.17)), Math.round(len), 2);
-          }
-          ctx.globalAlpha = 1;
-          drawGrid(ctx, sp.squash ? SLIME_SQUASH : SLIME_IDLE, sp.flash ? FLASH_PAL : SLIME_PAL, sx - gw / 2, sp.top, slimePx);
-        } else {
-          drawGrid(ctx, Math.floor(now / 45) % 2 ? SLIME_SQUASH : SLIME_IDLE, FLASH_PAL, sx - gw / 2, sp.top, slimePx);
-        }
-        drawBat(t, cam, now);
-        return;
-      }
-      const bx = lootX - cam;
-      const by = groundY - gh / 2 - (mobile ? 8 : 14);
-      const u = (t - BOOM) / 520;
-      if (u < 1) {
-        if (u < 0.45) {
-          const r = (mobile ? 20 : 30) + u * (mobile ? 90 : 150);
-          const px = mobile ? 3 : 4;
-          ctx.fillStyle = '#fbfaf7';
-          ctx.globalAlpha = 1 - u / 0.45;
-          for (let a = 0; a < Math.PI * 2; a += 0.16) ctx.fillRect(Math.round(bx + Math.cos(a) * r), Math.round(by + Math.sin(a) * r * 0.8), px, px);
-          ctx.globalAlpha = 1;
-        }
-        if (u < 0.12) {
-          ctx.fillStyle = '#fbfaf7';
-          const c = Math.round((mobile ? 26 : 40) * (1 - u / 0.12) + 8);
-          ctx.fillRect(Math.round(bx - c / 2), Math.round(by - c / 2), c, c);
-        }
-        for (let i = 0; i < 26; i++) {
-          const a = (i / 26) * Math.PI * 2 + (i % 3) * 0.2;
-          const sp = (mobile ? 90 : 150) * (0.55 + ((i * 37) % 10) / 20);
-          const x = bx + Math.cos(a) * sp * u;
-          const y = by + Math.sin(a) * sp * u * 0.85 + 260 * u * u;
-          if (y > groundY) continue;
-          const sz = slimePx * (i % 4 === 0 ? 2.5 : i % 2 ? 1.5 : 1);
-          ctx.globalAlpha = 1 - u * 0.85;
-          ctx.fillStyle = i % 4 === 0 ? '#fbfaf7' : i % 3 === 0 ? '#c4ecb4' : i % 2 ? '#79c466' : '#4d8f40';
-          ctx.fillRect(Math.round(x), Math.round(y), Math.round(sz), Math.round(sz));
-        }
-        ctx.globalAlpha = 1;
-        const bb = batAt(BOOM - 1, cam, 0);
-        const bx2 = bb.x - cam;
-        const by2 = bb.top + (BAT_UP.length * batPx()) / 2;
-        for (let i = 0; i < 16; i++) {
-          const a = (i / 16) * Math.PI * 2 + 0.4;
-          const sp = (mobile ? 60 : 100) * (0.6 + ((i * 29) % 10) / 22);
-          const x = bx2 + Math.cos(a) * sp * u;
-          const y = by2 + Math.sin(a) * sp * u * 0.85 + 220 * u * u;
-          if (y > groundY) continue;
-          ctx.globalAlpha = 1 - u * 0.85;
-          ctx.fillStyle = i % 4 === 0 ? '#fbfaf7' : i % 2 ? '#5d4a82' : '#8b74b8';
-          const sz = batPx() * (i % 4 === 0 ? 2 : 1.5);
-          ctx.fillRect(Math.round(x), Math.round(y), Math.round(sz), Math.round(sz));
-        }
-        ctx.globalAlpha = 1;
-      }
-    };
-
-    const drawLootChest = (t: number, cam: number) => {
-      if (t < DROP0) return;
-      const cw = CHEST_SHUT[0].length * slimePx;
-      const ch = chestH();
-      const { gh } = slimeDims();
-      const sx = lootX - cam;
-      const startTop = groundY - gh / 2 - (mobile ? 8 : 14) - ch / 2;
-      const restTop = groundY - ch;
-      let top = restTop;
-      if (t < DROP1) {
-        const u = (t - DROP0) / (DROP1 - DROP0);
-        top = startTop + (restTop - startTop) * u * u;
-      } else if (t < DROP1 + BOUNCE) {
-        const u = (t - DROP1) / BOUNCE;
-        top = restTop - Math.sin(u * Math.PI) * (mobile ? 8 : 14);
-      }
-      const shadowK = clamp01((top - startTop) / Math.max(1, restTop - startTop));
-      ctx.fillStyle = `rgba(0,0,0,${(0.25 * shadowK).toFixed(3)})`;
-      ctx.fillRect(Math.round(sx - cw * 0.45), groundY - 2, Math.round(cw * 0.9), 4);
-      const opened = t >= OPEN;
-      drawGrid(ctx, opened ? CHEST_OPEN : CHEST_SHUT, CHEST_PAL, sx - cw / 2, top, slimePx);
-      if (opened && t < OPEN + 420 && !reduce) {
-        const v = (t - OPEN) / 420;
-        ctx.globalAlpha = 1 - v;
-        drawDiamond(ctx, sx, restTop - 14 - v * 50, mobile ? 3 : 5, '#f2c94c');
-        ctx.globalAlpha = 1;
-      }
     };
 
     const drawAlert = (kx: number, kTop: number, t: number) => {
@@ -1064,12 +948,11 @@ export default function Interests() {
       ctx.fillRect(X + one, Y + Math.round(h * 0.55), w - one * 2, h - Math.round(h * 0.55) - one);
     };
 
-    const drawNoodles = (sx: number, t: number, now: number) => {
-      const px = bowlPx();
+    const drawNoodles = (sx: number, t: number, now: number, px = bowlPx(), baseY = groundY) => {
       const bw = BOWL[0].length * px;
       const bh = BOWL.length * px;
       const bx = Math.round(sx - bw / 2);
-      const by = groundY - bh;
+      const by = baseY - bh;
       const live = !reduce && t >= 0 && t < N_END;
       const lift = t < 0 ? 0 : reduce ? 1 : smooth(t / N_LIFT) * (1 - smooth((t - N_END + 300) / 300) * 0.55);
       const steamK = t < 0 ? 0.5 : 0.85;
@@ -1085,19 +968,21 @@ export default function Interests() {
         }
       }
       ctx.globalAlpha = 1;
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
-      ctx.fillRect(Math.round(sx - bw * 0.36), groundY - 2, Math.round(bw * 0.72), 4);
+      if (baseY >= groundY - 4) {
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(Math.round(sx - bw * 0.36), groundY - 2, Math.round(bw * 0.72), 4);
+      }
       drawGrid(ctx, BOWL, BOWL_PAL, bx, by, px);
       const baseX = bx + 11 * px;
-      const baseY = by + 4 * px;
+      const stickY = by + 4 * px;
       const tipX = baseX + px;
-      const tipY = baseY - lift * px * 14;
-      const span = baseY - tipY;
+      const tipY = stickY - lift * px * 14;
+      const span = stickY - tipY;
       if (lift > 0.02) {
         const strands = [-2.2, -1.1, 0, 1.1, 2.2];
         strands.forEach((spread, n) => {
           const light = n % 2 ? '#e9cf8e' : '#f6e4b0';
-          for (let y = tipY + px; y <= baseY; y += Math.max(1, px / 2)) {
+          for (let y = tipY + px; y <= stickY; y += Math.max(1, px / 2)) {
             const f = (y - tipY) / Math.max(1, span);
             const sway = Math.sin(f * 4 + n * 1.7 + (live ? now / 160 : 0)) * px * 0.45 * f;
             const x = tipX + spread * px * Math.pow(f, 0.8) + sway;
@@ -1302,6 +1187,9 @@ export default function Interests() {
         ctx.fillRect(scx, scy, sw, sh);
         return;
       }
+      if (t >= PC_FLASH + 160) {
+        drawMap(scx, scy, sw, sh, t, lp);
+      } else {
       ctx.fillStyle = wall;
       ctx.fillRect(scx, scy, sw, sh);
       ctx.fillStyle = 'rgba(10,10,16,0.55)';
@@ -1362,6 +1250,7 @@ export default function Interests() {
         ctx.fillStyle = t >= PC_FLASH ? '#4ade80' : '#4f9dff';
         ctx.fillRect(wx + lp, by, Math.round((ww - lp * 2) * f), lp);
       }
+      }
       ctx.fillStyle = 'rgba(255,255,255,0.06)';
       ctx.fillRect(scx + sw - px * 5, scy, px * 2, sh);
       if (t >= PC_FLASH && t < PC_FLASH + 380 && !reduce) {
@@ -1378,81 +1267,8 @@ export default function Interests() {
     };
 
 
-    const drawCamera = (sx: number, t: number) => {
-      const px = camPx();
-      const cw = CAMERA[0].length * px;
-      const top = camTop();
-      const legTop = top + CAMERA.length * px;
-      ctx.fillStyle = '#141414';
-      const legs = [-cw * 0.32, 0, cw * 0.32];
-      legs.forEach(off => {
-        const steps = Math.ceil(tripodH() / px);
-        for (let i = 0; i < steps; i++) {
-          const x = sx + (off * i) / steps;
-          ctx.fillRect(Math.round(x - px / 2), Math.round(legTop + i * px), px, px);
-        }
-      });
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.fillRect(Math.round(sx - cw * 0.4), groundY - 2, Math.round(cw * 0.8), 4);
-      drawGrid(ctx, CAMERA, CAMERA_PAL, sx - cw / 2, top, px);
-      if (t >= P_FLASH - 20 && t < P_FLASH + 200 && !reduce) {
-        const u = (t - P_FLASH + 20) / 220;
-        const r = Math.round((mobile ? 18 : 30) * Math.sin(u * Math.PI));
-        const lx = sx - cw / 2 + 9.5 * px;
-        const ly = top + 5.5 * px;
-        ctx.fillStyle = '#fff6c9';
-        ctx.fillRect(Math.round(lx - px / 2), Math.round(ly - r), px, r * 2);
-        ctx.fillRect(Math.round(lx - r), Math.round(ly - px / 2), r * 2, px);
-        ctx.fillRect(Math.round(lx - px * 1.5), Math.round(ly - px * 1.5), px * 3, px * 3);
-      }
-      if (t >= P_FLASH + 60 && t < P_CARD + 300) {
-        const u = clamp01((t - P_FLASH - 60) / 420);
-        const pw = 10 * px;
-        const ph = 12 * px;
-        const py = top - u * (mobile ? 46 : 70) - ph * Math.min(1, u * 3) + ph;
-        ctx.globalAlpha = 1 - smooth((t - P_CARD) / 300);
-        ctx.fillStyle = '#141414';
-        ctx.fillRect(Math.round(sx - pw / 2 - 2), Math.round(py - 2), pw + 4, ph + 4);
-        ctx.fillStyle = '#fbfaf7';
-        ctx.fillRect(Math.round(sx - pw / 2), Math.round(py), pw, ph);
-        ctx.fillStyle = '#3d3b38';
-        ctx.fillRect(Math.round(sx - pw / 2 + px), Math.round(py + px), pw - px * 2, ph - px * 4);
-        ctx.fillStyle = '#6aa7d8';
-        ctx.fillRect(Math.round(sx - pw / 2 + px), Math.round(py + px), pw - px * 2, Math.round((ph - px * 4) * 0.45));
-        ctx.globalAlpha = 1;
-      }
-    };
 
-    const drawBrackets = (kx: number, kTop: number, t: number) => {
-      if (t < 0 || t > P_CARD || reduce) return;
-      const spriteW = SPRITE_W * scale;
-      const spriteH = SPRITE_H * scale;
-      const z = 1.15 + 0.9 * (1 - smooth(t / P_FLASH));
-      const w = spriteW * z;
-      const h = spriteH * z;
-      const cx = kx;
-      const cy = kTop + spriteH / 2;
-      const len = Math.round(Math.min(w, h) * 0.28);
-      const th = mobile ? 2 : 3;
-      ctx.globalAlpha = t < P_FLASH ? 1 : 1 - (t - P_FLASH) / (P_CARD - P_FLASH);
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
-        const x = Math.round(cx + (sx * w) / 2);
-        const y = Math.round(cy + (sy * h) / 2);
-        ctx.fillStyle = '#141414';
-        ctx.fillRect(x - (sx > 0 ? len : 0) + 1, y - (sy > 0 ? th : 0) + 1, len, th);
-        ctx.fillRect(x - (sx > 0 ? th : 0) + 1, y - (sy > 0 ? len : 0) + 1, th, len);
-        ctx.fillStyle = '#fbfaf7';
-        ctx.fillRect(x - (sx > 0 ? len : 0), y - (sy > 0 ? th : 0), len, th);
-        ctx.fillRect(x - (sx > 0 ? th : 0), y - (sy > 0 ? len : 0), th, len);
-      });
-      if (t < P_FLASH && Math.floor(t / 120) % 2 === 0) {
-        ctx.fillStyle = '#b23a3a';
-        ctx.fillRect(Math.round(cx - w / 2 + th * 3), Math.round(cy - h / 2 + th * 3), th * 2, th * 2);
-      }
-      ctx.globalAlpha = 1;
-    };
-
-    const stageLight = (t: number) => (t < 0 ? 0 : smooth(t / S_ON) * (1 - smooth((t - S_OFF) / (S_END - S_OFF))));
+    const stageLight = (t: number) => (t < 0 ? 0 : smooth(t / S_ON));
 
     const drawStage = (sx: number, t: number) => {
       const L = stageLight(t);
@@ -1557,67 +1373,126 @@ export default function Interests() {
     };
 
 
-    const drawSlash = (kx: number, kTop: number, t: number) => {
-      const spriteW = SPRITE_W * scale;
-      const spriteH = SPRITE_H * scale;
-      const px = Math.max(3, Math.round(scale * 0.8));
-      const snap = (v: number) => Math.round(v / px) * px;
-      const cx = kx + spriteW * 0.4;
-      const cy = kTop + spriteH * 0.5;
-      const rx = spriteW * 3.1;
-      const ry = spriteH * 0.62;
-      const sw = clamp01(t / SWEEP_MS);
-      const fade = clamp01((t - SWEEP_MS - LINGER) / FADE_MS);
-      const a0 = -Math.PI * 0.85;
-      const a1 = Math.PI * 0.35;
-      const head = a0 + (a1 - a0) * (1 - (1 - sw) * (1 - sw));
-      const tail = fade > 0 ? head - 3 * (1 - fade) : Math.max(a0, head - 3);
-      const n = Math.ceil(((head - tail) * (rx + ry)) / px);
-      const arc = (dr: number, color: string, alpha: number, maxThick: number, lift: number) => {
-        ctx.fillStyle = color;
-        for (let i = 0; i <= n; i++) {
-          const w = i / Math.max(1, n);
-          const a = tail + (head - tail) * w;
-          const thick = Math.max(1, Math.round(maxThick * Math.pow(w, 0.7) * (0.35 + 0.65 * Math.sin(w * Math.PI * 0.95 + 0.1))));
-          ctx.globalAlpha = (0.12 + 0.88 * w) * (1 - fade) * alpha;
-          for (let r = 0; r < thick; r++) {
-            const d = dr - r * px;
-            ctx.fillRect(snap(cx + Math.cos(a) * (rx + d)), snap(cy + Math.sin(a) * (ry + d * 0.55)) + lift, px, px);
+    // effects are drawn at low resolution and scaled up with hard edges: chunky pixels, complete shapes
+    let pixC: HTMLCanvasElement | null = null;
+    let pixG: CanvasRenderingContext2D | null = null;
+    const pixelLayer = (paint: (g: CanvasRenderingContext2D, px: number) => void) => {
+      const px = mobile ? 3 : 4;
+      const w = Math.ceil(W / px) + 2;
+      const h = Math.ceil(H / px) + 2;
+      if (!pixC) {
+        pixC = document.createElement('canvas');
+        pixG = pixC.getContext('2d');
+      }
+      if (!pixG) return;
+      if (pixC.width !== w || pixC.height !== h) {
+        pixC.width = w;
+        pixC.height = h;
+      }
+      pixG.setTransform(1, 0, 0, 1, 0, 0);
+      pixG.clearRect(0, 0, w, h);
+      pixG.setTransform(1 / px, 0, 0, 1 / px, 0, 0);
+      paint(pixG, px);
+      const smoothing = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(pixC, 0, 0, w, h, 0, 0, w * px, h * px);
+      ctx.imageSmoothingEnabled = smoothing;
+    };
+
+    // a big crescent swing: afterimages, glowing edge, bright core, a speed burst and flying sparks
+    const drawArcSlash = (cx: number, cy: number, rx: number, ry: number, t: number, a0: number, a1: number, width: number, gold: boolean) => {
+      if (t < 0 || reduce) return;
+      const SWEEP = 110;
+      const HOLD = 230;
+      const FADE = 320;
+      const sweep = clamp01(t / SWEEP);
+      const fade = clamp01((t - SWEEP - HOLD) / FADE);
+      if (fade >= 1) return;
+      const dirA = Math.sign(a1 - a0) || 1;
+      const head = a0 + (a1 - a0) * (1 - (1 - sweep) * (1 - sweep));
+      const span = (a1 - a0) * 0.92;
+      const tail = fade > 0 ? head - span * (1 - fade) : head - span * sweep;
+      if (Math.abs(head - tail) < 0.02) return;
+      const k = ry / rx;
+      const pt = (a: number, d: number) => [cx + Math.cos(a) * (rx + d), cy + Math.sin(a) * (ry + d * k)] as const;
+      const edge = gold ? '#f2c94c' : '#8fd3ff';
+      const deep = gold ? '#e0703a' : '#3f7fd9';
+      pixelLayer((g, px) => {
+        const shape = (hd: number, tl: number, w: number) => {
+          const N = 40;
+          g.beginPath();
+          for (let i = 0; i <= N; i++) {
+            const u = i / N;
+            const a = tl + (hd - tl) * u;
+            const th = w * Math.pow(u, 0.55) * Math.sin(Math.PI * (0.04 + 0.92 * u));
+            const [x, y] = pt(a, th / 2);
+            if (i === 0) g.moveTo(x, y);
+            else g.lineTo(x, y);
+          }
+          for (let i = N; i >= 0; i--) {
+            const u = i / N;
+            const a = tl + (hd - tl) * u;
+            const th = w * Math.pow(u, 0.55) * Math.sin(Math.PI * (0.04 + 0.92 * u));
+            const [x, y] = pt(a, -th / 2);
+            g.lineTo(x, y);
+          }
+          g.closePath();
+        };
+        const base = 1 - fade;
+        // afterimages trailing the blade
+        [[0.5, 0.18], [0.25, 0.32]].forEach(([lag, a]) => {
+          g.globalAlpha = base * a;
+          g.fillStyle = deep;
+          shape(head - dirA * lag, tail - dirA * lag * 0.6, width * 1.1);
+          g.fill();
+        });
+        g.globalAlpha = base;
+        g.shadowColor = edge;
+        g.shadowBlur = touch ? 0 : (width * 1.4) / px;
+        g.fillStyle = edge;
+        shape(head, tail, width * 1.7);
+        g.globalAlpha = base * 0.55;
+        g.fill();
+        g.shadowBlur = 0;
+        g.globalAlpha = base;
+        g.fillStyle = edge;
+        shape(head, tail, width);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        shape(head, tail, width * 0.45);
+        g.fill();
+        // speed burst as the swing starts
+        if (t < 170) {
+          const u = t / 170;
+          g.globalAlpha = 1 - u;
+          g.fillStyle = '#ffffff';
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * Math.PI * 2 + 0.2;
+            const r0 = rx * (0.35 + u * 0.5);
+            const len = rx * (0.35 + (i % 3) * 0.12);
+            for (let d = 0; d < len; d += px) g.fillRect(cx + Math.cos(a) * (r0 + d), cy + Math.sin(a) * (r0 + d) * k, px, px);
           }
         }
-      };
-      arc(px * 3, '#9fd8ff', 0.28, 11, px);
-      arc(px * 0.7, '#141414', 0.45, 9, px * 0.7);
-      arc(0, '#9fd8ff', 0.95, 9, 0);
-      arc(0, '#fbfaf7', 1, 6, -px);
-      arc(-px * 5, '#fbfaf7', 0.45, 3, 0);
-      ctx.globalAlpha = 1;
-
-      if (t > SWEEP_MS * 0.6 && fade < 1 && !reduce) {
-        const life = clamp01((t - SWEEP_MS * 0.6) / (LINGER + FADE_MS));
-        for (let i = 0; i < 14; i++) {
-          const a = a0 + (a1 - a0) * ((i + 0.5) / 14);
-          const out = (mobile ? 18 : 34) * life * (0.6 + ((i * 7) % 5) / 6);
-          const x = cx + Math.cos(a) * (rx + out);
-          const y = cy + Math.sin(a) * (ry + out * 0.5) + life * life * 30;
-          ctx.globalAlpha = (1 - life) * 0.9;
-          ctx.fillStyle = i % 3 ? '#fbfaf7' : '#9fd8ff';
-          ctx.fillRect(snap(x), snap(y), px, px);
+        // sparks thrown off the leading edge
+        for (let i = 0; i < 16; i++) {
+          const life = clamp01((t - i * 10) / (HOLD + FADE));
+          if (life <= 0 || life >= 1) continue;
+          const a = tail + (head - tail) * (0.5 + (i % 6) * 0.08);
+          const [x, y] = pt(a, width * (0.4 + life * (1.6 + (i % 3) * 0.6)));
+          g.globalAlpha = (1 - life) * base;
+          g.fillStyle = i % 3 ? '#ffffff' : edge;
+          const sz = px * (i % 4 === 0 ? 2 : 1);
+          g.fillRect(x, y + life * life * 40, sz, sz);
         }
-        ctx.globalAlpha = 1;
-      }
+        g.globalAlpha = 1;
+      });
+    };
 
-      if (fade < 1) {
-        const len = Math.round(spriteW * 0.85);
-        const bx = Math.round(kx + spriteW * 0.32);
-        const by = Math.round(kTop + 10 * scale);
-        ctx.fillStyle = '#141414';
-        ctx.fillRect(bx - 1, by - 1, len + 2, scale + 2);
-        ctx.fillStyle = '#fbfaf7';
-        ctx.fillRect(bx, by, len, scale);
-        ctx.fillStyle = '#8b867d';
-        ctx.fillRect(bx - scale, by - scale, scale, scale * 3);
-      }
+    // ground slash: a wide, low sweep in front of the knight
+    const drawSlash = (kx: number, kTop: number, t: number) => {
+      const sw = spriteW();
+      const sh = spriteH();
+      drawArcSlash(kx + sw * 0.6, kTop + sh * 0.5, sw * 2.9, sh * 0.85, t, -Math.PI * 0.85, Math.PI * 0.45, sw * 0.72, false);
     };
 
     const drawGlint = (x: number, y: number, u: number) => {
@@ -1640,41 +1515,6 @@ export default function Interests() {
         ctx.fillRect(Math.round(x), y, Math.round(len), i % 2 ? 2 : 3);
       }
       ctx.globalAlpha = 1;
-    };
-
-    let camNow = 0;
-    const drawImpact = (sx: number, slimeTop: number, t: number) => {
-      const gw = SLIME_IDLE[0].length * slimePx;
-      const gh = SLIME_IDLE.length * slimePx;
-      const cy = slimeTop + gh / 2;
-      if (t < 60) {
-        ctx.fillStyle = 'rgba(20,20,20,0.9)';
-        ctx.fillRect(-20, -20, W + 40, H + 40);
-        drawGrid(ctx, SLIME_SQUASH, { O: '#fbfaf7', G: '#fbfaf7', H: '#fbfaf7', D: '#fbfaf7', K: '#141414' }, sx - gw / 2, slimeTop, slimePx);
-        const bb = batAt(HIT + t, camNow, 0);
-        drawGrid(ctx, BAT_DOWN, { O: '#fbfaf7', W: '#fbfaf7', B: '#fbfaf7', E: '#141414', F: '#141414' }, bb.x - camNow - (BAT_UP[0].length * batPx()) / 2, bb.top, batPx());
-        ctx.fillStyle = '#fbfaf7';
-        const span = Math.min(W * 0.45, 520);
-        for (let i = -span; i < span; i += 4) ctx.fillRect(Math.round(sx + i), Math.round(cy - i * 0.12), 4, i > -span * 0.6 && i < span * 0.6 ? 4 : 2);
-      } else if (t < 140) {
-        ctx.fillStyle = '#fbfaf7';
-        ctx.globalAlpha = 0.75 * (1 - (t - 60) / 80);
-        ctx.fillRect(-20, -20, W + 40, H + 40);
-        ctx.globalAlpha = 1;
-      }
-      if (t < 300) {
-        const u = t / 300;
-        ctx.fillStyle = '#fbfaf7';
-        ctx.globalAlpha = 1 - u;
-        const px = mobile ? 3 : 4;
-        for (let i = 0; i < 14; i++) {
-          const a = (i / 14) * Math.PI * 2 + 0.2;
-          const r0 = (mobile ? 30 : 46) + u * (mobile ? 40 : 70);
-          const r1 = r0 + (mobile ? 30 : 56) * (1 - u) + 8;
-          for (let r = r0; r < r1; r += px) ctx.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * 0.75), px, px);
-        }
-        ctx.globalAlpha = 1;
-      }
     };
 
     const drawFireworks = (t: number) => {
@@ -1786,104 +1626,517 @@ export default function Interests() {
       }
     };
 
-    const draw = (y: number, run: number, g: number) => {
-      partying = false;
-      const rectTop = top - y;
-      const onScreen = !(rectTop > viewport.h || rectTop + height < 0);
-      css(canvas, 'display', onScreen ? 'block' : 'none');
-      if (!onScreen) return;
-      const e = clamp01((run - runLen) / endLen);
-      const holds = [{ c: blocks[MUSIC] - charX, len: stageHold }, { c: camAtk, len: holdLen }];
-      let cam = 0;
-      let rem = run;
-      let mapped = false;
-      for (const hd of holds) {
-        const seg = (hd.c - cam) * 1.1;
-        if (rem < seg) { cam += rem / 1.1; mapped = true; break; }
-        rem -= seg;
-        cam = hd.c;
-        if (rem < hd.len) { mapped = true; break; }
-        rem -= hd.len;
+    const drawCell = (x: number, y: number, s: number, color: string) => {
+      const p = Math.max(1, Math.round(s / 24));
+      const studs = Math.max(2, Math.round(s / (8 * p)));
+      const pitch = s / studs;
+      const X = Math.round(x);
+      const Y = Math.round(y);
+      for (let k = 0; k < studs; k++) drawStud(X + (k + 0.5) * pitch, Y, color, p);
+      ctx.fillStyle = shade(color, 0.5);
+      ctx.fillRect(X - 1, Y - 1, s + 2, s + 2);
+      ctx.fillStyle = color;
+      ctx.fillRect(X, Y, s, s);
+      ctx.fillStyle = shade(color, 1.2);
+      ctx.fillRect(X, Y, s, p);
+      ctx.fillRect(X, Y, p, s);
+      ctx.fillStyle = shade(color, 0.78);
+      ctx.fillRect(X, Y + s - p, s, p);
+      ctx.fillRect(X + s - p, Y, p, s);
+      ctx.fillStyle = shade(color, 0.62);
+      ctx.fillRect(X + p, Y + Math.round(s / 2), s - p * 2, 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.fillRect(X + p * 2, Y + p * 2, Math.round(s * 0.3), 1);
+    };
+
+    // the stair and launch columns, built from Lego once the pile is done
+    const drawLegoColumns = (cam: number, buildT: number) => {
+      if (buildT < L_DONE) return;
+      const drop = mobile ? 220 : 340;
+      columns.forEach((c, k) => {
+        const t0 = L_DONE + k * COL_STEP;
+        if (buildT < t0) return;
+        const sx = c.x - cam;
+        if (sx > W + step || sx < -step * 2) return;
+        const u = reduce ? 1 : clamp01((buildT - t0) / COL_FALL);
+        const off = -(1 - u) * (1 - u) * drop;
+        for (let y = groundY - step; y >= groundY - c.h - 0.5; y -= step) drawCell(sx, y + off, step, LEGO_GREEN);
+        if (u >= 1 && buildT - t0 < COL_FALL + 220 && !reduce) drawDust(sx + step / 2, buildT - t0 - COL_FALL);
+      });
+    };
+
+    // map with the route, then a results panel: "found where to go"
+    const drawMap = (x: number, y: number, w: number, h: number, t: number, lp: number) => {
+      ctx.fillStyle = '#d7e8b4';
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#9cc77a';
+      for (let i = 0; i < 6; i++) ctx.fillRect(x + ((i * 37) % Math.max(1, w - lp * 3)), y + ((i * 23) % Math.max(1, h - lp * 2)), lp * 3, lp * 2);
+      ctx.fillStyle = '#7cb8ee';
+      ctx.fillRect(x, y + Math.round(h * 0.55), Math.round(w * 0.3), lp);
+      const mapW = w * 0.56;
+      const n = 12;
+      const shown = Math.min(n, Math.floor((t - PC_FLASH - 160) / 40));
+      ctx.fillStyle = '#d64545';
+      for (let i = 0; i < shown; i++) {
+        const u = i / (n - 1);
+        const px = x + lp * 2 + u * (mapW - lp * 5);
+        const py = y + h - lp * 3 - u * (h - lp * 6) + Math.sin(u * 9) * lp * 1.5;
+        if (i % 2 === 0) ctx.fillRect(Math.round(px), Math.round(py), lp, lp);
       }
-      if (!mapped) cam = Math.min(camEnd, cam + rem / 1.1);
-      const charWX = cam + charX;
-      const now = performance.now();
-      const moving = now - lastScroll < 150;
-      if (e > 0) { if (Number.isNaN(t0)) t0 = now; } else t0 = NaN;
-      const playing = !Number.isNaN(t0);
-      const el = !playing ? -1 : reduce ? T_LOOP + HOP + REST / 2 : now - t0;
-      if (charWX >= atkX - 0.5) {
-        if (Number.isNaN(slashT0)) {
-          slashT0 = now;
-          if (!touch && !reduce && !locked) {
-            locked = true;
-            pauseScroll(true);
-            lockTimer = window.setTimeout(() => { locked = false; pauseScroll(false); }, LOCK_MS);
-          }
+      const ex = Math.round(x + mapW - lp * 3);
+      const ey = Math.round(y + lp * 2);
+      if (shown >= n) {
+        // destination pin
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(ex - 1, ey - 1, lp * 2 + 2, lp * 2 + 2);
+        ctx.fillStyle = '#e23b3b';
+        ctx.fillRect(ex, ey, lp * 2, lp * 2);
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(ex + Math.round(lp / 2), ey + lp * 2, lp, lp);
+      }
+      if (Math.floor(t / 240) % 2 === 0) {
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(x + lp * 2, y + h - lp * 3, lp, lp);
+      }
+      // results list slides in once the route is drawn
+      const rt = t - PC_FLASH - 160 - n * 40;
+      if (rt < 0) return;
+      const pw = Math.round(w * 0.42);
+      const slide = reduce ? 1 : smooth(rt / 220);
+      const px0 = Math.round(x + w - pw * slide);
+      ctx.fillStyle = '#fbfaf7';
+      ctx.fillRect(px0, y, pw, h);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(px0, y, 1, h);
+      const rowH = Math.max(lp * 3, Math.floor((h - lp * 2) / 3));
+      for (let r = 0; r < 3; r++) {
+        const ry = y + lp + r * rowH;
+        const best = r === 0;
+        if (best) {
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(px0 + lp, ry, pw - lp * 2, rowH - lp);
+          ctx.fillStyle = '#e9fbe9';
+          ctx.fillRect(px0 + lp + 1, ry + 1, pw - lp * 2 - 2, rowH - lp - 2);
         }
-      } else if (charWX < atkX - 30) slashT0 = NaN;
-      const sinceAtk = Number.isNaN(slashT0) ? -1 : now - slashT0;
-      const fightT = sinceAtk < 0 ? -1 : reduce ? FIGHT_END : sinceAtk;
-      const anime = !reduce && sinceAtk >= 0;
-      const sinceHit = anime ? sinceAtk - HIT : -1;
+        ctx.fillStyle = best ? '#e23b3b' : '#b5b0a8';
+        ctx.fillRect(px0 + lp * 2, ry + lp, lp, lp);
+        ctx.fillStyle = best ? '#141414' : '#8b8577';
+        ctx.fillRect(px0 + lp * 4, ry + lp, Math.round(pw * 0.5), Math.max(1, Math.round(lp / 2)));
+        ctx.fillStyle = '#b5b0a8';
+        ctx.fillRect(px0 + lp * 4, ry + lp * 2, Math.round(pw * 0.32), Math.max(1, Math.round(lp / 2)));
+        if (best && Math.floor(rt / 300) % 2 === 0) {
+          ctx.fillStyle = '#2f9e55';
+          ctx.fillRect(px0 + pw - lp * 3, ry + lp * 2, lp, lp);
+          ctx.fillRect(px0 + pw - lp * 2, ry + lp, lp, lp);
+          ctx.fillRect(px0 + pw - lp * 4, ry + lp + Math.round(lp / 2), lp, lp);
+        }
+      }
+    };
+
+    const bubble = (cx: number, top: number, grid: string[], color: string, px: number) => {
+      const gw = grid[0].length * px;
+      const gh = grid.length * px;
+      const x = Math.round(cx - gw / 2);
+      const y = Math.round(top - gh);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(x - px * 2, y - px * 2, gw + px * 4, gh + px * 4);
+      ctx.fillStyle = '#fbfaf7';
+      ctx.fillRect(x - px, y - px, gw + px * 2, gh + px * 2);
+      ctx.fillRect(Math.round(cx - px / 2), y + gh + px, px, px * 2);
+      drawGrid(ctx, grid, { X: color }, x, y, px);
+    };
+
+    const drawHorse = (cx: number, base: number, frameB: boolean, face: number) => {
+      const p = mobile ? 3 : 5;
+      const gw = HORSE_A[0].length * p;
+      const gh = HORSE_A.length * p;
+      ctx.save();
+      ctx.translate(Math.round(cx), 0);
+      ctx.scale(face, 1);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(Math.round(-gw * 0.35), groundY - 2, Math.round(gw * 0.6), 4);
+      drawGrid(ctx, frameB ? HORSE_B : HORSE_A, HORSE_PAL, -gw / 2, base - gh, p);
+      ctx.restore();
+    };
+
+    const drawBulb = (cx: number, top: number, t: number, now: number) => {
+      if (t < 0 || t > BUILD0 - BULB0 + 500) return;
+      const p = mobile ? 3 : 4;
+      const pop = reduce ? 1 : Math.min(1, t / 140);
+      const fade = 1 - clamp01((t - (BUILD0 - BULB0 + 200)) / 300);
+      const gw = BULB[0].length * p;
+      const gh = BULB.length * p;
+      const y = top - gh - p * 3 - (1 - pop) * 12;
+      ctx.globalAlpha = fade;
+      const glow = reduce ? 1 : 0.6 + 0.4 * Math.sin(now / 90);
+      ctx.fillStyle = '#ffe066';
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const r0 = gw * 0.75;
+        const r1 = r0 + p * 3 * glow;
+        for (let r = r0; r < r1; r += p) ctx.fillRect(Math.round(cx + Math.cos(a) * r - p / 2), Math.round(y + gh * 0.4 + Math.sin(a) * r - p / 2), p, p);
+      }
+      drawGrid(ctx, BULB, BULB_PAL, cx - gw / 2, y, p);
+      ctx.globalAlpha = 1;
+    };
+
+    const dragonDims = () => {
+      const p = dragonPx();
+      return { p, bw: DRAGON[0].length * p, bh: DRAGON.length * p };
+    };
+
+    const dragonAt = (t: number, cam: number, now: number) => {
+      const { p, bw, bh } = dragonDims();
+      const landTop = groundY - bh;
+      if (t < D_LAND) {
+        const u = t / D_LAND;
+        const e = 1 - (1 - u) * (1 - u);
+        const sx = cam + W + bw;
+        return { x: sx + (lootX - sx) * e, top: -bh + (landTop + bh) * e, fly: true };
+      }
+      let top = landTop;
+      let x = lootX;
+      const rear = (a: number, b: number) => (t >= a && t < b ? Math.sin(((t - a) / (b - a)) * Math.PI) * p * 2 : 0);
+      top -= rear(D_FIRE1 - 250, D_FIRE1E) + rear(D_FIRE2 - 250, D_FIRE2E);
+      const recoil = (h: number) => (t >= h && t < h + 300 ? Math.sin(((t - h) / 300) * Math.PI) * p * 5 : 0);
+      x += recoil(D_SLASH1 + 80) + recoil(D_SLASH2 + 80) + recoil(D_KILL) * 1.8;
+      if (t >= D_KILL && t < D_DIE && !reduce) x += (Math.random() * 2 - 1) * p * 0.6;
+      if (t < D_FIRE1 - 250 && !reduce) top -= Math.abs(Math.sin(now / 260)) * p * 0.5;
+      return { x, top, fly: false };
+    };
+
+    const drawDragon = (t: number, cam: number, now: number) => {
+      if (t < 0 || t > D_GONE) return null;
+      const { p, bw, bh } = dragonDims();
+      const d = dragonAt(t, cam, now);
+      const sx = d.x - cam - bw / 2;
+      const dying = t >= D_DIE;
+      const alpha = dying ? 1 - clamp01((t - D_DIE) / (D_GONE - D_DIE - 200)) : 1;
+      if (alpha <= 0) return null;
+      const lift = clamp01((groundY - (d.top + bh)) / (H * 0.6));
+      ctx.fillStyle = `rgba(0,0,0,${(0.3 * (1 - lift) * alpha).toFixed(3)})`;
+      const shw = bw * (0.75 - lift * 0.3);
+      ctx.fillRect(Math.round(d.x - cam - shw / 2), groundY - 3, Math.round(shw), 6);
+      const hit = (h: number) => t >= h && t < h + 140;
+      const white = hit(D_SLASH1 + 60) || hit(D_SLASH2 + 60) || (t >= D_KILL && Math.floor(t / 50) % 2 === 0);
+      const pal = white ? DRAGON_HIT : DRAGON_PAL;
+      const up = Math.floor(now / (d.fly ? 85 : 220)) % 2 === 0;
+      ctx.globalAlpha = alpha;
+      drawGrid(ctx, DRAGON, pal, sx, d.top, p);
+      if (up) drawGrid(ctx, WING_UP, pal, sx + 11 * p, d.top - 3 * p, p);
+      else drawGrid(ctx, WING_DOWN, pal, sx + 11 * p, d.top + 4 * p, p);
+      ctx.globalAlpha = 1;
+      return { mx: sx + p, my: d.top + 4.5 * p, cx: d.x - cam, cy: d.top + bh * 0.5, left: sx };
+    };
+
+    const drawFire = (mx: number, my: number, tx: number, ty: number, t: number, f0: number, f1: number) => {
+      if (t < f0 || t > f1 + 420 || reduce) return;
+      const px = mobile ? 5 : 8;
+      const n = 34;
+      const emitEnd = f1 - 80;
+      for (let i = 0; i < n; i++) {
+        const born = f0 + (i / n) * (emitEnd - f0);
+        const life = (t - born) / 400;
+        if (life < 0 || life > 1) continue;
+        const x = mx + (tx - mx) * life + Math.sin(i * 2.3 + life * 6) * px;
+        const y = my + (ty - my) * life + Math.cos(i * 1.7 + life * 5) * px * 1.6 * life;
+        const s = Math.round(px * (0.8 + life * 2.2));
+        ctx.globalAlpha = life < 0.7 ? 1 : 1 - (life - 0.7) / 0.3;
+        ctx.fillStyle = life < 0.2 ? '#fff3b0' : life < 0.45 ? '#f9c74f' : life < 0.75 ? '#f3722c' : '#8a8580';
+        ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    // flames licking up the knight after a fire hit
+    const drawBurn = (kx: number, kTop: number, t: number, now: number) => {
+      if (t < 0 || t > 900 || reduce) return;
+      const sw = spriteW();
+      const sh = spriteH();
+      const px = mobile ? 3 : 4;
+      const k = 1 - clamp01((t - 550) / 350);
+      for (let i = 0; i < 14; i++) {
+        const u = ((now / 380 + i * 0.137) % 1);
+        const x = kx + (((i * 37) % 11) / 11 - 0.5) * sw * 0.9 + Math.sin(now / 90 + i) * px;
+        const y = kTop + sh * (0.95 - u * 0.9);
+        ctx.globalAlpha = (1 - u) * k;
+        ctx.fillStyle = u < 0.3 ? '#fff3b0' : u < 0.6 ? '#f9c74f' : '#f3722c';
+        const s = Math.round(px * (1.6 - u));
+        ctx.fillRect(Math.round(x), Math.round(y), s, s);
+      }
+      if (t > 300) {
+        for (let i = 0; i < 5; i++) {
+          const u = ((t - 300 + i * 160) % 800) / 800;
+          ctx.globalAlpha = (1 - u) * 0.5;
+          ctx.fillStyle = '#8a8580';
+          ctx.fillRect(Math.round(kx + (i - 2) * px * 2), Math.round(kTop - u * sh * 0.6), px * 2, px * 2);
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const drawBurst = (cx: number, cy: number, t: number) => {
+      if (t < 0 || t > 700 || reduce) return;
+      const u = t / 700;
+      const { p } = dragonDims();
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * Math.PI * 2 + (i % 3) * 0.2;
+        const sp = (mobile ? 120 : 220) * (0.5 + ((i * 37) % 10) / 18);
+        const x = cx + Math.cos(a) * sp * u;
+        const y = cy + Math.sin(a) * sp * u * 0.85 + 320 * u * u;
+        if (y > groundY) continue;
+        ctx.globalAlpha = 1 - u * 0.9;
+        ctx.fillStyle = i % 5 === 0 ? '#fbfaf7' : i % 3 === 0 ? '#f2b84c' : i % 2 ? '#c43c2c' : '#e0703a';
+        const s = Math.round(p * (i % 4 === 0 ? 1.4 : 0.9));
+        ctx.fillRect(Math.round(x), Math.round(y), s, s);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const drawLootChest = (t: number, cam: number) => {
+      if (t < CH_DROP0) return;
+      const cw = CHEST_SHUT[0].length * slimePx;
+      const ch = chestH();
+      const sx = lootX - cam;
+      const startTop = groundY - dragonDims().bh * 0.6;
+      const restTop = groundY - ch;
+      let top = restTop;
+      if (t < CH_DROP1) {
+        const u = (t - CH_DROP0) / (CH_DROP1 - CH_DROP0);
+        top = startTop + (restTop - startTop) * u * u;
+      } else if (t < CH_DROP1 + 140) {
+        top = restTop - Math.sin(((t - CH_DROP1) / 140) * Math.PI) * (mobile ? 8 : 14);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(Math.round(sx - cw * 0.45), groundY - 2, Math.round(cw * 0.9), 4);
+      const opened = t >= CH_OPEN;
+      drawGrid(ctx, opened ? CHEST_OPEN : CHEST_SHUT, CHEST_PAL, sx - cw / 2, top, slimePx);
+      if (opened && t < CH_OPEN + 420 && !reduce) {
+        const v = (t - CH_OPEN) / 420;
+        ctx.globalAlpha = 1 - v;
+        drawDiamond(ctx, sx, restTop - 14 - v * 50, mobile ? 3 : 5, '#f2c94c');
+        ctx.globalAlpha = 1;
+      }
+    };
+
+    const nPx = () => (mobile ? 1 : 2);
+
+    const drawSun = (dusk: number, now: number) => {
+      if (dusk <= 0) return;
+      const r = mobile ? 26 : 42;
+      const cx = W * (mobile ? 0.22 : 0.24);
+      const cy = groundY - LH * 0.4 + (1 - dusk) * LH * 0.1 + (reduce ? 0 : Math.sin(now / 2000) * 2);
+      const px = mobile ? 3 : 4;
+      ctx.globalAlpha = smooth(dusk * 1.4);
+      for (let y = -r; y <= r; y += px) {
+        const half = Math.sqrt(Math.max(0, r * r - y * y));
+        ctx.fillStyle = y < -r * 0.35 ? '#ffd27a' : y < r * 0.2 ? '#ffae5c' : '#f2784b';
+        ctx.fillRect(Math.round((cx - half) / px) * px, Math.round((cy + y) / px) * px, Math.round((half * 2) / px) * px, px);
+      }
+      ctx.globalAlpha = 1;
+      return { cx, cy, r };
+    };
+
+    const drawViewfinder = (cx: number, cy: number, r: number, t: number) => {
+      if (t < PH_RAISE || t > PH_FLASH + 260 || reduce) return;
+      const z = 2.4 - 1.2 * smooth((t - PH_RAISE) / (PH_FLASH - PH_RAISE - 120));
+      const w = r * 2 * z;
+      const h = r * 1.6 * z;
+      const len = Math.round(Math.min(w, h) * 0.22);
+      const th = mobile ? 2 : 3;
+      ctx.globalAlpha = t < PH_FLASH ? smooth((t - PH_RAISE) / 160) : 1 - (t - PH_FLASH) / 260;
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
+        const x = Math.round(cx + (sx * w) / 2);
+        const y = Math.round(cy + (sy * h) / 2);
+        ctx.fillStyle = '#fbfaf7';
+        ctx.fillRect(x - (sx > 0 ? len : 0), y - (sy > 0 ? th : 0), len, th);
+        ctx.fillRect(x - (sx > 0 ? th : 0), y - (sy > 0 ? len : 0), th, len);
+      });
+      if (t < PH_FLASH && Math.floor(t / 120) % 2 === 0) {
+        ctx.fillStyle = '#e23b3b';
+        ctx.fillRect(Math.round(cx - w / 2 + th * 3), Math.round(cy - h / 2 + th * 3), th * 2, th * 2);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const drawSoot = (x0: number, top: number) => {
+      SOOT.forEach(([c, r, k]) => {
+        ctx.fillStyle = k ? '#5a2e1c' : '#3a3632';
+        ctx.fillRect(Math.round(x0 + c * scale), Math.round(top + r * scale), scale, scale);
+      });
+    };
+
+    const drawWisps = (kx: number, kTop: number, now: number) => {
+      if (reduce) return;
+      const px = mobile ? 2 : 3;
+      for (let i = 0; i < 3; i++) {
+        const u = ((now / 900 + i / 3) % 1);
+        ctx.globalAlpha = (1 - u) * 0.55;
+        ctx.fillStyle = '#8a8580';
+        ctx.fillRect(Math.round(kx - spriteW() * 0.2 + i * px * 3 + Math.sin(u * 6 + i) * px), Math.round(kTop - u * spriteH() * 0.5), px * 2, px * 2);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    // viola tucked under the chin, bow sawing across the strings
+    const drawViola = (sw: number, kTop: number) => {
+      const vp = Math.max(2, Math.round(scale * 0.55));
+      drawGrid(ctx, VIOLA, VIOLA_PAL, -sw / 2 - vp, kTop + 7.2 * scale, vp);
+    };
+
+    // the finisher: energy gathers along a glowing blade
+    const drawChargedSword = (sw: number, kTop: number, c: number, now: number) => {
+      const hx = sw * 0.25;
+      const hy = kTop + spriteH() * 0.55;
+      const len = sw * (0.8 + c * 0.5);
+      const pulse = reduce ? 1 : 0.6 + 0.4 * Math.sin(now / 50);
+      ctx.fillStyle = `rgba(255,236,150,${(0.35 * c * pulse).toFixed(3)})`;
+      ctx.fillRect(Math.round(hx - scale), Math.round(hy - scale * 2), Math.round(len + scale * 3), scale * 5);
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(Math.round(hx) - 1, Math.round(hy) - 1, Math.round(len) + 2, scale + 2);
+      ctx.fillStyle = c > 0.6 && Math.floor(now / 60) % 2 ? '#fff6c9' : '#fbfaf7';
+      ctx.fillRect(Math.round(hx), Math.round(hy), Math.round(len), scale);
+      ctx.fillStyle = '#8b867d';
+      ctx.fillRect(Math.round(hx - scale), Math.round(hy - scale), scale, scale * 3);
+      if (reduce) return;
+      const tipX = hx + len;
+      const tipY = hy + scale / 2;
+      for (let i = 0; i < 16; i++) {
+        const u = (now / 520 + i / 16) % 1;
+        const a = i * 2.39;
+        const r = (1 - u) * sw * 2.4;
+        ctx.globalAlpha = c * u;
+        ctx.fillStyle = i % 3 ? '#f2c94c' : '#fbfaf7';
+        ctx.fillRect(Math.round(tipX + Math.cos(a) * r), Math.round(tipY + Math.sin(a) * r * 0.8), scale, scale);
+      }
+      ctx.globalAlpha = c * pulse;
+      const g = Math.round(scale * (1 + c * 3));
+      ctx.fillStyle = '#fff6c9';
+      ctx.fillRect(Math.round(tipX - g / 2), Math.round(tipY - g / 2), g, g);
+      ctx.globalAlpha = 1;
+    };
+
+    // a big crescent sword arc (jump slash and the final blow)
+    const drawCrescent = (cx: number, cy: number, rx: number, ry: number, t: number, a0: number, a1: number, thickMax: number, gold: boolean) => {
+      drawArcSlash(cx, cy, rx, ry, t, a0, a1, spriteW() * 0.05 * thickMax, gold);
+    };
+
+    // a hit burst: flash, expanding ring, rays (drawn chunky like the swings)
+    const drawImpactStar = (x: number, y: number, t: number, size: number) => {
+      if (t < 0 || t > 380 || reduce) return;
+      const u = t / 380;
+      const e = 1 - (1 - u) * (1 - u);
+      pixelLayer((g, px) => {
+        g.shadowColor = '#fff3b0';
+        g.shadowBlur = touch ? 0 : (size * 0.4) / px;
+        if (u < 0.3) {
+          g.globalAlpha = 1 - u / 0.3;
+          g.fillStyle = '#ffffff';
+          g.beginPath();
+          g.arc(x, y, size * (0.26 + u * 0.7), 0, Math.PI * 2);
+          g.fill();
+        }
+        g.globalAlpha = 1 - u;
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = Math.max(px, size * 0.08 * (1 - u));
+        g.beginPath();
+        g.ellipse(x, y, size * (0.3 + e * 1.0), size * (0.24 + e * 0.8), 0, 0, Math.PI * 2);
+        g.stroke();
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2 + 0.15;
+          const r0 = size * (0.25 + e * 0.6);
+          const r1 = size * (0.6 + e * 1.3) * (i % 2 ? 0.65 : 1);
+          g.strokeStyle = i % 2 ? '#f2c94c' : '#ffffff';
+          g.lineWidth = Math.max(px, size * (i % 2 ? 0.05 : 0.08) * (1 - u));
+          g.beginPath();
+          g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.8);
+          g.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1 * 0.8);
+          g.stroke();
+        }
+        g.globalAlpha = 1;
+      });
+    };
+
+    const tOf = (t0: number, now: number, done: number) => (Number.isNaN(t0) ? -1 : reduce ? done : now - t0);
+    const legoDone = () => BUILD0 + L_DONE + columns.length * COL_STEP + COL_FALL;
+    const top3 = () => STEPS * step;
+    const atkWorld = () => lootX - dragonDims().bw / 2 - spriteW() * 0.55;
+
+    const floorH = (x: number, built: boolean) => {
+      if (built) for (const c of columns) if (x >= c.x && x < c.x + step) return c.h;
+      if (x > pitA && x < pitB) return -Infinity;
+      return 0;
+    };
+
+    const draw = (now: number) => {
+      const g = Number.isNaN(gateT0) ? 0 : reduce ? 1 : clamp01((now - gateT0) / 1500);
+      const dragNow = Number.isNaN(beat.dragon) ? -1 : now - beat.dragon;
+      const duel = dragNow >= 0 && !dragDone && !reduce;
+      const camGoal = Math.max(0, Math.min(camEnd, duel ? (dragX + lootX) / 2 - W * 0.5 : heroX - charX));
+      camS = Number.isNaN(camS) || reduce ? camGoal : camS + (camGoal - camS) * 0.16;
+      if (Math.abs(camGoal - camS) < 0.3) camS = camGoal;
+      const cam = camS;
+      const sw = spriteW();
+      const sh = spriteH();
+      gateRef.current?.update(g, heroX - cam, groundY - sh * 0.9);
+
+      const ending = !Number.isNaN(endT0);
+      const el = ending ? now - endT0 : -1;
+      let oldEl = -1;
+      let photoT = -1;
+      if (ending) {
+        if (el < T_ZOOM && !reduce) oldEl = el;
+        else if (Number.isNaN(contT0)) { oldEl = T_ZOOM; photoT = reduce ? PH_CARD + 300 : el - T_ZOOM; }
+        else { oldEl = reduce ? T_LOOP + HOP + REST / 2 : T_ZOOM + (now - contT0); photoT = 1e6; }
+      }
+      const photoPhase = ending && Number.isNaN(contT0) && oldEl >= T_ZOOM;
+      if (photoPhase && photoT > PH_AUTO) contT0 = now;
+      // "Let's talk": bring in the footer and settle on the same framing as the live site
+      if (ending && !Number.isNaN(contT0) && !endShown) {
+        showFooter(true);
+        glideTo(top + footH);
+      }
+
+      const legoT = tOf(beat.lego, now, legoDone() + 1);
+      const buildT = legoT - BUILD0;
+      const pcT = tOf(beat.pc, now, PC_END + 400);
+      const lostT = tOf(beat.music, now, LOST_MS + S_CARD + 300);
+      const stageT = lostT < 0 ? -1 : lostT - LOST_MS;
+      const dragT = tOf(beat.dragon, now, D_END + 1);
+      const noodT = tOf(beat.noodles, now, NOOD_END + 1);
+      const fallT = Number.isNaN(fallT0) ? -1 : now - fallT0;
+
       let shakeX = 0;
       let shakeY = 0;
-      const sinceClash = anime ? sinceAtk - CLASH : -1;
-      if (sinceClash >= 0 && sinceClash < 180) {
-        const amp = (1 - sinceClash / 180) * (mobile ? 3 : 5);
-        shakeX = Math.round((Math.random() * 2 - 1) * amp);
-        shakeY = Math.round((Math.random() * 2 - 1) * amp * 0.6);
+      const jolt = (since: number, len: number, amp: number) => {
+        if (since < 0 || since >= len || reduce) return;
+        const a = (1 - since / len) * amp;
+        shakeX += Math.round((Math.random() * 2 - 1) * a);
+        shakeY += Math.round((Math.random() * 2 - 1) * a * 0.6);
+      };
+      if (dragT >= 0 && dragT < D_END) {
+        const m = mobile ? 0.6 : 1;
+        jolt(dragT - D_LAND, 220, 7 * m);
+        jolt(dragT - D_BURN1, 260, 6 * m);
+        jolt(dragT - D_SLASH1 - 60, 140, 4 * m);
+        jolt(dragT - D_SLASH2 - 60, 140, 4 * m);
+        jolt(dragT - D_BURN2, 260, 7 * m);
+        jolt(dragT - D_KILL, 380, 11 * m);
       }
-      if (sinceHit >= 0 && sinceHit < SHAKE) {
-        const amp = (1 - sinceHit / SHAKE) * (mobile ? 5 : 9);
-        shakeX = Math.round((Math.random() * 2 - 1) * amp);
-        shakeY = Math.round((Math.random() * 2 - 1) * amp * 0.6);
-      }
-      if (sinceHit >= STUN && sinceHit < STUN + 160) {
-        const amp = (1 - (sinceHit - STUN) / 160) * (mobile ? 3 : 5);
-        shakeX += Math.round((Math.random() * 2 - 1) * amp);
-        shakeY += Math.round((Math.random() * 2 - 1) * amp * 0.6);
-      }
-      const fightAnim = fightT >= 0 && fightT < FIGHT_END;
-      if (charWX >= blocks[PC] - camD) { if (Number.isNaN(pcT0)) pcT0 = now; } else pcT0 = NaN;
-      if (charWX >= blocks[NOODLES] - camD * 2.2) { if (Number.isNaN(noodT0)) noodT0 = now; } else noodT0 = NaN;
-      const noodT = Number.isNaN(noodT0) ? -1 : reduce ? N_END : now - noodT0;
-      if (charWX >= blocks[LEGO] - camD * 3) { if (Number.isNaN(legoT0)) legoT0 = now; } else legoT0 = NaN;
-      const legoT = Number.isNaN(legoT0) ? -1 : reduce ? L_END : now - legoT0;
-      const pcT = Number.isNaN(pcT0) ? -1 : reduce ? PC_END : now - pcT0;
-      if (charWX >= blocks[PHOTO] - camD) { if (Number.isNaN(photoT0)) photoT0 = now; } else photoT0 = NaN;
-      const photoT = Number.isNaN(photoT0) ? -1 : reduce ? P_END : now - photoT0;
-      if (charWX >= blocks[MUSIC] - 0.5) { if (Number.isNaN(stageT0)) stageT0 = now; } else stageT0 = NaN;
-      const stageT = Number.isNaN(stageT0) ? -1 : reduce ? S_CARD + 300 : now - stageT0;
-      const fallK = clamp01((g - 0.55) / 0.33);
-      if (fallK >= 1) { if (Number.isNaN(landT0)) landT0 = now; } else landT0 = NaN;
-      const landT = Number.isNaN(landT0) ? -1 : now - landT0;
-      const sideAnim = (noodT >= 0 && noodT < N_END) || (legoT >= 0 && legoT < L_END) || (pcT >= 0 && pcT < PC_END) || (photoT >= 0 && photoT < P_END) || (stageT >= 0 && stageT < S_END) || (landT >= 0 && landT < LAND_MS);
-      const animating = !reduce && (playing || fightAnim || sideAnim);
-      const key = `${run}|${g}|${moving}|${playing}`;
-      if (key === lastKey) {
-        if (!animating) return;
-        if (touch && now - lastPaint < 30) { partying = true; return; }
-      }
-      lastPaint = now;
-      lastKey = key;
-      partying = animating;
 
       ctx.setTransform(dpr, 0, 0, dpr, dpr * shakeX, dpr * shakeY);
-      const dusk = playing ? smooth((el - T_LEAP) / 1400) : 0;
+      const dusk = ending ? smooth((oldEl - T_LEAP) / 1400) : 0;
+      const grad = ctx.createLinearGradient(0, 0, 0, groundY);
       if (dusk > 0) {
-        const grad = ctx.createLinearGradient(0, 0, 0, groundY);
         grad.addColorStop(0, mixHex(SKY, '#262a5e', dusk));
         grad.addColorStop(0.55, mixHex(SKY, '#7d5a9a', dusk));
         grad.addColorStop(1, mixHex(SKY, '#f29a62', dusk));
-        ctx.fillStyle = grad;
       } else {
-        const grad = ctx.createLinearGradient(0, 0, 0, groundY);
         grad.addColorStop(0, SKY);
         grad.addColorStop(0.55, '#9fcbf2');
         grad.addColorStop(1, '#d9eefa');
-        ctx.fillStyle = grad;
       }
+      ctx.fillStyle = grad;
       ctx.fillRect(-20, -20, W + 40, H + 40);
       if (dusk > 0.35) {
         const sa = smooth((dusk - 0.35) / 0.5);
@@ -1898,9 +2151,10 @@ export default function Interests() {
         }
         ctx.globalAlpha = 1;
       }
+      const sun = drawSun(dusk, now);
 
       const poleX = endX - cam;
-      const zc = smooth((el - T_ZOOM) / (T_LOOP - T_ZOOM));
+      const zc = smooth((oldEl - T_ZOOM) / (T_LOOP - T_ZOOM));
       if (zc > 0) {
         const z = 1 + (zoomMax - 1) * zc;
         const aimX = Math.max(W * 0.5, W - (W - poleX) * zoomMax);
@@ -1920,94 +2174,106 @@ export default function Interests() {
 
       drawJourney(ctx, W, groundY, LH, cam, mobile, dusk, dpr, { castleX, desertX, returnX, homeX, camEnd });
       drawTerrain(cam);
-      camNow = cam;
+      drawLegoColumns(cam, buildT);
       if (dusk > 0) {
         ctx.fillStyle = `rgba(34,20,62,${(0.34 * dusk).toFixed(3)})`;
         ctx.fillRect(-20, groundY, W + 40, H - groundY + 20);
       }
 
-      const path = pathAt(charWX);
-      let hits = 0;
-      let active = -1;
-      const bTop = blockBottom() - blockSize;
-      const legoSX = blocks[LEGO] - cam;
-      if (legoSX > -160 && legoSX < W + 160) drawLego(legoSX, legoT);
-      if (legoT >= L_DONE) { hits++; active = LEGO; }
-      const noodSX = blocks[NOODLES] - cam;
-      if (noodSX > -160 && noodSX < W + 160) drawNoodles(noodSX, noodT, now);
-      if (noodT >= N_CARD - 150) { hits++; active = NOODLES; }
+      const legoSX = legoX - cam;
+      if (legoSX > -160 && legoSX < W + 160) drawLego(legoSX, buildT);
 
       const coinPx = mobile ? 3 : 4;
       coins.forEach(c => {
         const sx = c.x - cam;
-        if (sx < -30 || sx > W + 30) return;
-        const d = charWX - c.x;
+        if (sx < -30 || sx > W + 30 || buildT < L_DONE) return;
         const cy = groundY - c.h;
-        if (d < 0) {
+        if (Number.isNaN(c.got)) {
           const bob = reduce ? 0 : Math.round(Math.sin(now / 260 + c.x) * 2);
           drawDiamond(ctx, sx, cy + bob, coinPx, '#f2c94c');
-          ctx.fillStyle = '#141414';
-        } else if (d < 60) {
-          ctx.globalAlpha = 1 - d / 60;
-          drawDiamond(ctx, sx, cy - d * 0.6, coinPx, '#fbfaf7');
+        } else if (now - c.got < 400) {
+          const v = (now - c.got) / 400;
+          ctx.globalAlpha = 1 - v;
+          drawDiamond(ctx, sx, cy - v * 30, coinPx, '#fbfaf7');
           ctx.globalAlpha = 1;
         }
       });
 
-      const camSX = blocks[PHOTO] - cam;
-      const pcSX = blocks[PC] - cam;
-      if (pcSX > -120 && pcSX < W + 120) drawPC(pcSX, pcT);
-      if (pcT >= PC_FLASH) { hits++; active = PC; }
-      if (camSX > -100 && camSX < W + 100) drawCamera(camSX, photoT);
-      if (photoT >= P_FLASH) { hits++; active = PHOTO; }
-      const stageSX = blocks[MUSIC] - cam;
+      const pcSX = pcX - cam;
+      if (pcSX > -160 && pcSX < W + 160) drawPC(pcSX, pcT);
+      const stageSX = musicX - cam;
       const stageOn = stageSX > -stW && stageSX < W + stW;
       if (stageOn) drawStage(stageSX, stageT);
-      if (stageT >= S_ON) { hits++; active = MUSIC; }
-      if (fightT >= 0) drawLootChest(fightT, cam);
-      if (fightT >= OPEN) { hits++; active = LOOT; }
-
+      if (dragT >= 0) drawLootChest(dragT, cam);
+      // the noodle bowl waits on the ground as a small pickup
+      const noodSX = noodX - cam;
+      if (noodT < 0 && noodSX > -80 && noodSX < W + 80) {
+        const bob = reduce ? 0 : Math.round(Math.abs(Math.sin(now / 300)) * 3);
+        drawNoodles(noodSX, -1, now, nPx(), groundY - bob);
+        if (!reduce) {
+          ctx.globalAlpha = 0.5 + 0.5 * Math.sin(now / 200);
+          drawDiamond(ctx, noodSX + BOWL[0].length * nPx() * 0.4, groundY - BOWL.length * nPx() - 10 - bob, mobile ? 2 : 3, '#f2c94c');
+          ctx.globalAlpha = 1;
+        }
+      }
       if (poleX < W + towerW * 2) drawEndTower(poleX, dusk);
 
-      const spriteW = SPRITE_W * scale;
-      const spriteH = SPRITE_H * scale;
+      // ---- the knight ----
       const flagH = flagPx * 6;
       const poleTop = platY - poleH;
       const hopH = 11 * scale;
-      let kx = charX;
-      let kTop = groundY - spriteH - path.h;
-      const falling = fallK < 1 && run <= 0;
-      if (falling) kTop = -spriteH - 20 + (groundY + 20) * fallK * fallK;
+      let kx = heroX - cam;
+      let kTop = groundY - sh - ky;
       let flagTop = poleTop;
-      const floor = floorAt(charWX);
-      let shadowY = floor < 0 ? -1 : groundY - floor;
-      let shadowK = floor < 0 ? 0 : 1 - Math.min(1, (path.h - floor) / (jumpH * 1.4)) * 0.6;
-      let dir = 1;
+      let shadowY = groundY - Math.max(0, floorH(heroX, buildT >= L_DONE + columns.length * COL_STEP));
+      let shadowK = ky > 0 || !Number.isFinite(shadowY) ? Math.max(0, 1 - (groundY - shadowY > ky ? 0 : (ky - (groundY - shadowY)) / (jumpH * 1.6))) * 0.9 : 1;
+      if (!Number.isFinite(shadowY) || ky < -2) { shadowY = -1; shadowK = 0; }
+      let face = dir;
       let inFront = false;
       let sparkle = -1;
       let slash = -1;
       let glint = -1;
       let alert = -1;
-      let clash = -1;
       let lunge = -1;
+      let lying = false;
+      let flicker = false;
+      let burn = -1;
+      let viola = false;
+      let keepGo = -1;
+      let charge = -1;
+      let jumpSlash = -1;
+      let bigSlash = -1;
+      let lean = 0;
+      let rideBob = 0;
       let frame: FrameName = 'idle';
-      if (playing) {
+      const riding = Number.isNaN(beat.lego);
+      const hpx = mobile ? 3 : 5;
+      let horseX = Number.isNaN(beat.lego) ? heroX : horseAt;
+      let horseFace = 1;
+      let horseRun = riding && Math.abs(vx) > 12;
+      if (!riding && legoT >= HORSE_GO) {
+        horseX = horseAt - (legoT - HORSE_GO) * (mobile ? 0.35 : 0.5);
+        horseFace = -1;
+        horseRun = true;
+      }
+
+      if (ending) {
         shadowY = groundY;
         shadowK = 1;
-        const gx = poleX - spriteW * 0.12;
-        const reachX = towerW / 2 + capOver - merlon - spriteW / 2 - 4;
+        const gx = poleX - sw * 0.12;
+        const reachX = towerW / 2 + capOver - merlon - sw / 2 - 4;
         const grabTop = poleTop + flagH + 2;
-        const restTop = platY - spriteH;
+        const restTop = platY - sh;
         const lowFlag = restTop - flagH - 2;
-        if (el < T_LEAP) {
-          const a = el / T_LEAP;
-          const y0 = groundY - spriteH;
-          kx = charX + (gx - charX) * a;
+        if (oldEl < T_LEAP) {
+          const a = oldEl / T_LEAP;
+          const y0 = groundY - sh;
+          kx = endKX + (gx - endKX) * a;
           kTop = y0 + (grabTop - y0) * a - H * 0.08 * 4 * a * (1 - a);
           shadowK = (1 - a) * 0.5;
           frame = 'jump';
-        } else if (el < T_LAND) {
-          const b = (el - T_LEAP) / (T_LAND - T_LEAP);
+        } else if (oldEl < T_LAND) {
+          const b = (oldEl - T_LEAP) / (T_LAND - T_LEAP);
           kx = gx;
           kTop = grabTop + (restTop - grabTop) * b;
           flagTop = kTop - flagH - 2;
@@ -2016,100 +2282,244 @@ export default function Interests() {
         } else {
           shadowY = platY;
           let lift = 0;
-          if (el < T_ZOOM) {
+          if (oldEl < T_ZOOM || photoPhase) {
             kx = gx;
             flagTop = lowFlag;
-          } else if (el < T_LOOP) {
-            const u = Math.min(1, (el - T_ZOOM) / (T_STEP - T_ZOOM));
+            face = photoPhase ? -1 : 1;
+          } else if (oldEl < T_LOOP) {
+            const u = Math.min(1, (oldEl - T_ZOOM) / (T_STEP - T_ZOOM));
             kx = gx + (poleX - reachX - gx) * u;
             lift = u < 1 ? hopH * 0.6 * 4 * u * (1 - u) : 0;
-            dir = u < 1 ? -1 : 1;
+            face = u < 1 ? -1 : 1;
             inFront = true;
-            flagTop = lowFlag + (poleTop - lowFlag) * smooth((el - T_ZOOM) / (T_LOOP - T_ZOOM));
+            flagTop = lowFlag + (poleTop - lowFlag) * smooth((oldEl - T_ZOOM) / (T_LOOP - T_ZOOM));
           } else {
-            const t = (el - T_LOOP) % CYCLE;
+            const t = (oldEl - T_LOOP) % CYCLE;
             let u = 1;
+            face = 1;
             if (t < HOP) u = t / HOP;
             else if (t < HOP + REST) sparkle = (t - HOP) / REST;
-            else if (t < HOP * 2 + REST) { dir = -1; u = (t - HOP - REST) / HOP; }
-            else { dir = -1; sparkle = (t - HOP * 2 - REST) / REST; }
-            kx = poleX + dir * reachX * (u * 2 - 1);
+            else if (t < HOP * 2 + REST) { face = -1; u = (t - HOP - REST) / HOP; }
+            else { face = -1; sparkle = (t - HOP * 2 - REST) / REST; }
+            kx = poleX + face * reachX * (u * 2 - 1);
             lift = sparkle < 0 ? hopH * 4 * u * (1 - u) : 0;
-            inFront = dir === -1;
+            inFront = face === -1;
           }
           kTop = restTop - lift;
           shadowK = 1 - (lift / hopH) * 0.5;
           if (lift > 0) frame = 'jump';
         }
       } else {
-        if (path.air || falling) frame = 'jump';
-        else if (moving) frame = Math.floor(charWX / 22) % 2 === 0 ? 'run1' : 'run2';
-        if (falling) { shadowK = fallK * 0.8; }
-        if (stageT >= S_ON && stageT < S_OFF && !moving && !reduce) kTop -= (Math.floor(stageT / 300) % 2) * scale;
-        if (anime && sinceAtk < RET1) {
-          const back = -spriteW * 0.22;
-          const fwd = spriteW * 0.75;
-          if (sinceAtk < CLASH) {
-            frame = sinceAtk > HOP1 - 80 ? 'jump' : 'idle';
-            alert = sinceAtk;
-          } else if (sinceAtk < ANTIC0) {
-            const u = (sinceAtk - CLASH) / (ANTIC0 - CLASH);
-            kx += back * smooth(u * 1.6);
-            frame = u < 0.35 ? 'jump' : 'idle';
-            clash = sinceAtk - CLASH;
-          } else if (sinceAtk < ANTIC) {
-            kx += back;
-            frame = 'jump';
-            alert = sinceAtk;
-            if (sinceAtk > ANTIC - 170) glint = (sinceAtk - (ANTIC - 170)) / 170;
-          } else if (sinceAtk < HIT) {
-            const u = (sinceAtk - ANTIC) / LUNGE;
-            kx += back + (fwd - back) * u * u;
-            frame = 'idle';
-            lunge = u;
-          } else if (sinceAtk < RET0) {
-            kx += fwd;
-            frame = 'idle';
+        const moving = Math.abs(vx) > 12;
+        if (ky > 0.5 || vy !== 0) frame = 'jump';
+        else if (moving) frame = Math.floor(heroX / (hurt ? 34 : 22)) % 2 === 0 ? 'run1' : 'run2';
+        // limping after the dragon: a dip on every other step, leaning forward
+        if (hurt && moving && ky <= 0.5 && !reduce) {
+          if (frame === 'run1') kTop += scale * 1.5;
+          lean = 0.08;
+        }
+        if (riding) {
+          rideBob = horseRun && Math.floor(horseX / 26) % 2 === 0 ? hpx : 0;
+          kTop = groundY - ky - rideBob - 7 * hpx - 14 * scale;
+          kx = heroX - cam - 5.5 * hpx;
+          frame = 'idle';
+        } else if (legoT >= 0 && legoT < DISMOUNT) {
+          const u = legoT / DISMOUNT;
+          const from = groundY - 7 * hpx - 14 * scale;
+          const to = groundY - sh;
+          const x0 = horseAt - cam - 5.5 * hpx;
+          kx = x0 + (heroX - cam - x0) * u;
+          kTop = from + (to - from) * u - sh * 0.5 * 4 * u * (1 - u);
+          frame = 'jump';
+        }
+        // falling into the gap: dark, then wake up on the far side
+        if (fallT >= FALL_DARK && fallT < FALL_WAKE + 200) lying = true;
+        else if (fallT >= FALL_WAKE + 200 && fallT < FALL_END) frame = 'jump';
+        if (lostT >= 0 && lostT < LOST_MS && lostT > ANGRY0 && !reduce && !moving) kTop -= (Math.floor(lostT / 110) % 2) * scale * 1.5;
+        const atStand = Math.abs(heroX - musicX) < sw * 2.4 && fallT < 0 && !moving;
+        if (stageT >= 0 && atStand) {
+          // the playing clock starts whenever he settles at the stand
+          if (Number.isNaN(standStart)) standStart = now;
+          const playT = now - standStart;
+          face = 1;
+          if (playT < S_KEEP) {
+            viola = true;
+            if (!reduce) kTop -= (Math.floor(stageT / 300) % 2) * scale;
           } else {
-            const u = smooth((sinceAtk - RET0) / (RET1 - RET0));
-            kx += fwd * (1 - u);
-            frame = Math.floor(sinceAtk / 90) % 2 ? 'run1' : 'run2';
-            dir = u < 1 ? -1 : 1;
+            // done playing: hop and point the way on
+            face = 1;
+            keepGo = playT - S_KEEP;
+            if (!reduce) kTop -= Math.abs(Math.sin(keepGo / 170)) * scale * 3;
           }
-          if (sinceAtk >= ANTIC) slash = sinceAtk - ANTIC;
-          shadowK = 1;
+        } else standStart = NaN;
+        // the duel
+        if (dragT >= 0 && dragT < D_END && !dragDone) {
+          const base = dragX - cam;
+          const atk = atkWorld() - cam;
+          const back = sw * 0.6;
+          face = 1;
+          frame = 'idle';
+          lean = 0;
+          if (dragT >= 600 && dragT < 1150) alert = dragT - 600;
+          if (dragT < D_BURN1) kx = base;
+          else if (dragT < D_CHARGE) {
+            const u = clamp01((dragT - D_BURN1) / 320);
+            kx = base - back * (1 - (1 - u) * (1 - u));
+            kTop -= sh * 0.35 * 4 * u * (1 - u);
+            frame = u < 1 ? 'jump' : 'idle';
+            burn = dragT - D_BURN1;
+            flicker = Math.floor(dragT / 70) % 2 === 0 && dragT < D_FIRE1E;
+          } else if (dragT < D_SLASH1) {
+            const u = smooth((dragT - D_CHARGE) / (D_SLASH1 - D_CHARGE));
+            kx = base - back + (atk - base + back) * u;
+            frame = Math.floor(dragT / 70) % 2 ? 'run1' : 'run2';
+            lean = 0.14;
+            if (u > 0.35) lunge = (u - 0.35) / 0.65;
+          } else if (dragT < D_JUMP0) {
+            kx = atk;
+            slash = dragT - D_SLASH1;
+            frame = dragT < D_SLASH1 + 140 ? 'jump' : 'idle';
+          } else if (dragT < D_BURN2) {
+            // leaping overhead strike
+            kx = atk;
+            const u = clamp01((dragT - D_JUMP0) / (D_BURN2 - D_JUMP0 - 60));
+            kTop -= sh * 1.3 * 4 * u * (1 - u);
+            frame = u < 1 ? 'jump' : 'idle';
+            if (dragT >= D_SLASH2) jumpSlash = dragT - D_SLASH2;
+          } else if (dragT < D_ANTIC) {
+            const u = clamp01((dragT - D_BURN2) / 420);
+            kx = atk + (base - atk) * (1 - (1 - u) * (1 - u));
+            kTop -= sh * 0.6 * 4 * u * (1 - u);
+            frame = u < 1 ? 'jump' : 'idle';
+            burn = dragT - D_BURN2;
+            flicker = Math.floor(dragT / 70) % 2 === 0 && dragT < D_FIRE2E;
+          } else if (dragT < D_LUNGE) {
+            kx = base;
+            charge = (dragT - D_ANTIC) / (D_LUNGE - D_ANTIC);
+            kTop += scale * 2 * Math.min(1, charge * 4);
+            if (!reduce) kx += (Math.random() * 2 - 1) * charge * scale * 0.8;
+            if (dragT > D_LUNGE - 170) glint = (dragT - (D_LUNGE - 170)) / 170;
+          } else if (dragT < D_KILL) {
+            const u = (dragT - D_LUNGE) / (D_KILL - D_LUNGE);
+            kx = base + (atk - base) * u * u;
+            lunge = u;
+            frame = 'jump';
+          } else {
+            kx = atk;
+            bigSlash = dragT - D_KILL;
+            frame = dragT < D_KILL + 220 ? 'jump' : 'idle';
+          }
         }
       }
 
       const towerOn = poleX < W + towerW * 2;
+      const horseVisible = !ending && (riding || (legoT >= 0 && horseX - cam > -200));
+      const photoCamPx = Math.max(2, Math.round(scale * 0.45));
+      const sootOn = hurt || (dragT >= D_BURN1 && !dragDone);
       const knight = () => {
-        if (shadowK > 0 && shadowY > 0) {
+        if (horseVisible) drawHorse(horseX - cam, groundY - (riding ? ky + rideBob : 0), horseRun && Math.floor(horseX / 26) % 2 === 0, horseFace);
+        if (shadowK > 0 && shadowY > 0 && !lying && !riding) {
           const shadowW = (SPRITE_W - 4) * scale * shadowK;
           ctx.fillStyle = 'rgba(0,0,0,0.25)';
           ctx.fillRect(Math.round(kx - shadowW / 2), shadowY - 2, Math.round(shadowW), 4);
         }
         if (lunge >= 0) {
           drawSpeedLines(kx, kTop, lunge);
-          for (let g = 3; g >= 1; g--) {
-            ctx.globalAlpha = 0.12 * (4 - g);
-            drawSprite(ctx, 'idle', kx - spriteW / 2 - g * spriteW * 0.32, kTop, scale);
+          for (let gh = 3; gh >= 1; gh--) {
+            ctx.globalAlpha = 0.12 * (4 - gh);
+            drawSprite(ctx, 'idle', kx - sw / 2 - gh * sw * 0.32, kTop, scale);
           }
           ctx.globalAlpha = 1;
         }
+        if (flicker) ctx.globalAlpha = 0.35;
         ctx.save();
-        ctx.translate(Math.round(kx), 0);
-        ctx.scale(dir, 1);
-        drawSprite(ctx, frame, -spriteW / 2, kTop, scale);
+        if (lying) {
+          const lyY = fallT >= 0 ? groundY - top3() : groundY;
+          ctx.translate(Math.round(kx), Math.round(lyY - sw / 2));
+          ctx.rotate(-Math.PI / 2);
+          drawSprite(ctx, 'idle', -sw / 2, -sh / 2, scale);
+        } else if (riding) {
+          // torso in the saddle, one armoured leg down the horse's flank
+          ctx.beginPath();
+          ctx.rect(kx - sw, kTop - sh, sw * 2, sh + 14 * scale);
+          ctx.clip();
+          drawSprite(ctx, 'idle', kx - sw / 2, kTop, scale);
+          ctx.restore();
+          ctx.save();
+          const sy = kTop + 14 * scale;
+          const s = scale;
+          const lx = Math.round(kx);
+          ctx.fillStyle = '#141414';
+          ctx.fillRect(lx - s * 2 - 1, Math.round(sy - s) - 1, s * 4 + 2, s * 2 + 2);
+          ctx.fillRect(lx + s - 1, Math.round(sy - s) - 1, s * 2 + 2, s * 5 + 2);
+          ctx.fillStyle = '#8b867d';
+          ctx.fillRect(lx - s * 2, Math.round(sy - s), s * 4, s * 2);
+          ctx.fillRect(lx + s, Math.round(sy - s), s * 2, s * 5);
+          ctx.fillStyle = '#d8d3c9';
+          ctx.fillRect(lx - s * 2, Math.round(sy - s), s * 4, Math.max(1, Math.round(s / 2)));
+          ctx.fillStyle = '#141414';
+          ctx.fillRect(lx + s, Math.round(sy + s * 3), s * 3, s);
+        } else {
+          ctx.translate(Math.round(kx), 0);
+          ctx.scale(face, 1);
+          if (lean) {
+            ctx.translate(0, kTop + sh);
+            ctx.rotate(lean);
+            ctx.translate(0, -(kTop + sh));
+          }
+          drawSprite(ctx, frame, -sw / 2, kTop, scale);
+          if (sootOn) drawSoot(-sw / 2, kTop);
+          if (photoPhase && photoT < PH_CARD + 300) {
+            const raise = 1 - smooth(photoT / PH_RAISE);
+            drawGrid(ctx, CAMERA, CAMERA_PAL, sw * 0.1, kTop + sh * 0.12 + raise * sh * 0.35, photoCamPx);
+          }
+          if (viola) drawViola(sw, kTop);
+          if (charge >= 0) drawChargedSword(sw, kTop, charge, now);
+        }
         ctx.restore();
-        if (slash >= 0 && !reduce) drawSlash(kx, kTop, slash);
+        ctx.globalAlpha = 1;
+        if (sootOn && !lying) drawWisps(kx, kTop, now);
+        if (burn >= 0) drawBurn(kx, kTop, burn, now);
         if (glint >= 0) drawGlint(kx + 4.5 * scale, kTop + scale, glint);
         if (alert >= 0) drawAlert(kx, kTop, alert);
-        if (clash >= 0) drawClash(kx + spriteW * 0.6, kTop + spriteH * 0.45, clash);
-        if (!playing) drawBrackets(kx, kTop, photoT);
+        const bp = mobile ? 3 : 4;
+        if (lostT >= 0 && lostT < ANGRY0 + 100) bubble(kx, kTop - bp * 3, QUESTION, '#141414', bp);
+        else if (lostT >= ANGRY0 && lostT < LOST_MS + 200 && !reduce) {
+          const pulse = 1 + (Math.floor(lostT / 140) % 2);
+          drawGrid(ctx, ANGER, { X: '#e23b3b' }, kx + sw * 0.25, kTop - bp * 2 - pulse * bp, bp + (pulse - 1));
+        }
+        if (legoT >= BULB0) drawBulb(kx, kTop, legoT - BULB0, now);
         if (sparkle >= 0 && !reduce) {
           ctx.globalAlpha = 1 - sparkle;
           drawDiamond(ctx, kx, kTop - 14 - sparkle * 34, mobile ? 3 : 4, '#141414');
           ctx.globalAlpha = 1;
+        }
+        if (fallT >= FALL_DARK && fallT < FALL_WAKE + 200 && !reduce) {
+          const zz = (fallT - FALL_DARK) / 600;
+          ctx.globalAlpha = 0.8;
+          drawGrid(ctx, ['XXX', '..X', '.X.', 'XXX'], { X: '#141414' }, kx + sw * 0.3, groundY - top3() - sw - (zz % 1) * 24, mobile ? 2 : 3);
+          ctx.globalAlpha = 1;
+        }
+        // noodles: bowl up to the hands, three bites, hearts come back
+        if (noodT >= 0 && noodT < NOOD_EMPTY + 250) {
+          const handX = kx + sw * 0.42;
+          const handY = kTop + sh * 0.74;
+          if (noodT < NOOD_EMPTY) {
+            const u = smooth(noodT / NOOD_LIFT);
+            const baseY = groundY + (handY - groundY) * u;
+            const bite = noodT < NOOD_LIFT ? -1 : ((noodT - NOOD_LIFT) % NOOD_BITE) / NOOD_BITE * N_LIFT * 1.15;
+            drawNoodles(noodX - cam + (handX - (noodX - cam)) * u, bite, now, nPx(), baseY);
+            if (noodT > NOOD_LIFT && !reduce && ((noodT - NOOD_LIFT) % NOOD_BITE) > NOOD_BITE * 0.7) {
+              ctx.fillStyle = '#f3dba0';
+              ctx.fillRect(Math.round(kx + sw * 0.2), Math.round(kTop + sh * 0.42), 3, 3);
+            }
+          } else if (!reduce) {
+            const v = (noodT - NOOD_EMPTY) / 250;
+            ctx.globalAlpha = 1 - v;
+            drawDiamond(ctx, handX, handY - 10 - v * 24, mobile ? 3 : 4, '#fbfaf7');
+            drawDiamond(ctx, kx - sw * 0.3, kTop - 8 - v * 30, mobile ? 3 : 4, '#e88a9a');
+            ctx.globalAlpha = 1;
+          }
         }
       };
       if (inFront) {
@@ -2119,114 +2529,462 @@ export default function Interests() {
         knight();
         if (towerOn) drawFlag(poleX, flagTop, now);
       }
-      if (stageOn && !reduce) drawSpotlight(stageSX, stageT, charWX - blocks[MUSIC] - 10);
-      if (!playing) drawDust(charX, landT);
-      if (photoT >= P_FLASH && photoT < P_FLASH + 260 && !reduce) {
-        ctx.fillStyle = '#ffffff';
-        ctx.globalAlpha = 0.7 * (1 - (photoT - P_FLASH) / 260);
+      if (stageOn && !reduce && stageT >= 0) {
+        // the beam covers both the stand and the knight playing beside it
+        const spotX = Math.abs(heroX - musicX) < sw * 2.4 ? (stageSX + heroX - cam) / 2 : stageSX;
+        drawSpotlight(spotX, stageT, Math.abs(heroX - musicX) - sw * 2.4);
+      }
+      if (dragT >= 0) {
+        const d = drawDragon(dragT, cam, now);
+        const tx = kx;
+        const ty = kTop + sh * 0.5;
+        const dp = dragonDims().p;
+        if (d) {
+          drawFire(d.mx, d.my, tx, ty, dragT, D_FIRE1, D_FIRE1E);
+          drawFire(d.mx, d.my, tx, ty, dragT, D_FIRE2, D_FIRE2E);
+          drawImpactStar(d.left + dp * 3, ty - sh * 0.1, dragT - D_SLASH1 - 60, sw * 1.8);
+          drawImpactStar(d.left + dp * 4, d.my, dragT - D_SLASH2 - 60, sw * 2.3);
+        }
+        if (slash >= 0 && !reduce) drawSlash(kx, kTop, slash);
+        drawCrescent(kx + sw * 0.7, kTop + sh * 0.5, sw * 2.7, sh * 1.65, jumpSlash, -Math.PI * 0.7, Math.PI * 0.55, 15, false);
+        if (charge >= 0) {
+          // the world dims while the finisher charges
+          ctx.fillStyle = `rgba(12,10,30,${(0.5 * smooth(charge * 1.4)).toFixed(3)})`;
+          ctx.fillRect(-20, -20, W + 40, H + 40);
+          if (!reduce) {
+            const rr = (now / 400) % 1;
+            ctx.globalAlpha = (1 - rr) * charge;
+            ctx.fillStyle = '#f2c94c';
+            const R = sw * (0.6 + rr * 1.6);
+            for (let a = 0; a < Math.PI * 2; a += 0.22) ctx.fillRect(Math.round(kx + Math.cos(a) * R), Math.round(kTop + sh * 0.5 + Math.sin(a) * R * 0.8), scale, scale);
+            ctx.globalAlpha = 1;
+          }
+          knight();
+        }
+        drawCrescent(kx + sw * 1.8, kTop + sh * 0.5, sw * 6.2, sh * 1.75, bigSlash, -Math.PI * 0.95, Math.PI * 0.45, 24, true);
+        drawImpactStar(lootX - cam, groundY - dragonDims().bh * 0.5, dragT - D_KILL - 40, sw * 4);
+        drawBurst(lootX - cam, groundY - dragonDims().bh * 0.5, dragT - D_DIE);
+        const flash = (h: number, len: number, a: number) => {
+          if (dragT < h || dragT >= h + len || reduce) return;
+          ctx.fillStyle = '#fbfaf7';
+          ctx.globalAlpha = a * (1 - (dragT - h) / len);
+          ctx.fillRect(-20, -20, W + 40, H + 40);
+          ctx.globalAlpha = 1;
+        };
+        flash(D_SLASH1 + 60, 70, 0.35);
+        flash(D_SLASH2 + 60, 80, 0.45);
+        flash(D_KILL, 180, 0.9);
+      }
+      if (fallT >= 0 && fallT < FALL_WAKE) {
+        const a = fallT < FALL_DARK ? smooth(fallT / FALL_DARK) : 1 - smooth((fallT - FALL_DARK) / (FALL_WAKE - FALL_DARK));
+        ctx.fillStyle = '#0d0d0d';
+        ctx.globalAlpha = a;
         ctx.fillRect(-20, -20, W + 40, H + 40);
         ctx.globalAlpha = 1;
       }
-      if (anime) drawSlimeFight(fightT, cam, now);
-      if (sinceHit >= 0 && sinceHit < 300) {
-        const sp = slimeAt(fightT, cam);
-        drawImpact(sp.x - cam, sp.top, sinceHit);
-      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (playing && el >= FW0 && !reduce) drawFireworks((el - FW0) % FW_CYCLE);
+      // the photo card sits beside the tower top, the same size as every other card
+      const photoW = cardW[PHOTO] ?? 120;
+      const photoX = Math.max(photoW / 2 + 12, Math.min(W - photoW / 2 - 12, poleX - towerW / 2 - capOver - 20 - photoW / 2));
+      if (photoPhase && sun) {
+        drawViewfinder(sun.cx, sun.cy, sun.r, photoT);
+        if (photoT >= PH_FLASH && photoT < PH_FLASH + 260 && !reduce) {
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = 0.75 * (1 - (photoT - PH_FLASH) / 260);
+          ctx.fillRect(-20, -20, W + 40, H + 40);
+          ctx.globalAlpha = 1;
+        }
+      }
+      if (ending && oldEl >= FW0 && !reduce) drawFireworks((oldEl - FW0) % FW_CYCLE);
 
-      const cardFade = 1 - smooth(el / 300);
-      css(hudRef.current, 'opacity', String(1 - smooth((el - T_ZOOM) / 400)));
-      const thanksK = smooth((el - T_STEP) / 450);
+      // ---- HUD and cards ----
+      const cardFade = ending ? 1 - smooth((oldEl - T_ZOOM) / 300) : 1;
+      css(hudRef.current, 'opacity', String(ending ? 1 - smooth((oldEl - T_ZOOM) / 400) : 1));
+      const thanksK = ending ? smooth((oldEl - T_STEP) / 450) : 0;
       css(thanksRef.current, 'opacity', String(thanksK));
       css(thanksRef.current, 'visibility', thanksK > 0.01 ? 'visible' : 'hidden');
+      css(hintRef.current, 'opacity', started && !moved && g >= 1 && !ending ? '1' : '0');
+      heartRefs.current.forEach((el, i) => {
+        if (!el) return;
+        const fill = Math.max(0, Math.min(2, hp - i * 2));
+        css(el, 'clip-path', fill === 2 ? 'none' : fill === 1 ? 'inset(0 50% 0 0)' : 'inset(0 100% 0 0)');
+      });
 
-      if (countRef.current) {
-        const count = `${hits}/${ITEMS.length}`;
-        if (countRef.current.textContent !== count) countRef.current.textContent = count;
-      }
-      css(hintRef.current, 'opacity', hits === 0 ? String(1 - smooth((charWX - (blocks[0] - reach * 2.2)) / 60)) : '0');
-
+      // cards linger a little, since walking is never paused for them
+      const near = (ax: number) => 1 - smooth((Math.abs(heroX - ax) - spacing * 0.8) / 120);
+      const ks = [
+        smooth((legoT - (legoDone() - 150)) / 260) * near(legoX),
+        smooth((pcT - PC_CARD) / 260) * near(pcX),
+        smooth((stageT - S_CARD) / 260) * near(musicX),
+        smooth((dragT - CH_CARD) / 250) * near(lootX),
+        smooth((noodT - NOOD_CARD) / 260) * near(noodX),
+        photoT >= 0 ? smooth((photoT - PH_CARD) / 260) : 0,
+      ];
+      const axs = [legoX, pcX, musicX, lootX, noodX, 0];
       cardRefs.current.forEach((card, i) => {
         if (!card) return;
-        if (i !== active) {
+        const k = ks[i] * (i === PHOTO ? 1 : ending ? 0 : 1) * cardFade;
+        if (k <= 0.01) {
           css(card, 'opacity', '0');
           css(card, 'pointer-events', 'none');
           css(card, 'visibility', 'hidden');
           return;
         }
-        const ax = i === LOOT ? lootX : blocks[i];
-        let k: number;
-        if (i === LOOT) k = smooth((fightT - LOOT_CARD) / 250) * (1 - smooth((charWX - lootX - spacing * 0.5) / 100));
-        else if (i === NOODLES) k = smooth((noodT - N_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
-        else if (i === LEGO) k = smooth((legoT - L_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
-        else if (i === PC) k = smooth((pcT - PC_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
-        else if (i === PHOTO) k = smooth((photoT - P_CARD) / 260) * (1 - smooth((charWX - ax - spacing * 0.55) / 90));
-        else if (i === MUSIC) k = smooth((stageT - S_CARD) / 260) * (1 - smooth((charWX - (atkX - 60)) / 60));
-        else {
-          const d = charWX - ax;
-          k = smooth(d / 55) * (1 - smooth((d - spacing * 0.55) / 90));
-        }
         const imgW = cardW[i] ?? 0;
         const half = imgW / 2 + 6;
-        const cx = Math.max(half + 12, Math.min(W - half - 12, ax - cam));
-        const aTop = anchorTop[i] ?? bTop;
-        css(card, 'visibility', k > 0.01 ? 'visible' : 'hidden');
-        css(card, 'opacity', String(k * cardFade));
-        css(card, 'transform', `translate3d(${cx.toFixed(1)}px, ${(aTop - 26 + (1 - k) * 24).toFixed(1)}px, 0) translate(-50%, -100%) scale(${(0.7 + 0.3 * k).toFixed(3)})`);
-        css(card, 'pointer-events', k > 0.6 && cardFade > 0.9 ? 'auto' : 'none');
+        const raw = i === PHOTO ? photoX : axs[i] - cam;
+        const cx = Math.max(half + 12, Math.min(W - half - 12, raw));
+        const aTop = anchorTop[i];
+        css(card, 'visibility', 'visible');
+        css(card, 'opacity', String(k));
+        const pop = k;
+        css(card, 'transform', `translate3d(${cx.toFixed(1)}px, ${(aTop - 26 + (1 - pop) * 24).toFixed(1)}px, 0) translate(-50%, -100%) scale(${(0.7 + 0.3 * pop).toFixed(3)})`);
+        css(card, 'pointer-events', k > 0.6 ? 'auto' : 'none');
       });
+
+      return ending || g < 1 || cam !== camGoal || vx !== 0 || ky !== 0 || vy !== 0 || riding && Math.abs(vx) > 0
+        || (legoT >= 0 && legoT < legoDone() + 2500)
+        || (pcT >= 0 && pcT < PC_END + 2500)
+        || (lostT >= 0 && Math.abs(heroX - musicX) < spacing)
+        || (dragT >= 0 && dragT < D_END + 600)
+        || (noodT >= 0 && noodT < NOOD_END + 600)
+        || fallT >= 0
+        || (noodT < 0 && Math.abs(noodX - heroX) < W)
+        || coins.some(c => !Number.isNaN(c.got) && now - c.got < 450)
+        || (buildT >= L_DONE && Math.abs(heroX - pitA) < W);
     };
 
-    let lastY = NaN;
+    // ---- game logic ----
+    let inView = false;
+    const canPlay = () => started && Number.isNaN(endT0) && inView && !openRef.current;
+
+    const beginEnd = (now: number) => {
+      endT0 = now;
+      endKX = heroX - (Number.isNaN(camS) ? Math.max(0, Math.min(camEnd, heroX - charX)) : camS);
+      vx = 0;
+      setPhase('end');
+    };
+
+    const step1 = (now: number, dt: number) => {
+      if (!started || !Number.isNaN(endT0)) return;
+      const g = Number.isNaN(gateT0) ? 0 : reduce ? 1 : clamp01((now - gateT0) / 1500);
+      if (g < 0.85) return;
+      const sw = spriteW();
+      const built = !Number.isNaN(beat.lego) && (reduce || now - beat.lego >= BUILD0 + L_DONE + columns.length * COL_STEP);
+      const locked = now < lockUntil || !canPlay();
+      const riding = Number.isNaN(beat.lego);
+
+      // falling into the gap: wake up on the far ledge, half a heart down
+      if (!Number.isNaN(fallT0)) {
+        const ft = now - fallT0;
+        if (ft >= FALL_DARK && !fallMoved) {
+          fallMoved = true;
+          heroX = pitB + step * 1.2;
+          ky = top3();
+          vy = 0;
+          vx = 0;
+          hp = Math.max(1, hp - 1);
+          camS = NaN;
+        }
+        if (ft >= FALL_END) fallT0 = NaN;
+        return;
+      }
+
+      let want = 0;
+      if (!locked) {
+        if (input.current.right) want += 1;
+        if (input.current.left) want -= 1;
+      }
+      const maxV = (mobile ? RUN_M : RUN) * (riding ? HORSE_K : hurt ? 0.6 : 1);
+      vx += (want * maxV - vx) * Math.min(1, dt * (want ? 12 : 16));
+      if (!want && Math.abs(vx) < 6) vx = 0;
+      if (want) { dir = want; moved = true; }
+
+      const here = floorH(heroX, built);
+      const grounded = ky <= Math.max(0, here) + 0.5 && vy <= 0 && Number.isFinite(here);
+      let nx = heroX + vx * dt;
+      const minX = charX * 0.55;
+      const maxX = built ? towerGo + 1 : su - sw * 0.7;
+      if (nx < minX) { nx = minX; vx = 0; }
+      if (nx > maxX) { nx = maxX; vx = 0; }
+      const ahead = floorH(nx, built);
+      if (Number.isFinite(ahead) && ahead > ky + 0.5) {
+        // stairs climb themselves; taller walls block
+        if (grounded && ahead - ky <= step + 1) ky = ahead;
+        else { nx = heroX; vx = 0; }
+      }
+      heroX = nx;
+
+      if (grounded) lastGround = now;
+      // a press shortly before landing still counts (jump buffer), and so does one just after stepping off a ledge (coyote time)
+      if (input.current.jump) { jumpAt = now; input.current.jump = false; }
+      if (!locked && now - jumpAt < COYOTE && (grounded || (now - lastGround < COYOTE && vy <= 0))) {
+        vy = mobile ? JUMP_V_M : JUMP_V;
+        jumpAt = -1e9;
+        lastGround = -1e9;
+      }
+      const floorNow = floorH(heroX, built);
+      if (vy !== 0 || ky > floorNow + 0.5 || !Number.isFinite(floorNow)) {
+        vy -= GRAV * dt;
+        ky += vy * dt;
+        if (Number.isFinite(floorNow) && ky <= floorNow) { ky = floorNow; vy = 0; }
+      }
+      if (ky < -LH * 0.2) {
+        fallT0 = now;
+        fallMoved = false;
+        vx = 0;
+        return;
+      }
+
+      coins.forEach(c => {
+        if (Number.isNaN(c.got) && Math.abs(heroX - c.x) < sw * 0.6 && c.h > ky && c.h < ky + spriteH() * 1.15) c.got = now;
+      });
+
+      const hit = (t0: number, x: number) => Number.isNaN(t0) && heroX >= x && ky <= 1;
+      const hold = (ms: number) => { lockUntil = now + (reduce ? 0 : ms); vx = 0; };
+      if (Number.isNaN(beat.lego) && heroX >= legoStop()) {
+        beat.lego = now;
+        horseAt = legoStop();
+        heroX = horseAt + sw * 1.1;
+        ky = 0;
+        vy = 0;
+        hold(DISMOUNT + 120);
+      }
+      else if (hit(beat.pc, pcStop())) beat.pc = now;
+      else if (hit(beat.music, musicX - spriteW() * 1.1)) beat.music = now;
+      else if (hit(beat.dragon, dragX)) { beat.dragon = now; heroX = dragX; hold(D_END); }
+      else if (hit(beat.noodles, noodX - sw * 0.2)) beat.noodles = now;
+      else if (heroX >= towerGo && !Number.isNaN(beat.noodles) && ky <= 1) beginEnd(now);
+
+      const dragT = tOf(beat.dragon, now, D_END + 1);
+      if (dragT >= D_BURN1 && dragT < D_END && !dragDone && hp > 3) { hp = 3; hurt = true; }
+      if (dragT >= D_BURN2 && dragT < D_END && !dragDone && hp > 1) hp = 1;
+      if (dragT >= D_END && !dragDone) { dragDone = true; heroX = atkWorld(); }
+      const noodT = tOf(beat.noodles, now, NOOD_END + 1);
+      if (noodT >= 0) {
+        const bites = noodT < NOOD_LIFT ? 0 : Math.min(3, Math.floor((noodT - NOOD_LIFT) / NOOD_BITE) + 1);
+        if (bites > noodBites) {
+          noodBites = bites;
+          hp = bites >= 3 ? HP_MAX : Math.min(HP_MAX, hp + 2);
+          if (bites >= 3) hurt = false;
+        }
+      }
+    };
+
+    let raf = 0;
+    let lastT = 0;
+    let curY = 0;
+    let idleFrames = 0;
+    const frame = (now: number) => {
+      raf = 0;
+      const dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0;
+      lastT = now;
+      const rectTop = top - curY;
+      const h = section.offsetHeight;
+      const vis = !(rectTop > viewport.h || rectTop + h < 0);
+      const overlap = Math.min(viewport.h, rectTop + h) - Math.max(0, rectTop);
+      inView = vis && overlap > viewport.h * 0.6;
+      // once the ending has been seen, leaving the section brings back the Press Start screen
+      if (!Number.isNaN(endT0) && inView) endSeen = true;
+      if (endSeen && rectTop > viewport.h * 0.6) reset();
+      css(canvas, 'display', vis ? 'block' : 'none');
+      if (!vis) { lastT = 0; return; }
+      if (!warmed) {
+        warmed = true;
+        prewarmJourney(W, groundY, LH, mobile, dpr, { castleX, desertX, returnX, homeX, camEnd }, [() => groundTile('stone'), () => groundTile('grass'), () => groundTile('sand')]);
+      }
+      step1(now, dt);
+      const busy = draw(now) || input.current.left || input.current.right;
+      idleFrames = busy ? 0 : idleFrames + 1;
+      if (idleFrames < 6) raf = requestAnimationFrame(frame);
+      else lastT = 0;
+    };
+    const kick = () => { idleFrames = 0; if (!raf) raf = requestAnimationFrame(frame); };
+
+    const start = () => {
+      if (started) return;
+      started = true;
+      gateT0 = performance.now();
+      setPhase('play');
+      glideTo(top);
+      kick();
+    };
+
+    // straight to the ending: every interest found, knight on the tower
+    const finish = (glide: boolean) => {
+      const now = performance.now();
+      const long = now - 1e5;
+      started = true;
+      gateT0 = long;
+      (Object.keys(beat) as (keyof typeof beat)[]).forEach(k => { if (Number.isNaN(beat[k])) beat[k] = long; });
+      horseAt = legoStop();
+      hp = HP_MAX;
+      dragDone = true;
+      noodBites = 3;
+      fallT0 = NaN;
+      heroX = towerGo;
+      ky = 0;
+      vy = 0;
+      endKX = towerGo - camEnd;
+      camS = NaN;
+      endT0 = long;
+      contT0 = long;
+      endSeen = false;
+      vx = 0;
+      setPhase('end');
+      showFooter(true);
+      if (glide) glideTo(top + footH);
+      kick();
+    };
+
+    // back to the Press Start screen (menu "Interests", or scrolling away after the ending)
+    const reset = () => {
+      started = false;
+      gateT0 = NaN;
+      heroX = charX;
+      vx = 0;
+      ky = 0;
+      vy = 0;
+      dir = 1;
+      lockUntil = 0;
+      moved = false;
+      hp = HP_MAX;
+      hurt = false;
+      dragDone = false;
+      noodBites = 0;
+      fallT0 = NaN;
+      fallMoved = false;
+      horseAt = 0;
+      lastGround = 0;
+      jumpAt = -1e9;
+      endT0 = NaN;
+      contT0 = NaN;
+      endSeen = false;
+      standStart = NaN;
+      camS = NaN;
+      (Object.keys(beat) as (keyof typeof beat)[]).forEach(k => { beat[k] = NaN; });
+      coins.forEach(c => { c.got = NaN; });
+      input.current.left = false;
+      input.current.right = false;
+      input.current.jump = false;
+      setPhase('idle');
+      showFooter(false);
+      kick();
+    };
+
+    api.current = { start, skip: () => finish(true) };
+
+    const KEYS: Record<string, 'left' | 'right' | 'jump'> = {
+      ArrowLeft: 'left', a: 'left', A: 'left',
+      ArrowRight: 'right', d: 'right', D: 'right',
+      ArrowUp: 'jump', w: 'jump', W: 'jump',
+    };
+    const onDown = (e: KeyboardEvent) => {
+      const k = KEYS[e.key];
+      const tgt = e.target as HTMLElement | null;
+      if (tgt && (tgt.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tgt.tagName))) return;
+      if (!k || !canPlay()) return;
+      e.preventDefault();
+      if (k === 'jump') { if (!e.repeat) input.current.jump = true; }
+      else input.current[k] = true;
+      kick();
+    };
+    const onUp = (e: KeyboardEvent) => {
+      const k = KEYS[e.key];
+      if (k && k !== 'jump') input.current[k] = false;
+    };
+    const onBlur = () => { input.current.left = false; input.current.right = false; input.current.jump = false; };
+    const onFinish = () => finish(false);
+    const onReset = () => reset();
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('interests:finish', onFinish);
+    window.addEventListener('interests:reset', onReset);
+    window.addEventListener('interests:kick', kick);
+
     const unsub = subscribe({
-      measure: () => { layout(); lastKey = ''; },
-      update: (y) => {
-        if (y !== lastY) {
-          lastY = y;
-          lastScroll = performance.now();
-          clearTimeout(idleTimer);
-          idleTimer = window.setTimeout(() => { lastKey = ''; requestFrame(); }, 170);
-        }
-        if (!warmed && y > top - viewport.h * 2.5) {
-          warmed = true;
-          prewarmJourney(W, groundY, LH, mobile, dpr, { castleX, desertX, returnX, homeX, camEnd }, [() => groundTile('stone'), () => groundTile('grass'), () => groundTile('sand')]);
-        }
-        const p = sectionProgress(top, height, y);
-        const travelled = p * (gateLen + runLen + endLen);
-        const g = clamp01(travelled / gateLen);
-        gateRef.current?.update(g, charX, groundY - SPRITE_H * scale * 0.5);
-        draw(y, Math.max(0, travelled - gateLen), g);
-        if (partying) requestFrame();
-      },
+      measure: () => { layout(); kick(); },
+      update: (y) => { curY = y; kick(); },
     });
     return () => {
       unsub();
+      cancelAnimationFrame(raf);
       svhProbe?.remove();
-      clearTimeout(idleTimer);
-      clearTimeout(lockTimer);
-      if (locked) pauseScroll(false);
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('interests:finish', onFinish);
+      window.removeEventListener('interests:reset', onReset);
+      window.removeEventListener('interests:kick', kick);
+      api.current = null;
     };
   }, []);
 
+  const press = (key: 'left' | 'right' | 'jump', on: boolean) => {
+    if (key === 'jump') { if (on) input.current.jump = true; }
+    else input.current[key] = on;
+    window.dispatchEvent(new Event('interests:kick'));
+  };
+  const padBtn = 'flex h-12 w-12 select-none items-center justify-center border-[3px] border-[#141414] bg-white/80 text-[#141414] shadow-[3px_3px_0_#141414] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0_#141414] [touch-action:none]';
+  const hold = (key: 'left' | 'right' | 'jump') => ({
+    onPointerDown: (e: ReactPointerEvent) => {
+      e.preventDefault();
+      try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* synthetic or already-released pointer */ }
+      press(key, true);
+    },
+    onPointerUp: () => press(key, false),
+    onPointerCancel: () => press(key, false),
+    onLostPointerCapture: () => press(key, false),
+    onContextMenu: (e: ReactMouseEvent) => e.preventDefault(),
+  });
+  const heart = (
+    <svg width="18" height="16" viewBox="0 0 9 8" shapeRendering="crispEdges" aria-hidden="true">
+      <path fill="#141414" d="M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1z" />
+      <path fill="#e23b3b" d="M1 1h2v1h1v1h1V2h1V1h2v3H7v1H6v1H5v1H4V6H3V5H2V4H1z" />
+      <path fill="#ff8a7a" d="M2 2h1v1H2z" />
+    </svg>
+  );
+  const emptyHeart = (
+    <svg width="18" height="16" viewBox="0 0 9 8" shapeRendering="crispEdges" aria-hidden="true">
+      <path fill="#141414" d="M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1z" />
+      <path fill="#cfc9be" d="M1 1h2v1h1v1h1V2h1V1h2v3H7v1H6v1H5v1H4V6H3V5H2V4H1z" />
+    </svg>
+  );
+
   return (
-    <section id="interests" ref={sectionRef} className="relative" style={{ zIndex: 2, background: SKY }}>
-      <div ref={stageRef} className="sticky top-0 h-[calc(var(--vu)*100)] overflow-hidden">
+    <section id="interests" ref={sectionRef} aria-label="Interests: a little journey through the things I like" className="relative" style={{ zIndex: 2, background: SKY }}>
+      <div ref={stageRef} className="sticky top-0 h-[calc(var(--vu)*100)] select-none overflow-hidden [-webkit-touch-callout:none]">
         <canvas ref={canvasRef} className="absolute inset-0 block" style={{ imageRendering: 'pixelated' }} aria-hidden="true" />
 
         <div ref={hudRef} className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between px-5 pt-20 sm:px-8 sm:pt-24">
           <div>
             <p className="text-[13px] text-black sm:text-[16px]" style={pixelFont}>INTERESTS</p>
-            <p className="mt-2 text-[12px] text-black/50 sm:text-[13px]">Things outside the lab</p>
+            <div className="mt-3 flex items-center gap-1.5">
+              {[0, 1, 2].map(i => (
+                <span key={i} className="relative inline-block h-4 w-[18px]">
+                  <span className="absolute inset-0">{emptyHeart}</span>
+                  <span ref={el => { heartRefs.current[i] = el; }} className="absolute inset-0">{heart}</span>
+                </span>
+              ))}
+            </div>
           </div>
-          <div className="text-right">
-            <p className="text-[9px] text-black/50 sm:text-[10px]" style={pixelFont}>FOUND</p>
-            <p className="mt-2 text-[13px] text-black sm:text-[16px]" style={pixelFont}><span ref={countRef}>0/6</span></p>
-          </div>
+          {phase === 'play' && (
+            <button
+              type="button"
+              onClick={() => api.current?.skip()}
+              className="pointer-events-auto text-[9px] text-black/55 underline decoration-black/25 underline-offset-4 transition-colors hover:text-black sm:text-[10px]"
+              style={pixelFont}
+            >
+              SKIP &gt;&gt;
+            </button>
+          )}
         </div>
 
-        <div ref={hintRef} className="pointer-events-none absolute inset-x-0 top-[44%] text-center">
-          <p className="animate-pulse text-[10px] text-black/70 sm:text-[12px]" style={pixelFont}>SCROLL TO RUN &gt;&gt;</p>
+        <div ref={hintRef} className="pointer-events-none absolute inset-x-0 top-[26%] flex justify-center transition-opacity duration-500" style={{ opacity: 0 }}>
+          <p className="animate-pulse border-[3px] border-[#141414] bg-white px-3 py-2 text-[9px] text-[#141414] shadow-[3px_3px_0_#141414] sm:text-[11px]" style={pixelFont}>
+            {touch ? 'HOLD > TO RIDE' : '< > MOVE  -  ^ JUMP'}
+          </p>
         </div>
 
         <div ref={thanksRef} className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center px-5 pt-20 text-center sm:pt-[72px]" style={{ opacity: 0, visibility: 'hidden' }}>
@@ -2256,7 +3014,7 @@ export default function Interests() {
             className="absolute left-0 top-0 block border-[3px] border-[#141414] bg-white text-left shadow-[6px_6px_0_#141414] transition-[box-shadow] hover:shadow-[8px_8px_0_#141414]"
             style={{ opacity: 0, visibility: 'hidden', transformOrigin: '50% 100%' }}
           >
-            <img src={item.img} alt={item.alt} loading="lazy" decoding="async" className="block w-full object-cover" style={{ aspectRatio: String(item.ratio) }} />
+            <img src={item.img} alt={item.alt} decoding="async" draggable={false} className="block w-full bg-[#e9e4da] object-cover" style={{ aspectRatio: String(item.ratio) }} />
             {item.more && (
               <span className="absolute right-2 top-2 border-2 border-[#141414] bg-white px-1.5 py-1 text-[9px] text-black sm:text-[10px]" style={pixelFont}>+{item.more.length}</span>
             )}
@@ -2267,7 +3025,45 @@ export default function Interests() {
           </button>
         ))}
 
-        <LoadingGate ref={gateRef} />
+        {phase === 'play' && touch && (
+          <div className="pointer-events-none absolute inset-x-0 flex items-end justify-between px-3 [&>*]:pointer-events-auto" style={{ zIndex: 20, bottom: 'max(12px, env(safe-area-inset-bottom))', paddingLeft: 'max(12px, env(safe-area-inset-left))', paddingRight: 'max(12px, env(safe-area-inset-right))' }}>
+            <div className="flex gap-2">
+              <button type="button" aria-label="Move left" className={padBtn} {...hold('left')}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" shapeRendering="crispEdges"><path d="M16 2v20L4 12z" /></svg>
+              </button>
+              <button type="button" aria-label="Move right" className={padBtn} {...hold('right')}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" shapeRendering="crispEdges"><path d="M8 2v20l12-10z" /></svg>
+              </button>
+            </div>
+            <button type="button" aria-label="Jump" className={padBtn} {...hold('jump')}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" shapeRendering="crispEdges"><path d="M2 16h20L12 4z" /></svg>
+            </button>
+          </div>
+        )}
+
+        <LoadingGate ref={gateRef}>
+          <button
+            type="button"
+            onClick={() => api.current?.start()}
+            className="border-[3px] border-white bg-white px-5 py-3.5 text-[11px] text-[#0d0d0d] shadow-[4px_4px_0_rgba(255,255,255,0.25)] transition-transform hover:-translate-y-0.5 sm:text-[13px]"
+            style={pixelFont}
+          >
+            &#9654; PRESS START
+          </button>
+          <p className="mt-5 text-[11px] leading-relaxed text-white/55 sm:text-[12px]">
+            This is a little journey I put together to explore my interests.
+            <br />
+            {touch ? 'Use the arrows to move and jump.' : 'Arrow keys to move, up arrow to jump.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => api.current?.skip()}
+            className="mt-4 text-[9px] text-white/45 underline decoration-white/20 underline-offset-4 transition-colors hover:text-white sm:text-[10px]"
+            style={pixelFont}
+          >
+            SKIP TO CONTACT
+          </button>
+        </LoadingGate>
       </div>
 
       <Lightbox item={open} onClose={close} />
