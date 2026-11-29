@@ -152,6 +152,18 @@ export default function Navbar() {
             })}
           </div>
 
+          {/* phones: the current section as a pill; tapping it opens the menu */}
+          {active >= 0 && !open && (
+            <button
+              type="button"
+              onClick={openMenu}
+              aria-label={`Current section: ${DESKTOP[active].label}. Open menu`}
+              className={`rounded-full px-3.5 py-1.5 text-[13px] md:hidden ${solid ? 'bg-black text-white' : 'bg-white text-black shadow-[0_1px_6px_rgba(0,0,0,0.12)]'}`}
+            >
+              {DESKTOP[active].label}
+            </button>
+          )}
+
           {/* stage select toggle */}
           <button
             ref={toggleRef}
@@ -196,10 +208,14 @@ export default function Navbar() {
                   onClick={() => go(i)}
                   onMouseEnter={() => setSel(i)}
                   onFocus={() => setSel(i)}
-                  className={`block w-full py-3 text-center text-[16px] outline-none transition-colors sm:py-4 sm:text-[22px] ${active ? 'text-white' : 'text-white/40'}`}
-                  style={pixelFont}
+                  className="block w-full py-1.5 text-center outline-none sm:py-2"
                 >
-                  {s.label}
+                  <span
+                    className={`inline-block rounded-full px-5 py-2.5 text-[15px] transition-colors sm:px-6 sm:py-3 sm:text-[20px] ${active ? 'bg-white text-[#0d0d0d]' : 'text-white/45 hover:bg-white/10 hover:text-white'}`}
+                    style={pixelFont}
+                  >
+                    {s.label}
+                  </span>
                 </button>
               </li>
             );
