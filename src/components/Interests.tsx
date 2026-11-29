@@ -103,7 +103,6 @@ const HORSE_GO = 1700;
 type Beat = 'lego' | 'pc' | 'music' | 'dragon' | 'noodles' | 'photo';
 const LINES: [Beat, string, number, number][] = [
   ['lego', 'Hmm... I need a bridge.', 150, 1300],
-  ['lego', 'Idea! Legos!', 1300, 2700],
   ['pc', 'Let me check the map.', 0, 1900],
   ['music', 'Wait... where am I?', 0, 1500],
   ['dragon', 'A dragon?!', 450, 1650],
