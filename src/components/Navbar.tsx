@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { EMAIL, RESUME } from '../links';
 import { docTop, glideTo, lockScroll } from '../lib/scroll';
 import MusicToggle from './MusicToggle';
@@ -99,20 +99,46 @@ export default function Navbar() {
       const game = document.getElementById('interests')?.getBoundingClientRect();
       const inGame = !!game && game.top <= 64 && game.bottom > 64;
       setSolid(y > window.innerHeight * 0.8 && !inGame);
-      // black pill on the link for the section you're in (What I do counts as About, Builds as Projects)
+      // black pill on the link for the section you're in (What I do counts as About, Builds as Projects,
+      // and the Interests "Let's talk" ending counts as Contact)
       const stage = currentStage();
-      setActive(y < window.innerHeight * 0.6 ? -1 : DESKTOP.findIndex(d => d.stage !== undefined && (d.stage === stage || (d.stage === 0 && stage === 1) || (d.stage === 2 && stage === 3))));
+      const ended = inGame && document.getElementById('interests')?.dataset.ended === '1';
+      setActive(y < window.innerHeight * 0.6 ? -1
+        : ended ? DESKTOP.findIndex(d => d.label === 'Contact')
+        : DESKTOP.findIndex(d => d.stage !== undefined && (d.stage === stage || (d.stage === 0 && stage === 1) || (d.stage === 2 && stage === 3))));
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(read); };
     read();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
+    window.addEventListener('interests:state', onScroll);
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      window.removeEventListener('interests:state', onScroll);
     };
   }, []);
+
+  // one pill that slides between links instead of jumping
+  const linkRefs = useRef<(HTMLElement | null)[]>([]);
+  const [ind, setInd] = useState({ x: 0, y: 0, w: 0, h: 0, show: false, instant: true });
+  const prevActive = useRef(-1);
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = active >= 0 ? linkRefs.current[active] : null;
+      if (!el) {
+        setInd(p => ({ ...p, show: false }));
+        prevActive.current = -1;
+        return;
+      }
+      setInd({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, show: true, instant: prevActive.current < 0 });
+      prevActive.current = active;
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [active]);
 
   const onListKey = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel(i => (i + 1) % STAGES.length); }
@@ -134,18 +160,29 @@ export default function Navbar() {
 
         <div className="flex items-center gap-4 lg:gap-6">
           {/* desktop links */}
-          <div className={`hidden items-center gap-1 text-[13px] md:flex lg:text-[14px] ${solid ? 'text-black' : 'text-white lite:rounded-full lite:bg-white/85 lite:px-3 lite:py-1 lite:text-black lite:shadow-[0_1px_6px_rgba(0,0,0,0.12)]'} ${open ? 'md:invisible' : ''}`}>
+          <div className={`relative hidden items-center gap-1 text-[13px] md:flex lg:text-[14px] ${solid ? 'text-black' : 'text-white lite:rounded-full lite:bg-white/85 lite:px-3 lite:py-1 lite:text-black lite:shadow-[0_1px_6px_rgba(0,0,0,0.12)]'} ${open ? 'md:invisible' : ''}`}>
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute left-0 top-0 rounded-full ${solid ? 'bg-black' : 'bg-white lite:bg-black'}`}
+              style={{
+                width: ind.w,
+                height: ind.h,
+                transform: `translate(${ind.x}px, ${ind.y}px)`,
+                opacity: ind.show ? 1 : 0,
+                transition: ind.instant ? 'opacity 0.2s ease' : 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), width 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, background-color 0.3s ease',
+              }}
+            />
             {DESKTOP.map((item, i) => {
               const on = i === active;
-              const pill = `rounded-full px-3 py-1.5 transition-colors duration-200 ${
-                on ? (solid ? 'bg-black text-white' : 'bg-white text-black lite:bg-black lite:text-white')
+              const pill = `relative rounded-full px-3 py-1.5 transition-colors duration-300 ${
+                on ? (solid ? 'text-white' : 'text-black lite:text-white')
                 : solid ? 'hover:bg-black/[0.07]' : 'hover:bg-white/20 lite:hover:bg-black/[0.07]'}`;
               return item.href ? (
-                <a key={item.label} href={item.href} target="_blank" rel="noopener noreferrer" className={pill}>
+                <a key={item.label} ref={el => { linkRefs.current[i] = el; }} href={item.href} target="_blank" rel="noopener noreferrer" className={pill}>
                   {item.label}
                 </a>
               ) : (
-                <button key={item.label} type="button" onClick={() => go(item.stage!)} className={pill} aria-current={on ? 'true' : undefined}>
+                <button key={item.label} ref={el => { linkRefs.current[i] = el; }} type="button" onClick={() => go(item.stage!)} className={pill} aria-current={on ? 'true' : undefined}>
                   {item.label}
                 </button>
               );

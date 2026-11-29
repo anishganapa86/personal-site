@@ -95,9 +95,21 @@ const HP_MAX = 6; // in half hearts
 
 // leaving the castle: hop off the horse, get an idea, build the bridge
 const DISMOUNT = 450;
-const BULB0 = 520;
-const BUILD0 = 1300;
+const BULB0 = 1250;
+const BUILD0 = 1750;
 const HORSE_GO = 1700;
+
+// what the knight says at each beat: [beat, text, start ms, end ms] (times are from the beat's start)
+type Beat = 'lego' | 'pc' | 'music' | 'dragon' | 'noodles' | 'photo';
+const LINES: [Beat, string, number, number][] = [
+  ['lego', 'Hmm... I need a bridge.', 150, 1300],
+  ['lego', 'Idea! Legos!', 1300, 2700],
+  ['pc', 'Let me check the map.', 0, 1900],
+  ['music', 'Wait... where am I?', 0, 1500],
+  ['dragon', 'A dragon?!', 450, 1650],
+  ['noodles', 'Noodles. Much better.', 300, 2100],
+  ['photo', 'Perfect sunset.', 150, 1500],
+];
 
 // falling into the gap
 const FALL_DARK = 450;
@@ -503,6 +515,7 @@ export default function Interests() {
   const hudRef = useRef<HTMLDivElement>(null);
   const thanksRef = useRef<HTMLDivElement>(null);
   const heartRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const sayRef = useRef<HTMLParagraphElement>(null);
   const input = useRef({ left: false, right: false, jump: false });
   const api = useRef<Api | null>(null);
   const [open, setOpen] = useState<Item | null>(null);
@@ -601,6 +614,9 @@ export default function Interests() {
     // one screen to play in; at the very end the footer slides in under the tower
     const showFooter = (on: boolean) => {
       endShown = on;
+      // lets the nav mark "Contact" while "Let's talk" is on screen
+      section.dataset.ended = on ? '1' : '';
+      window.dispatchEvent(new Event('interests:state'));
       if (foot) css(foot, 'display', on ? '' : 'none');
       const want = `${Math.round(viewport.h + (on ? footH : 0))}px`;
       if (section.style.height !== want) section.style.height = want;
@@ -2057,6 +2073,37 @@ export default function Interests() {
       });
     };
 
+    const drawSay = (text: string, kx: number, kTop: number, t: number, dur: number, face: number) => {
+      const fs = mobile ? 8 : 10;
+      const pad = mobile ? 6 : 8;
+      ctx.save();
+      ctx.font = `${fs}px "Press Start 2P", ui-monospace, monospace`;
+      ctx.textBaseline = 'top';
+      const tw = Math.ceil(ctx.measureText(text).width);
+      const bw = tw + pad * 2;
+      const bh = fs + pad * 2;
+      const a = reduce ? 1 : Math.min(clamp01(t / 140), clamp01((dur - t) / 200));
+      const pop = reduce ? 0 : (1 - clamp01(t / 140)) * 6;
+      // sits beside the head, on the side he's facing, and stays on screen
+      const sw = spriteW();
+      let x = face < 0 ? kx - sw * 0.35 - bw : kx + sw * 0.35;
+      x = Math.round(Math.max(8, Math.min(W - bw - 8, x)));
+      const y = Math.round(kTop - bh - (mobile ? 6 : 10) + pop);
+      const tipX = Math.max(x + 8, Math.min(x + bw - 8, kx + face * sw * 0.2));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#141414';
+      ctx.fillRect(x - 3, y - 3, bw + 6, bh + 6);
+      ctx.fillRect(tipX - 4, y + bh, 8, 6);
+      ctx.fillStyle = '#fbfaf7';
+      ctx.fillRect(x, y, bw, bh);
+      ctx.fillRect(tipX - 2, y + bh, 4, 3);
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(x, y + bh - 2, bw, 2);
+      ctx.fillStyle = '#141414';
+      ctx.fillText(text, x + pad, y + pad + 1);
+      ctx.restore();
+    };
+
     const tOf = (t0: number, now: number, done: number) => (Number.isNaN(t0) ? -1 : reduce ? done : now - t0);
     const legoDone = () => BUILD0 + L_DONE + columns.length * COL_STEP + COL_FALL;
     const top3 = () => STEPS * step;
@@ -2575,6 +2622,14 @@ export default function Interests() {
         flash(D_SLASH2 + 60, 80, 0.45);
         flash(D_KILL, 180, 0.9);
       }
+      // speech bubble: a short line beside the knight's head at each beat
+      if (!lying) {
+        const since: Record<Beat, number> = { lego: legoT, pc: pcT, music: lostT, dragon: dragT, noodles: noodT, photo: photoPhase ? photoT : -1 };
+        const line = LINES.find(([b, , a, z]) => since[b] >= a && since[b] < z);
+        const said = line ? line[1] : '';
+        if (sayRef.current && sayRef.current.textContent !== said) sayRef.current.textContent = said;
+        if (line) drawSay(line[1], kx, kTop, since[line[0]] - line[2], line[3] - line[2], face);
+      }
       if (fallT >= 0 && fallT < FALL_WAKE) {
         const a = fallT < FALL_DARK ? smooth(fallT / FALL_DARK) : 1 - smooth((fallT - FALL_DARK) / (FALL_WAKE - FALL_DARK));
         ctx.fillStyle = '#0d0d0d';
@@ -2980,6 +3035,8 @@ export default function Interests() {
             </button>
           )}
         </div>
+
+        <p ref={sayRef} className="sr-only" aria-live="polite" />
 
         <div ref={hintRef} className="pointer-events-none absolute inset-x-0 top-[26%] flex justify-center transition-opacity duration-500" style={{ opacity: 0 }}>
           <p className="animate-pulse border-[3px] border-[#141414] bg-white px-3 py-2 text-[9px] text-[#141414] shadow-[3px_3px_0_#141414] sm:text-[11px]" style={pixelFont}>
