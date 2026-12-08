@@ -43,9 +43,9 @@ const ITEMS: Item[] = [
     { src: '/interest-pc-2.webp', alt: 'MacBook on the desk in front of a backlit keyboard' },
   ] },
   { id: 'music', num: '03', img: '/interest-viola.webp', alt: 'Playing viola', label: 'Music', sublabel: 'Viola', ratio: 3 / 2 },
-  { id: 'games', num: '04', img: '/interest-gaming.webp', alt: 'Elden Ring screenshot', label: 'Video games', sublabel: 'Elden Ring & more', ratio: 4 / 5, more: [
+  { id: 'games', num: '04', img: '/interest-games-3.webp', alt: 'Sekiro boss fight against Genichiro', label: 'Video games', sublabel: 'Sekiro & more', ratio: 4 / 5, more: [
     { src: '/interest-games-2.webp', alt: 'Expedition 33 scene on a monitor' },
-    { src: '/interest-games-3.webp', alt: 'Sekiro boss fight against Genichiro' },
+    { src: '/interest-gaming.webp', alt: 'Elden Ring screenshot' },
     { src: '/interest-games-4.webp', alt: 'Super Nintendo World mountain with question blocks' },
   ] },
   { id: 'noodles', num: '05', img: '/interest-noodles.webp', alt: 'Hotpot noodle dish', label: 'Noodles', sublabel: 'Trying every dish', ratio: 1, more: [
